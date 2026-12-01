@@ -1,39 +1,49 @@
 import { AccountStatus, UserRole } from '@/shared/constants/enums';
 import { ApiClientError, type ApiResponse } from '@/shared/types/api';
-import type { AuthResponse, AuthUser, LoginRequest, RegisterRequest } from '@/features/auth/types';
+import type {
+  AuthResponse,
+  AuthUser,
+  LoginRequest,
+  RegisterRequest,
+  ResetPasswordRequest,
+} from '@/features/auth/types';
 
 export const DEMO_USERS: Record<UserRole, AuthUser> = {
   [UserRole.CENTER_MANAGER]: {
     id: 1,
     email: 'manager@sportcenter.vn',
     fullName: 'Nguyễn Minh Quản',
-    phoneNumber: '0901000001',
+    phone: '0901000001',
     role: UserRole.CENTER_MANAGER,
-    status: AccountStatus.ACTIVE,
+    accountStatus: AccountStatus.ACTIVE,
+    lastLoginAt: new Date().toISOString(),
   },
   [UserRole.COACH]: {
     id: 2,
     email: 'coach@sportcenter.vn',
     fullName: 'Trần Hoàng Huấn',
-    phoneNumber: '0901000002',
+    phone: '0901000002',
     role: UserRole.COACH,
-    status: AccountStatus.ACTIVE,
+    accountStatus: AccountStatus.ACTIVE,
+    lastLoginAt: new Date().toISOString(),
   },
   [UserRole.RECEPTIONIST]: {
     id: 3,
     email: 'reception@sportcenter.vn',
     fullName: 'Lê Thị Lễ Tân',
-    phoneNumber: '0901000003',
+    phone: '0901000003',
     role: UserRole.RECEPTIONIST,
-    status: AccountStatus.ACTIVE,
+    accountStatus: AccountStatus.ACTIVE,
+    lastLoginAt: new Date().toISOString(),
   },
   [UserRole.MEMBER]: {
     id: 4,
     email: 'member@sportcenter.vn',
     fullName: 'Phạm Văn Học Viên',
-    phoneNumber: '0901000004',
+    phone: '0901000004',
     role: UserRole.MEMBER,
-    status: AccountStatus.ACTIVE,
+    accountStatus: AccountStatus.ACTIVE,
+    lastLoginAt: new Date().toISOString(),
   },
 };
 
@@ -68,9 +78,10 @@ export async function mockRegister(payload: RegisterRequest): Promise<ApiRespons
     id: Date.now(),
     email: payload.email.trim(),
     fullName: payload.fullName.trim(),
-    phoneNumber: payload.phoneNumber.trim(),
+    phone: payload.phone.trim(),
     role: UserRole.MEMBER,
-    status: AccountStatus.ACTIVE,
+    accountStatus: AccountStatus.ACTIVE,
+    lastLoginAt: new Date().toISOString(),
   };
   return makeMockResponse(newUser, 'Đăng ký tài khoản thành công');
 }
@@ -81,5 +92,19 @@ export async function mockForgotPassword(email: string): Promise<ApiResponse<{ e
     code: 200,
     message: 'Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu đã được gửi.',
     data: { email },
+  };
+}
+
+export async function mockResetPassword(
+  payload: ResetPasswordRequest,
+): Promise<ApiResponse<{ success: boolean }>> {
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  if (!payload.token.trim()) {
+    throw new ApiClientError(400, 'Token đặt lại mật khẩu không hợp lệ');
+  }
+  return {
+    code: 200,
+    message: 'Đặt lại mật khẩu thành công',
+    data: { success: true },
   };
 }

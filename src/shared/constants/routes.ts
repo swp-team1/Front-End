@@ -3,6 +3,7 @@ export const ROUTES = {
   LOGIN: '/login',
   REGISTER: '/register',
   FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
   FORBIDDEN: '/403',
 
   // Authenticated app routes
@@ -11,14 +12,12 @@ export const ROUTES = {
   // Flow 1: User & Membership
   USERS: '/users',
   MEMBERSHIPS: '/memberships',
-  SUBSCRIPTIONS: '/subscriptions',
   AUDIT_LOGS: '/audit-logs',
   PROFILE: '/profile',
 
   // Flow 2: Class Booking & Schedule
   CLASSES: '/classes',
   SCHEDULE: '/schedule',
-  BOOKINGS: '/bookings',
 
   // Flow 3: Payment, Support & Reports
   PAYMENTS: '/payments',

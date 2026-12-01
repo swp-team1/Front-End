@@ -4,9 +4,10 @@ export interface AuthUser {
   id: number;
   email: string;
   fullName: string;
-  phoneNumber?: string;
+  phone?: string;
   role: UserRole;
-  status: AccountStatus;
+  accountStatus: AccountStatus;
+  lastLoginAt?: string | null;
 }
 
 export interface AuthTokens {
@@ -27,6 +28,11 @@ export interface LoginRequest {
 export interface RegisterRequest {
   fullName: string;
   email: string;
-  phoneNumber: string;
+  phone: string;
   password: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
 }

@@ -12,7 +12,7 @@ import { useAuthStore } from '@/features/auth/store/authStore';
 const registerSchema = z.object({
   fullName: z.string().min(2, 'Họ tên tối thiểu 2 ký tự'),
   email: z.string().email('Email không hợp lệ'),
-  phoneNumber: z.string().min(9, 'Số điện thoại tối thiểu 9 chữ số'),
+  phone: z.string().min(9, 'Số điện thoại tối thiểu 9 chữ số'),
   password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
 });
 
@@ -85,17 +85,15 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label htmlFor="phoneNumber" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="phone" className="mb-1 block text-sm font-medium text-slate-700">
               Số điện thoại
             </label>
             <input
-              id="phoneNumber"
-              {...register('phoneNumber')}
+              id="phone"
+              {...register('phone')}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
-            {errors.phoneNumber && (
-              <p className="mt-1 text-xs text-rose-600">{errors.phoneNumber.message}</p>
-            )}
+            {errors.phone && <p className="mt-1 text-xs text-rose-600">{errors.phone.message}</p>}
           </div>
 
           <div>

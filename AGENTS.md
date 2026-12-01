@@ -83,7 +83,7 @@ src/
 - **Standard Response Envelope:** `ApiResponse<T>` (`code`, `message`, `data`, `errors?: FieldErrorDetail[]`).
 - **Validation Mapping:** Map `errors[]` (`{ field, message }`) directly to React Hook Form fields via `setError`.
 - **Authentication:** Stateless JWT (`Authorization: Bearer <token>`), `withCredentials: true`, handle `401` refresh rotation / session clear and `403` Access Denied (`/403`) view.
-- **Timezone:** BE persists timestamps in `UTC`. Always send ISO-8601 UTC strings and format UI dates in `Asia/Ho_Chi_Minh` using `src/shared/utils/format.ts`.
+- **Timezone & Dates:** BE persists `TIMESTAMPTZ` columns in `UTC` (format with `formatDateTimeVN` / `formatDateVN` into `Asia/Ho_Chi_Minh`), while timezone-less `DATE`/`TIME` columns (`session_date`, `start_time`, `end_time`, `start_date`, `end_date`, `due_date`) must use `formatLocalDate` / `formatLocalTime` in `src/shared/utils/format.ts` to avoid off-by-one-day shifts.
 - **Enums:** Keep `src/shared/constants/enums.ts` strictly synced with `Back-End/.../common/enums/*.java` (13 enums: `UserRole`, `AccountStatus`, `SubscriptionStatus`, `ClassSessionStatus`, `BookingStatus`, `BookingCreditStatus`, `PaymentMethod`, `PaymentStatus`, `AttendanceStatus`, `TrainingPlanStatus`, `NotificationType`, `SupportRequestStatus`, `AIMessageSenderType`).
 
 ---
