@@ -1,0 +1,106 @@
+// Synced verbatim with Back-End/src/main/java/fpt/sportcentermanagement/common/enums/*.java
+
+export const UserRole = {
+  CENTER_MANAGER: 'CENTER_MANAGER',
+  COACH: 'COACH',
+  MEMBER: 'MEMBER',
+  RECEPTIONIST: 'RECEPTIONIST',
+} as const;
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];
+
+export const AccountStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  LOCKED: 'LOCKED',
+} as const;
+export type AccountStatus = (typeof AccountStatus)[keyof typeof AccountStatus];
+
+export const SubscriptionStatus = {
+  PENDING_PAYMENT: 'PENDING_PAYMENT',
+  ACTIVE: 'ACTIVE',
+  EXPIRED: 'EXPIRED',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type SubscriptionStatus = (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus];
+
+export const ClassSessionStatus = {
+  SCHEDULED: 'SCHEDULED',
+  CANCELLED: 'CANCELLED',
+  COMPLETED: 'COMPLETED',
+} as const;
+export type ClassSessionStatus = (typeof ClassSessionStatus)[keyof typeof ClassSessionStatus];
+
+export const BookingStatus = {
+  CONFIRMED: 'CONFIRMED',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus];
+
+export const BookingCreditStatus = {
+  NOT_APPLICABLE: 'NOT_APPLICABLE',
+  DEDUCTED: 'DEDUCTED',
+  REFUNDED: 'REFUNDED',
+} as const;
+export type BookingCreditStatus = (typeof BookingCreditStatus)[keyof typeof BookingCreditStatus];
+
+export const PaymentMethod = {
+  CASH: 'CASH',
+  BANK_TRANSFER: 'BANK_TRANSFER',
+  ONLINE: 'ONLINE',
+} as const;
+export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
+
+export const PaymentStatus = {
+  PENDING: 'PENDING',
+  PAID: 'PAID',
+  FAILED: 'FAILED',
+  REFUNDED: 'REFUNDED',
+} as const;
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
+
+export const AttendanceStatus = {
+  PRESENT: 'PRESENT',
+  ABSENT: 'ABSENT',
+} as const;
+export type AttendanceStatus = (typeof AttendanceStatus)[keyof typeof AttendanceStatus];
+
+export const TrainingPlanStatus = {
+  DRAFT: 'DRAFT',
+  ACTIVE: 'ACTIVE',
+  COMPLETED: 'COMPLETED',
+  ARCHIVED: 'ARCHIVED',
+} as const;
+export type TrainingPlanStatus = (typeof TrainingPlanStatus)[keyof typeof TrainingPlanStatus];
+
+export const NotificationType = {
+  CLASS_SCHEDULE: 'CLASS_SCHEDULE',
+  CLASS_RESCHEDULED: 'CLASS_RESCHEDULED',
+  CLASS_CANCELLED: 'CLASS_CANCELLED',
+  SUBSCRIPTION_EXPIRING: 'SUBSCRIPTION_EXPIRING',
+  SUBSCRIPTION_EXPIRED: 'SUBSCRIPTION_EXPIRED',
+  PAYMENT_CONFIRMED: 'PAYMENT_CONFIRMED',
+  GENERAL: 'GENERAL',
+} as const;
+export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
+
+export const SupportRequestStatus = {
+  OPEN: 'OPEN',
+  IN_PROGRESS: 'IN_PROGRESS',
+  RESOLVED: 'RESOLVED',
+  CLOSED: 'CLOSED',
+} as const;
+export type SupportRequestStatus = (typeof SupportRequestStatus)[keyof typeof SupportRequestStatus];
+
+export const AIMessageSenderType = {
+  USER: 'USER',
+  ASSISTANT: 'ASSISTANT',
+  SYSTEM: 'SYSTEM',
+} as const;
+export type AIMessageSenderType = (typeof AIMessageSenderType)[keyof typeof AIMessageSenderType];
+
+export const USER_ROLE_LABELS: Record<UserRole, string> = {
+  CENTER_MANAGER: 'Quản lý trung tâm',
+  COACH: 'Huấn luyện viên',
+  MEMBER: 'Học viên / Thành viên',
+  RECEPTIONIST: 'Nhân viên lễ tân',
+};
