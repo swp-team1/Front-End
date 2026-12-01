@@ -98,7 +98,7 @@ src/
 - **Never create, edit, stage, or commit sensitive/local env files** (`.env`, `.env.local`, `.env.*.local`) or hardcode secrets/credentials in code. Only update `.env.example` when introducing new `VITE_*` variables.
 - **Never commit auto-generated, cache, build, or IDE files** into git: `node_modules/`, `dist/`, `dist-ssr/`, `coverage/`, `*.tsbuildinfo`, `.vite/`, `.eslintcache`, `*.log`, `npm-debug.log*`, `.idea/`, `.vscode/*`, `.DS_Store`, `Thumbs.db`, `yarn.lock`, `pnpm-lock.yaml`.
 - Keep `package.json` and `package-lock.json` synced when adding or removing dependencies via `npm`.
-- Follow team branch & commit conventions documented in `README.md` (`main` <- `dev` <- `feat/*` or `fix/*`, Conventional Commits).
+- Follow team branch & commit conventions documented in `README.md` (`main` <- `feat/*` or `fix/*` via Pull Request; no `dev` branch, never push directly to `main`, Conventional Commits).
 
 ---
 

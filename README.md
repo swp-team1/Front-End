@@ -22,13 +22,14 @@ git -v
 
 ## 2. Hướng dẫn kéo code & chạy FE từng bước (Getting Started)
 
-### Bước 1: Clone repo và chuyển đúng nhánh làm việc
+### Bước 1: Clone repo và tạo nhánh làm việc từ `main`
 ```bash
 git clone https://github.com/swp-team1/Front-End.git
 cd Front-End
-git checkout dev
+git checkout main
+git pull origin main
 ```
-> Khi bắt đầu làm tính năng mới hoặc sửa lỗi, tạo nhánh mới từ `dev`:
+> Khi bắt đầu làm tính năng mới hoặc sửa lỗi, tạo nhánh mới trực tiếp từ `main`:
 > ```bash
 > git checkout -b feat/<ten-tinh-nang>
 > ```
@@ -91,9 +92,9 @@ npm run format       # Format code bằng Prettier
 
 ## 4. Quy tắc bắt buộc trên branch FE (Branch & PR Rules)
 
-1. **Luồng nhánh (Branching Flow):**
-   - `main` (ổn định, dùng demo/release) ← `dev` (nhánh tích hợp chung) ← `feat/<ten-tinh-nang>` hoặc `fix/<ten-loi>`.
-   - **Không push trực tiếp** lên `main` và `dev`; mọi thay đổi phải mở Pull Request (PR) vào `dev` để review.
+1. **Luồng nhánh (Branching Flow — chỉ dùng `main`):**
+   - `main` (nhánh chính duy nhất, luôn giữ ổn định) ← `feat/<ten-tinh-nang>` hoặc `fix/<ten-loi>`. Không tạo nhánh `dev` phụ.
+   - **Không push trực tiếp** lên `main`; mọi thay đổi phải làm trên nhánh riêng và mở **Pull Request (PR)** vào `main` để review và merge.
 2. **Quy ước Commit (Conventional Commits):**
    - `feat(booking): them man hinh dat lop hoc`
    - `fix(auth): sua loi redirect khi het han token`
