@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
 import { router } from '@/app/router';
 import { UserRole } from '@/shared/constants/enums';
@@ -22,10 +23,13 @@ function TestRoutes() {
 }
 
 function renderRoute(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <TestRoutes />
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <TestRoutes />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -69,8 +73,13 @@ describe('application route guards', () => {
     useAuthStore.getState().switchDemoRole(role);
     renderRoute(ROUTES.USERS);
 
-    const heading = canListUsers ? 'Quản lý Người dùng & Phân quyền' : /403/;
-    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+    if (canListUsers) {
+      expect(
+        await screen.findByRole('navigation', { name: 'Danh mục quản lý người dùng' }),
+      ).toBeInTheDocument();
+    } else {
+      expect(await screen.findByRole('heading', { name: /403/ })).toBeInTheDocument();
+    }
     expect(Boolean(screen.queryByRole('link', { name: 'Người dùng & Vai trò' }))).toBe(
       canListUsers,
     );

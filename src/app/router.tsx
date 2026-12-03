@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
-import { configureForbiddenNavigation } from '@/shared/api/httpClient';
+import { configureForbiddenNavigation, USE_MOCK_API } from '@/shared/api/httpClient';
 import { ModulePlaceholderPage } from '@/shared/components/ModulePlaceholderPage';
 import { GuestOnlyRoute, ProtectedRoute, RoleGuard } from '@/features/auth/components/RouteGuards';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
@@ -10,6 +10,7 @@ import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { ForbiddenPage } from '@/features/auth/pages/ForbiddenPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
+import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
 import { DashboardLayout } from '@/app/layouts/DashboardLayout';
 
 const ALL_ROLES = [
@@ -45,14 +46,7 @@ export const router = createBrowserRouter([
             path: ROUTES.USERS,
             element: (
               <RoleGuard allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST]}>
-                <ModulePlaceholderPage
-                  title="Quản lý Người dùng & Phân quyền"
-                  flow="Flow 1 — User & Membership"
-                  priority="Must-have"
-                  description="Quản lý danh sách thành viên, huấn luyện viên, nhân viên và phân quyền RBAC."
-                  beEntities={['User', 'MemberProfile', 'CoachProfile']}
-                  allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST]}
-                />
+                <UserManagementPage />
               </RoleGuard>
             ),
           },
@@ -73,7 +67,7 @@ export const router = createBrowserRouter([
           },
           {
             path: ROUTES.AUDIT_LOGS,
-            element: (
+            element: USE_MOCK_API ? (
               <RoleGuard allowedRoles={[UserRole.MANAGER]}>
                 <ModulePlaceholderPage
                   title="Lịch sử thao tác hệ thống (Audit Log)"
@@ -84,6 +78,8 @@ export const router = createBrowserRouter([
                   allowedRoles={[UserRole.MANAGER]}
                 />
               </RoleGuard>
+            ) : (
+              <Navigate to={ROUTES.FORBIDDEN} replace />
             ),
           },
           {
