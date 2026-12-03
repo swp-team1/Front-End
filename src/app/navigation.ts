@@ -28,7 +28,7 @@ export interface NavItem {
 }
 
 const ALL_ROLES: readonly UserRole[] = [
-  UserRole.CENTER_MANAGER,
+  UserRole.MANAGER,
   UserRole.COACH,
   UserRole.MEMBER,
   UserRole.RECEPTIONIST,
@@ -47,21 +47,21 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Người dùng & Vai trò',
     to: ROUTES.USERS,
     icon: Users,
-    roles: [UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST],
+    roles: [UserRole.MANAGER, UserRole.RECEPTIONIST],
     section: 'Must-have (Flow 1–3)',
   },
   {
     label: 'Gói thành viên',
     to: ROUTES.MEMBERSHIPS,
     icon: Package,
-    roles: [UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER],
+    roles: [UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER],
     section: 'Must-have (Flow 1–3)',
   },
   {
     label: 'Lịch sử hệ thống',
     to: ROUTES.AUDIT_LOGS,
     icon: FileSearch,
-    roles: [UserRole.CENTER_MANAGER],
+    roles: [UserRole.MANAGER],
     section: 'Must-have (Flow 1–3)',
   },
   // Flow 2
@@ -69,7 +69,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Lớp học & Phòng tập',
     to: ROUTES.CLASSES,
     icon: Dumbbell,
-    roles: [UserRole.CENTER_MANAGER, UserRole.COACH, UserRole.RECEPTIONIST, UserRole.MEMBER],
+    roles: [UserRole.MANAGER, UserRole.COACH, UserRole.RECEPTIONIST, UserRole.MEMBER],
     section: 'Must-have (Flow 1–3)',
   },
   {
@@ -84,21 +84,21 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Thanh toán & Hóa đơn',
     to: ROUTES.PAYMENTS,
     icon: CreditCard,
-    roles: [UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER],
+    roles: [UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER],
     section: 'Must-have (Flow 1–3)',
   },
   {
     label: 'Báo cáo & Thống kê',
     to: ROUTES.REPORTS,
     icon: BarChart3,
-    roles: [UserRole.CENTER_MANAGER],
+    roles: [UserRole.MANAGER],
     section: 'Must-have (Flow 1–3)',
   },
   {
     label: 'Hỗ trợ thành viên',
     to: ROUTES.SUPPORT,
     icon: Headphones,
-    roles: [UserRole.RECEPTIONIST, UserRole.CENTER_MANAGER, UserRole.MEMBER],
+    roles: [UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER],
     section: 'Must-have (Flow 1–3)',
   },
   // Flow 4

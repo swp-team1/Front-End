@@ -6,26 +6,33 @@ import { z } from 'zod';
 import { UserPlus } from 'lucide-react';
 import { ROUTES } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
+import { authFormError } from '@/features/auth/formErrors';
 import { authApi } from '@/features/auth/api/authApi';
 import { useAuthStore } from '@/features/auth/store/authStore';
 
 const registerSchema = z.object({
-  fullName: z.string().min(2, 'Họ tên tối thiểu 2 ký tự'),
-  email: z.string().email('Email không hợp lệ'),
-  phone: z.string().min(9, 'Số điện thoại tối thiểu 9 chữ số'),
-  password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
+  fullName: z.string().trim().min(1, 'Vui lòng nhập họ tên').max(150, 'Họ tên tối đa 150 ký tự'),
+  email: z.string().email('Email không hợp lệ').max(255, 'Email tối đa 255 ký tự'),
+  phone: z.string().trim().min(9, 'Số điện thoại tối thiểu 9 ký tự').max(30, 'Số điện thoại tối đa 30 ký tự'),
+  // Khớp BE RegisterRequest: password 8–72 ký tự (@Size(min = 8, max = 72)).
+  password: z
+    .string()
+    .min(8, 'Mật khẩu tối thiểu 8 ký tự')
+    .max(72, 'Mật khẩu tối đa 72 ký tự')
+    .refine((value) => value.trim().length > 0, 'Vui lòng nhập mật khẩu'),
 });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const setSession = useAuthStore((s) => s.setSession);
+  const authenticate = useAuthStore((s) => s.authenticate);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -34,12 +41,20 @@ export function RegisterPage() {
   const onSubmit = async (values: RegisterFormValues) => {
     setServerError(null);
     try {
-      const result = await authApi.register(values);
-      setSession(result.user, result.tokens);
-      navigate(ROUTES.DASHBOARD, { replace: true });
-    } catch (err) {
+      if (await authenticate(() => authApi.register(values))) {
+        navigate(ROUTES.DASHBOARD, { replace: true });
+      }
+    } catch (error) {
+      if (error instanceof ApiClientError && error.code === 409) {
+        setError('email', { type: 'server', message: error.message });
+      }
       setServerError(
-        err instanceof ApiClientError ? err.message : 'Đăng ký thất bại. Vui lòng thử lại.',
+        authFormError(
+          error,
+          ['fullName', 'email', 'phone', 'password'],
+          setError,
+          'Đăng ký thất bại. Vui lòng thử lại.',
+        ),
       );
     }
   };
@@ -48,7 +63,9 @@ export function RegisterPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <h1 className="text-xl font-bold text-slate-900">Đăng ký tài khoản học viên</h1>
-        <p className="mt-1 text-sm text-slate-500">Tạo tài khoản mới để đặt lớp và theo dõi gói tập.</p>
+        <p className="mt-1 text-sm text-slate-500">
+          Tạo tài khoản mới để đặt lớp và theo dõi gói tập.
+        </p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
           {serverError && (
