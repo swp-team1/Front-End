@@ -1,7 +1,7 @@
 // Synced verbatim with Back-End/src/main/java/fpt/sportcentermanagement/common/enums/*.java
 
 export const UserRole = {
-  CENTER_MANAGER: 'CENTER_MANAGER',
+  MANAGER: 'MANAGER',
   COACH: 'COACH',
   MEMBER: 'MEMBER',
   RECEPTIONIST: 'RECEPTIONIST',
@@ -99,7 +99,7 @@ export const AIMessageSenderType = {
 export type AIMessageSenderType = (typeof AIMessageSenderType)[keyof typeof AIMessageSenderType];
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
-  CENTER_MANAGER: 'Quản lý trung tâm',
+  MANAGER: 'Quản lý trung tâm',
   COACH: 'Huấn luyện viên',
   MEMBER: 'Học viên / Thành viên',
   RECEPTIONIST: 'Nhân viên lễ tân',

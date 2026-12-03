@@ -3,6 +3,8 @@ import type { ApiResponse } from '@/shared/types/api';
 import {
   mockForgotPassword,
   mockLogin,
+  mockLogout,
+  mockRefresh,
   mockRegister,
   mockResetPassword,
 } from '@/mocks/authMock';
@@ -14,14 +16,19 @@ import type {
 } from '@/features/auth/types';
 
 export const authApi = {
+  /** POST /api/v1/auth/login → AuthResponse */
   async login(payload: LoginRequest): Promise<AuthResponse> {
     if (USE_MOCK_API) {
       return unwrapApiResponse(await mockLogin(payload));
     }
-    const { data } = await httpClient.post<ApiResponse<AuthResponse>>('/api/v1/auth/login', payload);
+    const { data } = await httpClient.post<ApiResponse<AuthResponse>>(
+      '/api/v1/auth/login',
+      payload,
+    );
     return unwrapApiResponse(data);
   },
 
+  /** POST /api/v1/auth/register → 201 AuthResponse (BE luôn tạo role MEMBER) */
   async register(payload: RegisterRequest): Promise<AuthResponse> {
     if (USE_MOCK_API) {
       return unwrapApiResponse(await mockRegister(payload));
@@ -33,25 +40,41 @@ export const authApi = {
     return unwrapApiResponse(data);
   },
 
-  async forgotPassword(email: string): Promise<{ email: string }> {
+  /** POST /api/v1/auth/refresh → AuthResponse mới (BE xoay vòng: refresh token cũ bị thu hồi) */
+  async refresh(refreshToken: string): Promise<AuthResponse> {
     if (USE_MOCK_API) {
-      return unwrapApiResponse(await mockForgotPassword(email));
+      return unwrapApiResponse(await mockRefresh(refreshToken));
     }
-    const { data } = await httpClient.post<ApiResponse<{ email: string }>>(
-      '/api/v1/auth/forgot-password',
-      { email },
-    );
+    const { data } = await httpClient.post<ApiResponse<AuthResponse>>('/api/v1/auth/refresh', {
+      refreshToken,
+    });
     return unwrapApiResponse(data);
   },
 
-  async resetPassword(payload: ResetPasswordRequest): Promise<{ success: boolean }> {
+  /** POST /api/v1/auth/logout → data: null (BE thu hồi refresh token) */
+  async logout(refreshToken: string): Promise<void> {
     if (USE_MOCK_API) {
-      return unwrapApiResponse(await mockResetPassword(payload));
+      await mockLogout();
+      return;
     }
-    const { data } = await httpClient.post<ApiResponse<{ success: boolean }>>(
-      '/api/v1/auth/reset-password',
-      payload,
-    );
-    return unwrapApiResponse(data);
+    await httpClient.post<ApiResponse<null>>('/api/v1/auth/logout', { refreshToken });
+  },
+
+  /** POST /api/v1/auth/forgot-password → data: null, message chung (không lộ email có tồn tại hay không) */
+  async forgotPassword(email: string): Promise<void> {
+    if (USE_MOCK_API) {
+      await mockForgotPassword();
+      return;
+    }
+    await httpClient.post<ApiResponse<null>>('/api/v1/auth/forgot-password', { email });
+  },
+
+  /** POST /api/v1/auth/reset-password → data: null */
+  async resetPassword(payload: ResetPasswordRequest): Promise<void> {
+    if (USE_MOCK_API) {
+      await mockResetPassword(payload);
+      return;
+    }
+    await httpClient.post<ApiResponse<null>>('/api/v1/auth/reset-password', payload);
   },
 };

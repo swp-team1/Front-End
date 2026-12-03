@@ -4,14 +4,19 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ROUTES } from '@/shared/constants/routes';
-import { ApiClientError } from '@/shared/types/api';
+import { authFormError } from '@/features/auth/formErrors';
 import { authApi } from '@/features/auth/api/authApi';
 
 const resetSchema = z
   .object({
-    token: z.string().min(1, 'Vui lòng nhập mã xác thực'),
-    newPassword: z.string().min(6, 'Mật khẩu mới tối thiểu 6 ký tự'),
-    confirmPassword: z.string().min(6, 'Xác nhận mật khẩu tối thiểu 6 ký tự'),
+    token: z.string().trim().min(1, 'Vui lòng nhập mã xác thực'),
+    // Khớp BE ResetPasswordRequest: newPassword 8–72 ký tự.
+    newPassword: z
+      .string()
+      .min(8, 'Mật khẩu mới tối thiểu 8 ký tự')
+      .max(72, 'Mật khẩu mới tối đa 72 ký tự')
+      .refine((value) => value.trim().length > 0, 'Vui lòng nhập mật khẩu mới'),
+    confirmPassword: z.string().min(1, 'Vui lòng nhập lại mật khẩu mới'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: 'Mật khẩu xác nhận không khớp',
@@ -28,6 +33,7 @@ export function ResetPasswordPage() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ResetFormValues>({
     resolver: zodResolver(resetSchema),
@@ -41,9 +47,14 @@ export function ResetPasswordPage() {
     try {
       await authApi.resetPassword({ token: values.token, newPassword: values.newPassword });
       setDone(true);
-    } catch (err) {
+    } catch (error) {
       setServerError(
-        err instanceof ApiClientError ? err.message : 'Đặt lại mật khẩu thất bại. Vui lòng thử lại.',
+        authFormError(
+          error,
+          ['token', 'newPassword'],
+          setError,
+          'Đặt lại mật khẩu thất bại. Vui lòng thử lại.',
+        ),
       );
     }
   };
@@ -99,10 +110,7 @@ export function ResetPasswordPage() {
             </div>
 
             <div>
-              <label
-                htmlFor="rp-confirm"
-                className="mb-1 block text-sm font-medium text-slate-700"
-              >
+              <label htmlFor="rp-confirm" className="mb-1 block text-sm font-medium text-slate-700">
                 Xác nhận mật khẩu mới
               </label>
               <input

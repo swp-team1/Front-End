@@ -1,68 +1,72 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, useLocation, useRoutes } from 'react-router-dom';
+import { router } from '@/app/router';
 import { UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAuthStore } from '@/features/auth/store/authStore';
-import { ProtectedRoute, RoleGuard } from '@/features/auth/components/RouteGuards';
 
-describe('RouteGuards', () => {
+vi.hoisted(() => {
+  vi.stubEnv('VITE_USE_MOCK', 'true');
+});
+
+function TestRoutes() {
+  const element = useRoutes(router.routes);
+  const { pathname } = useLocation();
+  return (
+    <>
+      <output aria-label="Current path">{pathname}</output>
+      {element}
+    </>
+  );
+}
+
+function renderRoute(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <TestRoutes />
+    </MemoryRouter>,
+  );
+}
+
+describe('application route guards', () => {
   beforeEach(() => {
     useAuthStore.getState().clearSession();
   });
 
-  it('redirects unauthenticated users to login', () => {
-    render(
-      <MemoryRouter initialEntries={[ROUTES.DASHBOARD]}>
-        <Routes>
-          <Route path={ROUTES.LOGIN} element={<div>Login View</div>} />
-          <Route element={<ProtectedRoute />}>
-            <Route path={ROUTES.DASHBOARD} element={<div>Dashboard View</div>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>,
-    );
-    expect(screen.getByText('Login View')).toBeInTheDocument();
+  it('redirects unauthenticated users to login', async () => {
+    renderRoute(ROUTES.DASHBOARD);
+    expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Current path')).toHaveTextContent(ROUTES.LOGIN);
   });
 
-  it('redirects authenticated user without required role to 403', () => {
-    useAuthStore.getState().switchDemoRole(UserRole.MEMBER);
+  it.each([
+    [UserRole.MANAGER, true, true],
+    [UserRole.RECEPTIONIST, true, false],
+    [UserRole.COACH, false, false],
+    [UserRole.MEMBER, false, false],
+  ])('applies the actual routes and menu to %s', async (role, canListUsers, canViewReports) => {
+    useAuthStore.getState().switchDemoRole(role);
+    renderRoute(ROUTES.USERS);
 
-    render(
-      <MemoryRouter initialEntries={[ROUTES.REPORTS]}>
-        <Routes>
-          <Route path={ROUTES.FORBIDDEN} element={<div>Forbidden 403</div>} />
-          <Route
-            path={ROUTES.REPORTS}
-            element={
-              <RoleGuard allowedRoles={[UserRole.CENTER_MANAGER]}>
-                <div>Manager Reports</div>
-              </RoleGuard>
-            }
-          />
-        </Routes>
-      </MemoryRouter>,
+    const heading = canListUsers ? 'Quản lý Người dùng & Phân quyền' : /403/;
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(Boolean(screen.queryByRole('link', { name: 'Người dùng & Vai trò' }))).toBe(
+      canListUsers,
     );
-    expect(screen.getByText('Forbidden 403')).toBeInTheDocument();
+    expect(Boolean(screen.queryByRole('link', { name: 'Báo cáo & Thống kê' }))).toBe(
+      canViewReports,
+    );
   });
 
-  it('renders protected content for authorized role', () => {
-    useAuthStore.getState().switchDemoRole(UserRole.CENTER_MANAGER);
-
-    render(
-      <MemoryRouter initialEntries={[ROUTES.REPORTS]}>
-        <Routes>
-          <Route
-            path={ROUTES.REPORTS}
-            element={
-              <RoleGuard allowedRoles={[UserRole.CENTER_MANAGER]}>
-                <div>Manager Reports</div>
-              </RoleGuard>
-            }
-          />
-        </Routes>
-      </MemoryRouter>,
-    );
-    expect(screen.getByText('Manager Reports')).toBeInTheDocument();
+  it.each([
+    [UserRole.MANAGER, ROUTES.REPORTS, 'Báo cáo & Thống kê doanh thu'],
+    [UserRole.RECEPTIONIST, ROUTES.REPORTS, /403/],
+    [UserRole.COACH, ROUTES.AI_WORKOUT, 'AI Gợi ý bài tập cho Huấn luyện viên'],
+    [UserRole.MEMBER, ROUTES.AI_ASSISTANT, 'AI Trợ lý cho Học viên'],
+  ])('applies role-specific direct navigation (%s %s)', async (role, route, heading) => {
+    useAuthStore.getState().switchDemoRole(role);
+    renderRoute(route);
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
   });
 });

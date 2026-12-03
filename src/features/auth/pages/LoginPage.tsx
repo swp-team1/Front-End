@@ -7,20 +7,20 @@ import { Dumbbell, LogIn } from 'lucide-react';
 import { USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
-import { ApiClientError } from '@/shared/types/api';
+import { authFormError } from '@/features/auth/formErrors';
 import { authApi } from '@/features/auth/api/authApi';
 import { useAuthStore } from '@/features/auth/store/authStore';
 
 const loginSchema = z.object({
   email: z.string().email('Email không hợp lệ'),
-  password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
+  password: z.string().refine((value) => value.trim().length > 0, 'Vui lòng nhập mật khẩu'),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const setSession = useAuthStore((s) => s.setSession);
+  const authenticate = useAuthStore((s) => s.authenticate);
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -31,26 +31,18 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: 'manager@sportcenter.vn', password: 'password123' },
   });
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     try {
-      const result = await authApi.login(values);
-      setSession(result.user, result.tokens);
-      navigate(ROUTES.DASHBOARD, { replace: true });
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setServerError(err.message);
-        err.errors?.forEach((item) => {
-          if (item.field === 'email' || item.field === 'password') {
-            setError(item.field, { message: item.message });
-          }
-        });
-      } else {
-        setServerError('Không thể đăng nhập. Vui lòng thử lại.');
+      if (await authenticate(() => authApi.login(values))) {
+        navigate(ROUTES.DASHBOARD, { replace: true });
       }
+    } catch (error) {
+      setServerError(
+        authFormError(error, ['email', 'password'], setError, 'Không thể đăng nhập. Vui lòng thử lại.'),
+      );
     }
   };
 

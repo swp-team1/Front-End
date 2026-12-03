@@ -12,7 +12,7 @@ export function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
-  const clearSession = useAuthStore((s) => s.clearSession);
+  const logout = useAuthStore((s) => s.logout);
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
 
   if (!user) return null;
@@ -25,7 +25,7 @@ export function DashboardLayout() {
   ];
 
   const handleLogout = () => {
-    clearSession();
+    void logout();
     navigate(ROUTES.LOGIN, { replace: true });
   };
 
