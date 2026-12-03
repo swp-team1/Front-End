@@ -7,11 +7,13 @@
 ## 1. Yêu cầu môi trường (Prerequisites)
 
 Cài đặt sẵn các công cụ sau trước khi kéo code và chạy dự án:
-- **Node.js LTS** (khuyến nghị v20+ hoặc v22+/v24+)
+- **Node.js 24 LTS** (`24.x`). Phiên bản dùng chung được khai báo trong `.nvmrc` và `package.json` (`engines.node`).
 - **npm** (đi kèm Node.js — nhóm **chỉ dùng `npm`**, không dùng `yarn` hoặc `pnpm`)
 - **Git**
 
-Kiểm tra phiên bản trên máy:
+Nếu đã dùng `nvm` trên macOS hoặc Linux, chạy `nvm install` và `nvm use` tại thư mục repo. Trên Windows, chọn bản `24.x` từ [trang tải Node.js](https://nodejs.org/en/download) hoặc trình quản lý Node đang dùng.
+
+Kiểm tra `node -v` trả về `v24.x` trước khi cài thư viện.
 ```bash
 node -v
 npm -v
@@ -60,9 +62,9 @@ git pull origin main
 
 ### Bước 4: Cài đặt thư viện
 ```bash
-npm install
+npm ci
 ```
-> **Lưu ý:** Chỉ dùng `npm install`, tuyệt đối không chạy `yarn` hoặc `pnpm` để tránh phát sinh lockfile khác nhau gây xung đột.
+> Dùng `npm ci` khi thiết lập repo hoặc đồng bộ theo `package-lock.json`. Khi chủ động thêm hoặc nâng dependency, dùng `npm install` để cập nhật cả manifest và lockfile.
 
 ### Bước 5: Chạy dev server
 ```bash
@@ -72,7 +74,7 @@ Mở trình duyệt tại: **http://localhost:5173**
 
 ### Bước 6: Xử lý lỗi thường gặp
 - **Quên tạo file `.env`:** Chạy lại lệnh copy ở Bước 2 rồi khởi động lại `npm run dev`.
-- **Lỗi thiếu package / không tìm thấy module sau khi `git pull`:** Chạy lại `npm install` để đồng bộ thư viện mới từ `package-lock.json`.
+- **Lỗi thiếu package / không tìm thấy module sau khi `git pull`:** Chạy lại `npm ci` bằng Node 24 LTS để cài đúng phiên bản trong `package-lock.json`.
 - **Lỗi port `5173` đang bị chiếm (`Port 5173 is already in use`):** Tắt tiến trình Vite cũ đang chạy ở terminal khác (vì `vite.config.ts` đặt `strictPort: true` để khớp CORS của Back-End).
 
 ---
