@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Dumbbell, LogOut, Menu, X } from 'lucide-react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, Dumbbell, LogOut, Menu, X } from 'lucide-react';
 import { USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
@@ -11,6 +11,7 @@ import { NAV_ITEMS, type NavItem } from '@/app/navigation';
 export function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
@@ -18,6 +19,15 @@ export function DashboardLayout() {
   if (!user) return null;
 
   const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
+  const currentNav = NAV_ITEMS.find((item) => item.to === location.pathname);
+  const pageTitle = currentNav?.label ?? 'Sports Center';
+  const userInitials = user.fullName
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
   const sections: NavItem['section'][] = [
     'Tổng quan',
     'Must-have (Flow 1–3)',
@@ -46,10 +56,10 @@ export function DashboardLayout() {
       >
         <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
               <Dumbbell className="h-5 w-5" />
             </div>
-            <span className="text-sm font-bold text-slate-900">Sports Center</span>
+            <span className="text-base font-bold tracking-tight text-slate-900">SportCore</span>
           </div>
           <button
             type="button"
@@ -82,7 +92,7 @@ export function DashboardLayout() {
                           cn(
                             'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition',
                             isActive
-                              ? 'bg-indigo-50 text-indigo-700'
+                              ? 'bg-emerald-50 text-emerald-700'
                               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
                           )
                         }
@@ -112,14 +122,17 @@ export function DashboardLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-8">
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-            aria-label="Mở menu"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              aria-label="Mở menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <span className="text-base font-semibold text-slate-900">{pageTitle}</span>
+          </div>
 
           <div className="ml-auto flex items-center gap-3">
             {USE_MOCK_API && (
@@ -132,7 +145,7 @@ export function DashboardLayout() {
                     switchDemoRole(e.target.value as UserRole);
                     navigate(ROUTES.DASHBOARD);
                   }}
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500"
                 >
                   {Object.values(UserRole).map((role) => (
                     <option key={role} value={role}>
@@ -142,9 +155,22 @@ export function DashboardLayout() {
                 </select>
               </label>
             )}
-            <div className="text-right">
-              <p className="text-sm font-semibold text-slate-900">{user.fullName}</p>
-              <p className="text-xs text-slate-500">{user.email}</p>
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.NOTIFICATIONS)}
+              aria-label="Thông báo"
+              className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+            >
+              <Bell className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-700">
+                {userInitials}
+              </div>
+              <div className="hidden text-right sm:block">
+                <p className="text-sm font-semibold text-slate-900">{user.fullName}</p>
+                <p className="text-xs text-slate-500">{user.email}</p>
+              </div>
             </div>
           </div>
         </header>

@@ -13,6 +13,7 @@ import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { ForbiddenPage } from '@/features/auth/pages/ForbiddenPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
+import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
 import { DashboardLayout } from '@/app/layouts/DashboardLayout';
 
 const ALL_ROLES = [
@@ -48,14 +49,7 @@ export const router = createBrowserRouter([
             path: ROUTES.USERS,
             element: (
               <RoleGuard allowedRoles={[UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST]}>
-                <ModulePlaceholderPage
-                  title="Quản lý Người dùng & Phân quyền"
-                  flow="Flow 1 — User & Membership"
-                  priority="Must-have"
-                  description="Quản lý danh sách thành viên, huấn luyện viên, nhân viên và phân quyền RBAC."
-                  beEntities={['User', 'MemberProfile', 'CoachProfile']}
-                  allowedRoles={[UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST]}
-                />
+                <UserManagementPage />
               </RoleGuard>
             ),
           },
