@@ -1,5 +1,6 @@
 import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
 import type { ApiResponse } from '@/shared/types/api';
+import type { AuthUser } from '@/features/auth/types';
 import {
   mockForgotPassword,
   mockLogin,
@@ -16,6 +17,17 @@ import type {
 } from '@/features/auth/types';
 
 export const authApi = {
+  /**
+   * GET /api/v1/users/me → UserDetailResponse (FE chỉ lấy các field của AuthUser).
+   * Chỉ dùng khi chạy BE thật: xác minh phiên khôi phục sau khi tải lại trang.
+   */
+  async getCurrentUser(): Promise<AuthUser> {
+    const { data } = await httpClient.get<ApiResponse<AuthUser>>('/api/v1/users/me');
+    const { id, email, fullName, phone, role, accountStatus, lastLoginAt } =
+      unwrapApiResponse(data);
+    return { id, email, fullName, phone, role, accountStatus, lastLoginAt };
+  },
+
   /** POST /api/v1/auth/login → AuthResponse */
   async login(payload: LoginRequest): Promise<AuthResponse> {
     if (USE_MOCK_API) {

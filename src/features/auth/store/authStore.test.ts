@@ -10,7 +10,7 @@ vi.hoisted(() => {
   vi.stubEnv('VITE_USE_MOCK', 'false');
 });
 vi.mock('@/features/auth/api/authApi', () => ({
-  authApi: { refresh: vi.fn(), logout: vi.fn() },
+  authApi: { refresh: vi.fn(), logout: vi.fn(), getCurrentUser: vi.fn() },
 }));
 
 function response(id: number, version: string): AuthResponse {
@@ -37,6 +37,16 @@ function deferredResponse() {
   return { promise, resolve };
 }
 
+const SESSION_KEY = 'scms-api-session';
+
+// Giả lập F5: nạp lại module như khi trình duyệt tải lại trang (sessionStorage vẫn còn).
+async function reloadPage() {
+  vi.resetModules();
+  const { authApi: api } = await import('@/features/auth/api/authApi');
+  const { useAuthStore: store } = await import('@/features/auth/store/authStore');
+  return { api: vi.mocked(api), store };
+}
+
 async function protectedRequest(config: InternalAxiosRequestConfig) {
   const oldToken = config.headers.get('Authorization') === 'Bearer access-1-old';
   const result = { status: oldToken ? 401 : 200, statusText: '', data: null, headers: {}, config };
@@ -58,14 +68,15 @@ describe('real auth sessions', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps real tokens in memory and does not enable demo roles', () => {
-    const writeStorage = vi.spyOn(Storage.prototype, 'setItem');
+  it('keeps real tokens in sessionStorage only and does not enable demo roles', () => {
     useAuthStore.getState().setSession(response(1, 'old'));
     useAuthStore.getState().switchDemoRole(UserRole.COACH);
 
     expect(useAuthStore.getState().user?.role).toBe(UserRole.MANAGER);
-    expect(useAuthStore.getState().tokens?.refreshToken).toBe('refresh-1-old');
-    expect(writeStorage).not.toHaveBeenCalled();
+    const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null');
+    expect(stored.state.tokens.refreshToken).toBe('refresh-1-old');
+    expect(stored.state).not.toHaveProperty('sessionId');
+    expect(localStorage.length).toBe(0);
   });
 
   it('shares one pending refresh across simultaneous 401s', async () => {
@@ -127,5 +138,79 @@ describe('real auth sessions', () => {
     await expect(oldAttempt).resolves.toBe(false);
     expect(authApi.logout).toHaveBeenCalledExactlyOnceWith('refresh-1-superseded');
     expect(useAuthStore.getState().user?.id).toBe(2);
+  });
+});
+
+describe('session after reload (F5)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it('restores the session and refreshes user data from GET /users/me', async () => {
+    useAuthStore.getState().setSession(response(1, 'active'));
+
+    const { api, store } = await reloadPage();
+    expect(store.getState().tokens?.accessToken).toBe('access-1-active');
+    api.getCurrentUser.mockResolvedValue({
+      ...response(1, 'active').user,
+      role: UserRole.RECEPTIONIST,
+    });
+
+    const restoring = store.getState().restoreSession();
+    expect(store.getState().restoring).toBe(true);
+    await restoring;
+
+    expect(store.getState().restoring).toBe(false);
+    expect(store.getState().user?.role).toBe(UserRole.RECEPTIONIST);
+    expect(api.logout).not.toHaveBeenCalled();
+  });
+
+  it('does not restore anything after logout', async () => {
+    useAuthStore.getState().setSession(response(1, 'active'));
+    await useAuthStore.getState().logout();
+
+    const { api, store } = await reloadPage();
+    await store.getState().restoreSession();
+
+    expect(store.getState().user).toBeNull();
+    expect(store.getState().tokens).toBeNull();
+    expect(api.getCurrentUser).not.toHaveBeenCalled();
+  });
+
+  it('drops a stored session whose token belongs to another account', async () => {
+    useAuthStore.getState().setSession(response(1, 'active'));
+
+    const { api, store } = await reloadPage();
+    api.getCurrentUser.mockResolvedValue(response(2, 'other').user);
+    await store.getState().restoreSession();
+
+    expect(store.getState().user).toBeNull();
+    expect(store.getState().tokens).toBeNull();
+    expect(api.logout).toHaveBeenCalledExactlyOnceWith('refresh-1-active');
+    expect(JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null').state.user).toBeNull();
+  });
+
+  it('ignores malformed, outdated or demo sessions', async () => {
+    const outdated = { ...response(1, 'old').user, role: 'CENTER_MANAGER' };
+    sessionStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        state: { user: outdated, tokens: { accessToken: 'a', refreshToken: 'r' } },
+      }),
+    );
+    sessionStorage.setItem(
+      'scms-demo-session',
+      JSON.stringify({
+        state: { user: response(4, 'demo').user, tokens: { accessToken: 'a', refreshToken: 'r' } },
+      }),
+    );
+
+    const { api, store } = await reloadPage();
+    await store.getState().restoreSession();
+
+    expect(store.getState().user).toBeNull();
+    expect(api.getCurrentUser).not.toHaveBeenCalled();
   });
 });
