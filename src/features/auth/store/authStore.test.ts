@@ -76,7 +76,7 @@ describe('real auth sessions', () => {
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null');
     expect(stored.state.tokens.refreshToken).toBe('refresh-1-old');
     expect(stored.state).not.toHaveProperty('sessionId');
-    expect(localStorage.length).toBe(0);
+    expect(window.localStorage?.getItem(SESSION_KEY) ?? null).toBeNull();
   });
 
   it('shares one pending refresh across simultaneous 401s', async () => {
@@ -94,6 +94,17 @@ describe('real auth sessions', () => {
     expect((await requests).map(({ status }) => status)).toEqual([200, 200]);
     expect(authApi.refresh).toHaveBeenCalledExactlyOnceWith('refresh-1-old');
     expect(useAuthStore.getState().tokens?.refreshToken).toBe('refresh-1-rotated');
+  });
+
+  it('rejects a refresh response for a different account', async () => {
+    vi.mocked(authApi.refresh).mockResolvedValue(response(2, 'rotated'));
+    useAuthStore.getState().setSession(response(1, 'old'));
+
+    await expect(httpClient.get('/api/v1/users')).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().tokens).toBeNull();
+    expect(authApi.logout).toHaveBeenCalledExactlyOnceWith('refresh-2-rotated');
   });
 
   it('closes the old session immediately and revokes the rotated token after logout', async () => {
@@ -145,7 +156,7 @@ describe('session after reload (F5)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     sessionStorage.clear();
-    localStorage.clear();
+    window.localStorage?.clear();
   });
 
   it('restores the session and refreshes user data from GET /users/me', async () => {
@@ -159,10 +170,10 @@ describe('session after reload (F5)', () => {
     });
 
     const restoring = store.getState().restoreSession();
-    expect(store.getState().restoring).toBe(true);
+    expect(store.getState().restoreStatus).toBe('checking');
     await restoring;
 
-    expect(store.getState().restoring).toBe(false);
+    expect(store.getState().restoreStatus).toBe('idle');
     expect(store.getState().user?.role).toBe(UserRole.RECEPTIONIST);
     expect(api.logout).not.toHaveBeenCalled();
   });
@@ -190,6 +201,66 @@ describe('session after reload (F5)', () => {
     expect(store.getState().tokens).toBeNull();
     expect(api.logout).toHaveBeenCalledExactlyOnceWith('refresh-1-active');
     expect(JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null').state.user).toBeNull();
+  });
+
+  it('waits for successful verification after a temporary backend error', async () => {
+    useAuthStore.getState().setSession(response(1, 'active'));
+    const { api, store } = await reloadPage();
+    api.getCurrentUser
+      .mockRejectedValueOnce(new Error('Backend unavailable'))
+      .mockResolvedValueOnce(response(1, 'active').user);
+
+    await store.getState().restoreSession();
+    expect(store.getState().restoreStatus).toBe('failed');
+    expect(store.getState().tokens?.refreshToken).toBe('refresh-1-active');
+
+    await store.getState().restoreSession();
+    expect(store.getState().restoreStatus).toBe('idle');
+    expect(api.getCurrentUser).toHaveBeenCalledTimes(2);
+  });
+
+  it('restores only user and tokens from storage', async () => {
+    const saved = response(1, 'active');
+    sessionStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        state: {
+          user: saved.user,
+          tokens: { accessToken: saved.accessToken, refreshToken: saved.refreshToken },
+          sessionId: 99,
+          restoreSession: null,
+        },
+      }),
+    );
+    const { api, store } = await reloadPage();
+    api.getCurrentUser.mockResolvedValue(saved.user);
+    await store.getState().restoreSession();
+
+    expect(store.getState().sessionId).toBe(0);
+    expect(store.getState().restoreStatus).toBe('idle');
+  });
+
+  it('revokes the session even when Web Storage cannot save', async () => {
+    useAuthStore.getState().setSession(response(1, 'active'));
+    const storage = window.sessionStorage;
+    const setItem = vi.fn(() => {
+      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+    });
+    vi.stubGlobal('sessionStorage', {
+      getItem: storage.getItem.bind(storage),
+      setItem,
+      removeItem: storage.removeItem.bind(storage),
+    });
+    try {
+      await useAuthStore.getState().logout();
+
+      expect(setItem).toHaveBeenCalled();
+      expect(useAuthStore.getState().user).toBeNull();
+      expect(authApi.logout).toHaveBeenCalledExactlyOnceWith('refresh-1-active');
+      expect(storage.getItem(SESSION_KEY)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('ignores malformed, outdated or demo sessions', async () => {

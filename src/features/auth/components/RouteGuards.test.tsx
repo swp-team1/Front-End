@@ -34,6 +34,26 @@ describe('application route guards', () => {
     useAuthStore.getState().clearSession();
   });
 
+  it('holds protected content until a restored session has been verified', async () => {
+    useAuthStore.getState().switchDemoRole(UserRole.MANAGER);
+    useAuthStore.setState({ restoreStatus: 'checking' });
+    renderRoute(ROUTES.USERS);
+
+    expect(screen.getByText(/Đang khôi phục phiên đăng nhập/)).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('link', { name: 'Người dùng & Vai trò' })).toBeNull();
+  });
+
+  it('offers retry or logout when verification fails', async () => {
+    useAuthStore.getState().switchDemoRole(UserRole.MANAGER);
+    useAuthStore.setState({ restoreStatus: 'failed' });
+    renderRoute(ROUTES.USERS);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Chưa xác minh được phiên');
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Người dùng & Vai trò' })).toBeNull();
+  });
+
   it('redirects unauthenticated users to login', async () => {
     renderRoute(ROUTES.DASHBOARD);
     expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument();

@@ -4,21 +4,45 @@ import type { UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAuthStore } from '@/features/auth/store/authStore';
 
-// Sau F5, chờ xác minh phiên với BE (GET /users/me) rồi mới quyết định chuyển trang.
-function RestoringSession() {
+function SessionVerification({ failed }: { failed: boolean }) {
+  const retry = useAuthStore((state) => state.restoreSession);
+  const logout = useAuthStore((state) => state.logout);
+
   return (
-    <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
-      Đang khôi phục phiên đăng nhập...
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center text-sm text-slate-600">
+      {failed ? (
+        <>
+          <p role="alert">Chưa xác minh được phiên đăng nhập. Vui lòng thử lại.</p>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => void retry()}
+              className="rounded-lg bg-indigo-600 px-3 py-2 text-white"
+            >
+              Thử lại
+            </button>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="rounded-lg border border-slate-300 px-3 py-2"
+            >
+              Đăng xuất
+            </button>
+          </div>
+        </>
+      ) : (
+        <p role="status">Đang khôi phục phiên đăng nhập...</p>
+      )}
     </div>
   );
 }
 
 export function ProtectedRoute() {
   const user = useAuthStore((s) => s.user);
-  const restoring = useAuthStore((s) => s.restoring);
+  const restoreStatus = useAuthStore((s) => s.restoreStatus);
   const location = useLocation();
 
-  if (restoring) return <RestoringSession />;
+  if (restoreStatus !== 'idle') return <SessionVerification failed={restoreStatus === 'failed'} />;
   if (!user) {
     return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
   }
@@ -27,8 +51,8 @@ export function ProtectedRoute() {
 
 export function GuestOnlyRoute() {
   const user = useAuthStore((s) => s.user);
-  const restoring = useAuthStore((s) => s.restoring);
-  if (restoring) return <RestoringSession />;
+  const restoreStatus = useAuthStore((s) => s.restoreStatus);
+  if (restoreStatus !== 'idle') return <SessionVerification failed={restoreStatus === 'failed'} />;
   if (user) {
     return <Navigate to={ROUTES.DASHBOARD} replace />;
   }

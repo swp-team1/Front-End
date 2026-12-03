@@ -1,6 +1,6 @@
 import { create, type StateCreator } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
-import { UserRole } from '@/shared/constants/enums';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { AccountStatus, UserRole } from '@/shared/constants/enums';
 import { configureHttpClient, USE_MOCK_API } from '@/shared/api/httpClient';
 import { DEMO_USERS } from '@/mocks/authMock';
 import { authApi } from '@/features/auth/api/authApi';
@@ -10,8 +10,7 @@ interface AuthState {
   sessionId: number;
   user: AuthUser | null;
   tokens: AuthTokens | null;
-  /** true khi đang xác minh phiên khôi phục từ sessionStorage (sau F5). */
-  restoring: boolean;
+  restoreStatus: 'idle' | 'checking' | 'failed';
   restoreSession: () => Promise<void>;
   authenticate: (request: () => Promise<AuthResponse>) => Promise<boolean>;
   setSession: (response: AuthResponse) => void;
@@ -40,14 +39,24 @@ async function revokeSession(refreshToken: string) {
 
 type StoredSession = Pick<AuthState, 'user' | 'tokens'>;
 
-// Chỉ nhận dữ liệu đúng cấu trúc; dữ liệu cũ, hỏng hoặc bị sửa tay thì coi như chưa đăng nhập.
-function isStoredSession(value: unknown): value is { user: AuthUser; tokens: AuthTokens } {
-  const session = value as Partial<StoredSession> | null;
-  const { user, tokens } = session ?? {};
+function isAuthUser(value: unknown): value is AuthUser {
+  const user = value as Partial<AuthUser> | null;
   return (
     typeof user?.id === 'number' &&
+    Number.isSafeInteger(user.id) &&
     typeof user.email === 'string' &&
+    typeof user.fullName === 'string' &&
+    user.role !== undefined &&
     Object.values(UserRole).includes(user.role) &&
+    user.accountStatus !== undefined &&
+    Object.values(AccountStatus).includes(user.accountStatus)
+  );
+}
+
+function isStoredSession(value: unknown): value is { user: AuthUser; tokens: AuthTokens } {
+  const { user, tokens } = (value as Partial<StoredSession> | null) ?? {};
+  return (
+    isAuthUser(user) &&
     typeof tokens?.accessToken === 'string' &&
     tokens.accessToken !== '' &&
     typeof tokens.refreshToken === 'string' &&
@@ -55,37 +64,57 @@ function isStoredSession(value: unknown): value is { user: AuthUser; tokens: Aut
   );
 }
 
+const tabStorage: StateStorage = {
+  getItem(name) {
+    try {
+      return window.sessionStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  setItem(name, value) {
+    try {
+      window.sessionStorage.setItem(name, value);
+    } catch {
+      // Xóa snapshot cũ nếu không thể ghi phiên hiện tại.
+      tabStorage.removeItem(name);
+    }
+  },
+  removeItem(name) {
+    try {
+      window.sessionStorage.removeItem(name);
+    } catch {
+      // Trình duyệt có thể chặn Web Storage.
+    }
+  },
+};
+
 const createAuthState: StateCreator<AuthState> = (set, get) => ({
   sessionId: 0,
   user: null,
   tokens: null,
-  restoring: false,
+  restoreStatus: 'idle',
   restoreSession: async () => {
-    const { sessionId, user, tokens } = get();
-    if (USE_MOCK_API || !user || !tokens) {
-      set({ restoring: false });
-      return;
-    }
+    const { sessionId, user, tokens, restoreStatus } = get();
+    if (USE_MOCK_API || !user || !tokens || restoreStatus === 'checking') return;
 
-    set({ restoring: true });
+    set({ restoreStatus: 'checking' });
     try {
-      // Đi qua httpClient: access token hết hạn → refresh 1 lần như mọi request khác.
       const current = await authApi.getCurrentUser();
       if (get().sessionId !== sessionId) return;
-      if (current.id !== user.id) {
-        // Token thuộc tài khoản khác với user đã lưu → không khôi phục.
-        const { tokens: mismatched } = get();
-        get().clearSession();
-        if (mismatched) await revokeSession(mismatched.refreshToken);
+      if (!isAuthUser(current)) {
+        set({ restoreStatus: 'failed' });
         return;
       }
-      // Cập nhật vai trò/trạng thái mới nhất từ BE (Manager có thể đã đổi trong lúc đó).
-      set({ user: current });
+      if (current.id !== user.id) {
+        await get().logout();
+        return;
+      }
+
+      set({ user: current, restoreStatus: 'idle' });
     } catch {
-      // 401 sau khi refresh thất bại: interceptor đã xóa phiên.
-      // Lỗi mạng/5xx: giữ phiên, các request sau sẽ thử lại.
-    } finally {
-      set({ restoring: false });
+      // Lỗi 401 có thể đã xóa phiên. Chỉ giữ màn hình thử lại cho phiên còn hiện hành.
+      if (get().sessionId === sessionId) set({ restoreStatus: 'failed' });
     }
   },
   authenticate: async (request) => {
@@ -101,11 +130,20 @@ const createAuthState: StateCreator<AuthState> = (set, get) => ({
   },
   setSession: (response) => {
     latestAuthAttempt++;
-    set((state) => ({ ...sessionFrom(response), sessionId: state.sessionId + 1 }));
+    set((state) => ({
+      ...sessionFrom(response),
+      sessionId: state.sessionId + 1,
+      restoreStatus: 'idle',
+    }));
   },
   clearSession: () => {
     latestAuthAttempt++;
-    set((state) => ({ user: null, tokens: null, sessionId: state.sessionId + 1 }));
+    set((state) => ({
+      user: null,
+      tokens: null,
+      sessionId: state.sessionId + 1,
+      restoreStatus: 'idle',
+    }));
   },
   logout: async () => {
     const { sessionId, tokens, clearSession } = get();
@@ -145,10 +183,12 @@ try {
 export const useAuthStore = create<AuthState>()(
   persist(createAuthState, {
     name: USE_MOCK_API ? 'scms-demo-session' : 'scms-api-session',
-    storage: createJSONStorage(() => window.sessionStorage),
+    storage: createJSONStorage(() => tabStorage),
     partialize: ({ user, tokens }): StoredSession => ({ user, tokens }),
     merge: (persisted, current) =>
-      isStoredSession(persisted) ? { ...current, ...persisted } : current,
+      isStoredSession(persisted)
+        ? { ...current, user: persisted.user, tokens: persisted.tokens }
+        : current,
   }),
 );
 
@@ -171,10 +211,16 @@ configureHttpClient({
 
     const response = authApi
       .refresh(current.tokens.refreshToken)
-      .then((result) => {
-        if (useAuthStore.getState().sessionId === sessionId) {
-          useAuthStore.setState(sessionFrom(result));
+      .then(async (result) => {
+        const session = useAuthStore.getState();
+        if (session.sessionId !== sessionId) return result;
+        if (!isAuthUser(result.user) || result.user.id !== session.user?.id) {
+          session.clearSession();
+          await revokeSession(result.refreshToken);
+          return null;
         }
+
+        useAuthStore.setState(sessionFrom(result));
         return result;
       })
       .catch(() => null)
