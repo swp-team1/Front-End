@@ -1,26 +1,18 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
-import {
-  AccountStatus,
-  SubscriptionStatus,
-  UserRole,
-} from '@/shared/constants/enums';
-import { formatLocalDate } from '@/shared/utils/format';
+import { AccountStatus, UserRole } from '@/shared/constants/enums';
+import { formatDateTimeVN } from '@/shared/utils/format';
 import { cn } from '@/shared/utils/cn';
-import {
-  useToggleUserStatus,
-  useUsersList,
-  useUserSummary,
-} from '@/features/users/hooks/useUsers';
+import { useAuthStore } from '@/features/auth/store/authStore';
+import { useUpdateUserStatus, useUsersList } from '@/features/users/hooks/useUsers';
 import { UserAvatar } from '@/features/users/components/UserAvatar';
-import { RolesPermissionsCard } from '@/features/users/components/RolesPermissionsCard';
 import { RecentAuditLogsCard } from '@/features/users/components/RecentAuditLogsCard';
 import { UserFormModal } from '@/features/users/components/UserFormModal';
 import type { UserItem, UserTab } from '@/features/users/types';
 
-const PAGE_SIZE = 4;
+const PAGE_SIZE = 10;
 
-const SHORT_ROLE_LABELS: Record<UserRole, string> = {
+const ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.MEMBER]: 'Thành viên',
   [UserRole.COACH]: 'Huấn luyện viên',
   [UserRole.RECEPTIONIST]: 'Lễ tân',
@@ -34,126 +26,89 @@ const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
   [UserRole.CENTER_MANAGER]: 'bg-emerald-50 text-emerald-700',
 };
 
-const SUBSCRIPTION_STATUS_CONFIG: Record<
-  SubscriptionStatus,
-  { label: string; className: string }
-> = {
-  [SubscriptionStatus.ACTIVE]: {
-    label: 'Đang hoạt động',
-    className: 'bg-emerald-50 text-emerald-600',
-  },
-  [SubscriptionStatus.EXPIRED]: {
-    label: 'Hết hạn',
-    className: 'bg-rose-50 text-rose-600',
-  },
-  [SubscriptionStatus.PENDING_PAYMENT]: {
-    label: 'Chờ thanh toán',
-    className: 'bg-amber-50 text-amber-700',
-  },
-  [SubscriptionStatus.CANCELLED]: {
-    label: 'Đã hủy',
-    className: 'bg-slate-100 text-slate-600',
-  },
+const ACCOUNT_STATUS_CONFIG: Record<AccountStatus, { label: string; className: string }> = {
+  [AccountStatus.ACTIVE]: { label: 'Đang hoạt động', className: 'bg-emerald-50 text-emerald-600' },
+  [AccountStatus.INACTIVE]: { label: 'Ngừng hoạt động', className: 'bg-rose-50 text-rose-600' },
+  [AccountStatus.LOCKED]: { label: 'Đã khóa', className: 'bg-slate-100 text-slate-600' },
 };
 
-const ACCOUNT_STATUS_CONFIG: Record<AccountStatus, { label: string; className: string }> = {
-  [AccountStatus.ACTIVE]: {
-    label: 'Đang hoạt động',
-    className: 'bg-emerald-50 text-emerald-600',
-  },
-  [AccountStatus.INACTIVE]: {
-    label: 'Ngừng hoạt động',
-    className: 'bg-rose-50 text-rose-600',
-  },
-  [AccountStatus.LOCKED]: {
-    label: 'Đã khóa',
-    className: 'bg-slate-100 text-slate-600',
-  },
+// Mỗi tab danh sách tương ứng một giá trị role gửi lên GET /api/v1/users
+const TAB_ROLE: Record<'members' | 'coaches', UserRole> = {
+  members: UserRole.MEMBER,
+  coaches: UserRole.COACH,
 };
+
+const selectClass =
+  'rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15';
 
 export function UserManagementPage() {
-  const [activeTab, setActiveTab] = useState<UserTab>('members');
-  const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<UserRole | 'ALL'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<SubscriptionStatus | AccountStatus | 'ALL'>(
-    'ALL',
-  );
-  const [page, setPage] = useState(1);
+  const currentUser = useAuthStore((s) => s.user);
+  // Phân quyền trên giao diện: chỉ Manager được tạo, đổi vai trò, đổi trạng thái, xem nhật ký.
+  // BE vẫn chặn bằng @PreAuthorize("hasRole('MANAGER')"); ẩn nút ở FE chỉ để tránh lỗi 403.
+  const isManager = currentUser?.role === UserRole.CENTER_MANAGER;
 
-  const [selectedPermissionRole, setSelectedPermissionRole] = useState<UserRole>(
-    UserRole.RECEPTIONIST,
-  );
+  const [activeTab, setActiveTab] = useState<UserTab>('members');
+  const [staffRole, setStaffRole] = useState<UserRole>(UserRole.RECEPTIONIST);
+  const [keyword, setKeyword] = useState('');
+  const [statusFilter, setStatusFilter] = useState<AccountStatus | ''>('');
+  const [page, setPage] = useState(0); // Spring Pageable đếm từ 0
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
 
-  const listTab: 'members' | 'coaches' | 'staff' =
-    activeTab === 'coaches' || activeTab === 'staff' ? activeTab : 'members';
+  const listRole =
+    activeTab === 'members' || activeTab === 'coaches' ? TAB_ROLE[activeTab] : staffRole;
 
-  const { data: summary } = useUserSummary();
   const { data: userList, isLoading } = useUsersList({
-    tab: listTab,
-    search,
-    role: roleFilter,
-    status: statusFilter,
+    role: listRole,
+    status: statusFilter || undefined, // không gửi tham số khi chọn "Tất cả"
+    keyword: keyword.trim() || undefined,
     page,
     size: PAGE_SIZE,
   });
-  const toggleStatus = useToggleUserStatus();
+  const updateStatus = useUpdateUserStatus();
 
-  const tabs: { key: UserTab; label: string; count?: number }[] = [
-    { key: 'members', label: 'Thành viên', count: summary?.totalMembers },
-    { key: 'coaches', label: 'Huấn luyện viên', count: summary?.totalCoaches },
-    { key: 'staff', label: 'Nhân viên', count: summary?.totalStaff },
-    { key: 'roles', label: 'Vai trò & Phân quyền' },
-    { key: 'audit', label: 'Nhật ký hoạt động' },
-  ];
+  // Lễ tân chỉ tìm và xem thành viên (FR-06)
+  const tabs: { key: UserTab; label: string }[] = isManager
+    ? [
+        { key: 'members', label: 'Thành viên' },
+        { key: 'coaches', label: 'Huấn luyện viên' },
+        { key: 'staff', label: 'Nhân viên' },
+        { key: 'audit', label: 'Nhật ký hoạt động' },
+      ]
+    : [{ key: 'members', label: 'Thành viên' }];
 
   const handleTabChange = (nextTab: UserTab) => {
     setActiveTab(nextTab);
-    setRoleFilter('ALL');
-    setStatusFilter('ALL');
-    setPage(1);
+    setStatusFilter('');
+    setPage(0);
   };
 
-  const handleOpenCreateModal = () => {
-    setEditingUser(null);
-    setModalOpen(true);
+  // Nút "Vô hiệu hóa" / "Kích hoạt" → PATCH /api/v1/users/{id}/status
+  const handleToggleStatus = (user: UserItem) => {
+    const nextStatus =
+      user.accountStatus === AccountStatus.ACTIVE ? AccountStatus.INACTIVE : AccountStatus.ACTIVE;
+    const question =
+      nextStatus === AccountStatus.INACTIVE
+        ? `Vô hiệu hóa tài khoản ${user.fullName}? Người này sẽ không đăng nhập được nữa.`
+        : `Kích hoạt lại tài khoản ${user.fullName}?`;
+    if (!window.confirm(question)) return;
+    updateStatus.mutate({ userId: user.id, accountStatus: nextStatus });
   };
-
-  const handleOpenEditModal = (user: UserItem) => {
-    setEditingUser(user);
-    setModalOpen(true);
-  };
-
-  const defaultModalRole: UserRole =
-    activeTab === 'coaches'
-      ? UserRole.COACH
-      : activeTab === 'staff'
-        ? UserRole.RECEPTIONIST
-        : UserRole.MEMBER;
 
   const items = userList?.items ?? [];
-  const totalItems = userList?.totalItems ?? 0;
+  const totalElements = userList?.totalElements ?? 0;
   const totalPages = userList?.totalPages ?? 1;
-  const currentPage = userList?.page ?? page;
-  const rangeStart = totalItems === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
-  const rangeEnd = Math.min(currentPage * PAGE_SIZE, totalItems);
-
-  const entityLabel =
-    listTab === 'members'
-      ? 'thành viên'
-      : listTab === 'coaches'
-        ? 'huấn luyện viên'
-        : 'nhân viên';
-
-  const isDirectoryTab =
-    activeTab === 'members' || activeTab === 'coaches' || activeTab === 'staff';
+  const rangeStart = totalElements === 0 ? 0 : page * PAGE_SIZE + 1;
+  const rangeEnd = Math.min((page + 1) * PAGE_SIZE, totalElements);
+  const isDirectoryTab = activeTab !== 'audit';
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-6">
-      {/* Tabs Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
-        <nav className="-mb-px flex items-center gap-6 overflow-x-auto" aria-label="Danh mục quản lý người dùng">
+        <nav
+          className="-mb-px flex items-center gap-6 overflow-x-auto"
+          aria-label="Danh mục quản lý người dùng"
+        >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
@@ -168,296 +123,235 @@ export function UserManagementPage() {
                     : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800',
                 )}
               >
-                <span>{tab.label}</span>
-                {typeof tab.count === 'number' && (
-                  <span
-                    className={cn(
-                      'rounded-full px-2 py-0.5 text-xs font-semibold',
-                      isActive
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-slate-100 text-slate-600',
-                    )}
-                  >
-                    {tab.count.toLocaleString('vi-VN')}
-                  </span>
-                )}
+                {tab.label}
               </button>
             );
           })}
         </nav>
-
-        <p className="pb-3 text-sm font-semibold text-emerald-600">
-          {(summary?.activeMembers ?? 0).toLocaleString('vi-VN')} thành viên đang hoạt động
-        </p>
       </div>
 
       {isDirectoryTab && (
-        <>
-          {/* Main Users Table Card */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-            {/* Toolbar */}
-            <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 sm:p-5">
-              <div className="relative min-w-[240px] flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Tìm kiếm tên, email hoặc số điện thoại..."
-                  aria-label="Tìm kiếm người dùng"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/40 py-2 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15"
-                />
-              </div>
+        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+          <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 sm:p-5">
+            <div className="relative min-w-[240px] flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={keyword}
+                onChange={(e) => {
+                  setKeyword(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="Tìm kiếm tên, email hoặc số điện thoại..."
+                aria-label="Tìm kiếm người dùng"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/40 py-2 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15"
+              />
+            </div>
 
+            {activeTab === 'staff' && (
               <select
                 aria-label="Lọc theo vai trò"
-                value={roleFilter}
+                value={staffRole}
                 onChange={(e) => {
-                  setRoleFilter(e.target.value as UserRole | 'ALL');
-                  setPage(1);
+                  setStaffRole(e.target.value as UserRole);
+                  setPage(0);
                 }}
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                className={selectClass}
               >
-                <option value="ALL">Vai trò: Tất cả</option>
-                {listTab === 'members' && (
-                  <option value={UserRole.MEMBER}>Vai trò: Thành viên</option>
-                )}
-                {listTab === 'coaches' && (
-                  <option value={UserRole.COACH}>Vai trò: Huấn luyện viên</option>
-                )}
-                {listTab === 'staff' && (
-                  <>
-                    <option value={UserRole.CENTER_MANAGER}>Vai trò: Quản lý</option>
-                    <option value={UserRole.RECEPTIONIST}>Vai trò: Lễ tân</option>
-                  </>
-                )}
+                <option value={UserRole.RECEPTIONIST}>Vai trò: Lễ tân</option>
+                <option value={UserRole.CENTER_MANAGER}>Vai trò: Quản lý</option>
               </select>
+            )}
 
-              <select
-                aria-label="Lọc theo trạng thái"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(
-                    e.target.value as SubscriptionStatus | AccountStatus | 'ALL',
-                  );
-                  setPage(1);
-                }}
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-              >
-                <option value="ALL">Trạng thái: Tất cả</option>
-                {listTab === 'members' ? (
-                  <>
-                    <option value={SubscriptionStatus.ACTIVE}>Đang hoạt động</option>
-                    <option value={SubscriptionStatus.EXPIRED}>Hết hạn</option>
-                    <option value={SubscriptionStatus.PENDING_PAYMENT}>Chờ thanh toán</option>
-                    <option value={SubscriptionStatus.CANCELLED}>Đã hủy</option>
-                  </>
-                ) : (
-                  <>
-                    <option value={AccountStatus.ACTIVE}>Đang hoạt động</option>
-                    <option value={AccountStatus.INACTIVE}>Ngừng hoạt động</option>
-                    <option value={AccountStatus.LOCKED}>Đã khóa</option>
-                  </>
-                )}
-              </select>
+            <select
+              aria-label="Lọc theo trạng thái"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as AccountStatus | '');
+                setPage(0);
+              }}
+              className={selectClass}
+            >
+              <option value="">Trạng thái: Tất cả</option>
+              <option value={AccountStatus.ACTIVE}>Đang hoạt động</option>
+              <option value={AccountStatus.INACTIVE}>Ngừng hoạt động</option>
+              <option value={AccountStatus.LOCKED}>Đã khóa</option>
+            </select>
 
+            {isManager && (
               <button
                 type="button"
-                onClick={handleOpenCreateModal}
+                onClick={() => {
+                  setEditingUser(null);
+                  setModalOpen(true);
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-emerald-700"
               >
                 <Plus className="h-4 w-4" />
                 Thêm người dùng
               </button>
-            </div>
+            )}
+          </div>
 
-            {/* Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/60 text-xs font-medium text-slate-500">
-                    <th className="px-5 py-3 font-medium">Người dùng</th>
-                    <th className="px-4 py-3 font-medium">Email / Số điện thoại</th>
-                    <th className="px-4 py-3 font-medium">Vai trò</th>
-                    <th className="px-4 py-3 font-medium">
-                      {listTab === 'members' ? 'Trạng thái gói tập' : 'Trạng thái tài khoản'}
-                    </th>
-                    <th className="px-4 py-3 font-medium">Ngày tham gia</th>
-                    <th className="px-5 py-3 text-right font-medium">Thao tác</th>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60 text-xs font-medium text-slate-500">
+                  <th className="px-5 py-3 font-medium">Người dùng</th>
+                  <th className="px-4 py-3 font-medium">Email / Số điện thoại</th>
+                  <th className="px-4 py-3 font-medium">Vai trò</th>
+                  <th className="px-4 py-3 font-medium">Trạng thái tài khoản</th>
+                  <th className="px-4 py-3 font-medium">Đăng nhập gần nhất</th>
+                  {isManager && <th className="px-5 py-3 text-right font-medium">Thao tác</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                      Đang tải danh sách người dùng...
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {isLoading ? (
-                    <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
-                        Đang tải danh sách người dùng...
-                      </td>
-                    </tr>
-                  ) : items.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
-                        Không tìm thấy người dùng phù hợp với bộ lọc hiện tại.
-                      </td>
-                    </tr>
-                  ) : (
-                    items.map((user) => {
-                      const statusBadge =
-                        user.role === UserRole.MEMBER && user.membershipStatus
-                          ? SUBSCRIPTION_STATUS_CONFIG[user.membershipStatus]
-                          : ACCOUNT_STATUS_CONFIG[user.accountStatus];
+                ) : items.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                      Không tìm thấy người dùng phù hợp với bộ lọc hiện tại.
+                    </td>
+                  </tr>
+                ) : (
+                  items.map((user) => {
+                    const statusBadge = ACCOUNT_STATUS_CONFIG[user.accountStatus];
+                    const isActive = user.accountStatus === AccountStatus.ACTIVE;
+                    // BR17: Manager không tự khóa hay tự đổi vai trò của mình
+                    const isSelf = user.id === currentUser?.id;
 
-                      const isAccountActive = user.accountStatus === AccountStatus.ACTIVE;
-
-                      return (
-                        <tr key={user.id} className="transition hover:bg-slate-50/70">
-                          <td className="px-5 py-3.5">
-                            <div className="flex items-center gap-3">
-                              <UserAvatar fullName={user.fullName} colorClass={user.avatarColor} />
-                              <div className="min-w-0">
-                                <p className="truncate font-semibold text-slate-900">
-                                  {user.fullName}
-                                </p>
-                                <p className="text-xs text-slate-400">#{user.code}</p>
-                              </div>
+                    return (
+                      <tr key={user.id} className="transition hover:bg-slate-50/70">
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <UserAvatar fullName={user.fullName} />
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-slate-900">
+                                {user.fullName}
+                              </p>
+                              <p className="text-xs text-slate-400">#{user.id}</p>
                             </div>
-                          </td>
-
-                          <td className="px-4 py-3.5">
-                            <p className="text-sm text-slate-700">{user.email}</p>
-                            <p className="text-xs text-slate-400">{user.phone}</p>
-                          </td>
-
-                          <td className="px-4 py-3.5">
-                            <span
-                              className={cn(
-                                'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                                ROLE_BADGE_CLASSES[user.role],
-                              )}
-                            >
-                              {SHORT_ROLE_LABELS[user.role]}
-                            </span>
-                          </td>
-
-                          <td className="px-4 py-3.5">
-                            <span
-                              className={cn(
-                                'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                                statusBadge.className,
-                              )}
-                            >
-                              {statusBadge.label}
-                            </span>
-                          </td>
-
-                          <td className="px-4 py-3.5 text-sm text-slate-600">
-                            {formatLocalDate(user.joinedDate)}
-                          </td>
-
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <p className="text-sm text-slate-700">{user.email}</p>
+                          <p className="text-xs text-slate-400">{user.phone ?? '—'}</p>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span
+                            className={cn(
+                              'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+                              ROLE_BADGE_CLASSES[user.role],
+                            )}
+                          >
+                            {ROLE_LABELS[user.role]}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span
+                            className={cn(
+                              'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+                              statusBadge.className,
+                            )}
+                          >
+                            {statusBadge.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-sm text-slate-600">
+                          {user.lastLoginAt ? formatDateTimeVN(user.lastLoginAt) : 'Chưa đăng nhập'}
+                        </td>
+                        {isManager && (
                           <td className="px-5 py-3.5 text-right">
-                            <div className="inline-flex items-center gap-3 text-xs font-medium">
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditModal(user)}
-                                className="text-slate-600 transition hover:text-slate-900"
-                              >
-                                Chỉnh sửa
-                              </button>
-                              <button
-                                type="button"
-                                disabled={toggleStatus.isPending}
-                                onClick={() => toggleStatus.mutate(user.id)}
-                                className={cn(
-                                  'transition',
-                                  isAccountActive
-                                    ? 'text-rose-600 hover:text-rose-700'
-                                    : 'text-emerald-600 hover:text-emerald-700',
-                                )}
-                              >
-                                {isAccountActive ? 'Vô hiệu hóa' : 'Kích hoạt'}
-                              </button>
-                            </div>
+                            {!isSelf && (
+                              <div className="inline-flex items-center gap-3 text-xs font-medium">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingUser(user);
+                                    setModalOpen(true);
+                                  }}
+                                  className="text-slate-600 transition hover:text-slate-900"
+                                >
+                                  Đổi vai trò
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={updateStatus.isPending}
+                                  onClick={() => handleToggleStatus(user)}
+                                  className={cn(
+                                    'transition',
+                                    isActive
+                                      ? 'text-rose-600 hover:text-rose-700'
+                                      : 'text-emerald-600 hover:text-emerald-700',
+                                  )}
+                                >
+                                  {isActive ? 'Vô hiệu hóa' : 'Kích hoạt'}
+                                </button>
+                              </div>
+                            )}
                           </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                        )}
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
 
-            {/* Pagination Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500">
+            <span>
+              Hiển thị {rangeStart}–{rangeEnd} trên {totalElements.toLocaleString('vi-VN')} người
+              dùng
+            </span>
+            <div className="flex items-center gap-2">
               <span>
-                Hiển thị {rangeStart}–{rangeEnd} trên {totalItems.toLocaleString('vi-VN')}{' '}
-                {entityLabel}
+                Trang {page + 1} / {totalPages}
               </span>
-
-              <div className="flex items-center gap-2">
-                <span>
-                  Trang {currentPage} / {totalPages}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    aria-label="Trang trước"
-                    disabled={currentPage <= 1}
-                    onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Trang sau"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Trang trước"
+                  disabled={page <= 0}
+                  onClick={() => setPage((prev) => Math.max(0, prev - 1))}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Trang sau"
+                  disabled={userList?.last ?? true}
+                  onClick={() => setPage((prev) => prev + 1)}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
             </div>
-          </section>
-
-          {/* Bottom 2-Column Section: Roles & Permissions + Recent Audit Logs */}
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <RolesPermissionsCard
-                selectedRole={selectedPermissionRole}
-                onSelectRole={setSelectedPermissionRole}
-                onManageRoles={() => setActiveTab('roles')}
-              />
-            </div>
-            <div className="lg:col-span-5">
-              <RecentAuditLogsCard
-                limit={3}
-                onViewAll={() => setActiveTab('audit')}
-              />
-            </div>
           </div>
-        </>
+        </section>
       )}
 
-      {activeTab === 'roles' && (
-        <RolesPermissionsCard
-          selectedRole={selectedPermissionRole}
-          onSelectRole={setSelectedPermissionRole}
-          expanded
+      {isManager && isDirectoryTab && (
+        <RecentAuditLogsCard limit={3} onViewAll={() => handleTabChange('audit')} />
+      )}
+
+      {isManager && activeTab === 'audit' && <RecentAuditLogsCard limit={50} expanded />}
+
+      {isManager && (
+        <UserFormModal
+          open={modalOpen}
+          editingUser={editingUser}
+          defaultRole={listRole}
+          onClose={() => setModalOpen(false)}
         />
       )}
-
-      {activeTab === 'audit' && <RecentAuditLogsCard expanded />}
-
-      <UserFormModal
-        open={modalOpen}
-        editingUser={editingUser}
-        defaultRole={defaultModalRole}
-        onClose={() => setModalOpen(false)}
-      />
     </div>
   );
 }

@@ -1,77 +1,46 @@
-import type {
-  AccountStatus,
-  SubscriptionStatus,
-  UserRole,
-} from '@/shared/constants/enums';
+import type { AccountStatus, UserRole } from '@/shared/constants/enums';
 import type { PaginatedData } from '@/shared/types/api';
 
-export type UserTab = 'members' | 'coaches' | 'staff' | 'roles' | 'audit';
+export type UserTab = 'members' | 'coaches' | 'staff' | 'audit';
 
+// Khớp UserSummaryResponse của BE (GET /api/v1/users)
 export interface UserItem {
   id: number;
-  code: string;
-  fullName: string;
   email: string;
-  phone: string;
+  fullName: string;
+  phone: string | null;
   role: UserRole;
   accountStatus: AccountStatus;
-  membershipStatus: SubscriptionStatus | null;
-  joinedDate: string; // YYYY-MM-DD (timezone-less DATE)
-  avatarColor: string;
+  lastLoginAt: string | null; // UTC ISO-8601
 }
 
-export interface UserSummaryStats {
-  totalMembers: number;
-  activeMembers: number;
-  totalCoaches: number;
-  totalStaff: number;
-}
-
+// Tham số của GET /api/v1/users. Bỏ trống = không lọc (không gửi 'ALL')
 export interface UserListQuery {
-  tab: 'members' | 'coaches' | 'staff';
-  search?: string;
-  role?: UserRole | 'ALL';
-  status?: SubscriptionStatus | AccountStatus | 'ALL';
-  page: number;
+  role?: UserRole;
+  status?: AccountStatus;
+  keyword?: string;
+  page: number; // bắt đầu từ 0
   size: number;
 }
 
 export type UserListResponse = PaginatedData<UserItem>;
 
+// Khớp CreateUserRequest của BE (POST /api/v1/users, chỉ Manager)
 export interface CreateUserRequest {
-  fullName: string;
   email: string;
-  phone: string;
+  password: string;
+  fullName: string;
+  phone?: string;
   role: UserRole;
-  accountStatus: AccountStatus;
-  membershipStatus: SubscriptionStatus | null;
+  accountStatus?: AccountStatus;
 }
 
-export interface UpdateUserRequest extends CreateUserRequest {
-  id: number;
-}
-
-export type PermissionAction = 'view' | 'create' | 'edit' | 'delete';
-
-export interface PermissionRow {
-  moduleKey: string;
-  moduleLabel: string;
-  permissions: Record<PermissionAction, boolean>;
-}
-
-export interface RolePermissionMatrix {
-  role: UserRole;
-  rows: PermissionRow[];
-}
-
-export type AuditLogTone = 'blue' | 'emerald' | 'violet' | 'amber';
-
+// Bảng audit_logs (ERD). BE chưa có API → đang dùng mock
 export interface AuditLogItem {
   id: number;
   actorName: string;
   action: string;
-  ipAddress: string;
-  target: string;
-  createdAt: string; // UTC ISO-8601 TIMESTAMPTZ
-  tone: AuditLogTone;
+  entityType: string;
+  entityId: number | null;
+  createdAt: string; // UTC ISO-8601
 }

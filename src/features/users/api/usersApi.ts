@@ -1,47 +1,34 @@
 import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
-import type { UserRole } from '@/shared/constants/enums';
-import type { ApiResponse } from '@/shared/types/api';
+import type { AccountStatus, UserRole } from '@/shared/constants/enums';
+import type { ApiResponse, PaginatedData } from '@/shared/types/api';
 import {
   mockCreateUser,
   mockFetchAuditLogs,
-  mockFetchRolePermissions,
   mockFetchUsers,
-  mockFetchUserSummary,
-  mockToggleUserStatus,
-  mockUpdateRolePermission,
-  mockUpdateUser,
+  mockUpdateUserRole,
+  mockUpdateUserStatus,
 } from '@/mocks/usersMock';
 import type {
   AuditLogItem,
   CreateUserRequest,
-  PermissionAction,
-  RolePermissionMatrix,
-  UpdateUserRequest,
   UserItem,
   UserListQuery,
   UserListResponse,
-  UserSummaryStats,
 } from '@/features/users/types';
 
 export const usersApi = {
+  // GET /api/v1/users?role=&status=&keyword=&page=&size=  (Manager, Receptionist)
   async list(query: UserListQuery): Promise<UserListResponse> {
     if (USE_MOCK_API) {
       return unwrapApiResponse(await mockFetchUsers(query));
     }
     const { data } = await httpClient.get<ApiResponse<UserListResponse>>('/api/v1/users', {
-      params: query,
+      params: query, // axios tự bỏ các tham số undefined
     });
     return unwrapApiResponse(data);
   },
 
-  async summary(): Promise<UserSummaryStats> {
-    if (USE_MOCK_API) {
-      return unwrapApiResponse(await mockFetchUserSummary());
-    }
-    const { data } = await httpClient.get<ApiResponse<UserSummaryStats>>('/api/v1/users/summary');
-    return unwrapApiResponse(data);
-  },
-
+  // POST /api/v1/users  (Manager) — BR01 email trùng, BR17 do BE kiểm tra
   async create(payload: CreateUserRequest): Promise<UserItem> {
     if (USE_MOCK_API) {
       return unwrapApiResponse(await mockCreateUser(payload));
@@ -50,64 +37,38 @@ export const usersApi = {
     return unwrapApiResponse(data);
   },
 
-  async update(payload: UpdateUserRequest): Promise<UserItem> {
+  // PATCH /api/v1/users/{id}/role  (Manager) — BE ghi audit log ROLE_CHANGE
+  async updateRole(userId: number, role: UserRole): Promise<UserItem> {
     if (USE_MOCK_API) {
-      return unwrapApiResponse(await mockUpdateUser(payload));
+      return unwrapApiResponse(await mockUpdateUserRole(userId, role));
     }
-    const { data } = await httpClient.put<ApiResponse<UserItem>>(
-      `/api/v1/users/${payload.id}`,
-      payload,
-    );
+    const { data } = await httpClient.patch<ApiResponse<UserItem>>(`/api/v1/users/${userId}/role`, {
+      role,
+    });
     return unwrapApiResponse(data);
   },
 
-  async toggleStatus(userId: number): Promise<UserItem> {
+  // PATCH /api/v1/users/{id}/status  (Manager) — BR18: INACTIVE/LOCKED không đăng nhập được
+  async updateStatus(userId: number, accountStatus: AccountStatus): Promise<UserItem> {
     if (USE_MOCK_API) {
-      return unwrapApiResponse(await mockToggleUserStatus(userId));
+      return unwrapApiResponse(await mockUpdateUserStatus(userId, accountStatus));
     }
     const { data } = await httpClient.patch<ApiResponse<UserItem>>(
-      `/api/v1/users/${userId}/toggle-status`,
+      `/api/v1/users/${userId}/status`,
+      { accountStatus },
     );
     return unwrapApiResponse(data);
   },
 
-  async getRolePermissions(role: UserRole): Promise<RolePermissionMatrix> {
-    if (USE_MOCK_API) {
-      return unwrapApiResponse(await mockFetchRolePermissions(role));
-    }
-    const { data } = await httpClient.get<ApiResponse<RolePermissionMatrix>>(
-      `/api/v1/roles/${role}/permissions`,
-    );
-    return unwrapApiResponse(data);
-  },
-
-  async updateRolePermission(params: {
-    role: UserRole;
-    moduleKey: string;
-    action: PermissionAction;
-    enabled: boolean;
-  }): Promise<RolePermissionMatrix> {
-    if (USE_MOCK_API) {
-      return unwrapApiResponse(await mockUpdateRolePermission(params));
-    }
-    const { data } = await httpClient.patch<ApiResponse<RolePermissionMatrix>>(
-      `/api/v1/roles/${params.role}/permissions`,
-      {
-        moduleKey: params.moduleKey,
-        action: params.action,
-        enabled: params.enabled,
-      },
-    );
-    return unwrapApiResponse(data);
-  },
-
-  async getAuditLogs(limit?: number): Promise<AuditLogItem[]> {
+  // GET /api/v1/audit-logs  (Manager) — BE CHƯA CÓ, path theo BE_Design §3
+  async getAuditLogs(limit: number): Promise<AuditLogItem[]> {
     if (USE_MOCK_API) {
       return unwrapApiResponse(await mockFetchAuditLogs(limit));
     }
-    const { data } = await httpClient.get<ApiResponse<AuditLogItem[]>>('/api/v1/audit-logs', {
-      params: limit ? { limit } : undefined,
-    });
-    return unwrapApiResponse(data);
+    const { data } = await httpClient.get<ApiResponse<PaginatedData<AuditLogItem>>>(
+      '/api/v1/audit-logs',
+      { params: { page: 0, size: limit } },
+    );
+    return unwrapApiResponse(data).items;
   },
 };
