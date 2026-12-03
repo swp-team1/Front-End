@@ -1,6 +1,6 @@
 import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
 import type { AccountStatus, UserRole } from '@/shared/constants/enums';
-import type { ApiResponse, PaginatedData } from '@/shared/types/api';
+import type { ApiResponse } from '@/shared/types/api';
 import {
   mockCreateUser,
   mockFetchAuditLogs,
@@ -60,15 +60,9 @@ export const usersApi = {
     return unwrapApiResponse(data);
   },
 
-  // GET /api/v1/audit-logs  (Manager) — BE CHƯA CÓ, path theo BE_Design §3
+  // BE dev chưa có endpoint đọc nhật ký.
   async getAuditLogs(limit: number): Promise<AuditLogItem[]> {
-    if (USE_MOCK_API) {
-      return unwrapApiResponse(await mockFetchAuditLogs(limit));
-    }
-    const { data } = await httpClient.get<ApiResponse<PaginatedData<AuditLogItem>>>(
-      '/api/v1/audit-logs',
-      { params: { page: 0, size: limit } },
-    );
-    return unwrapApiResponse(data).items;
+    if (!USE_MOCK_API) return [];
+    return unwrapApiResponse(await mockFetchAuditLogs(limit));
   },
 };

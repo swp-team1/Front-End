@@ -13,13 +13,15 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
-  const clearSession = useAuthStore((s) => s.clearSession);
+  const logout = useAuthStore((s) => s.logout);
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
 
   if (!user) return null;
 
-  const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
-  const currentNav = NAV_ITEMS.find((item) => item.to === location.pathname);
+  const visibleItems = NAV_ITEMS.filter(
+    (item) => item.roles.includes(user.role) && (USE_MOCK_API || item.to !== ROUTES.AUDIT_LOGS),
+  );
+  const currentNav = visibleItems.find((item) => item.to === location.pathname);
   const pageTitle = currentNav?.label ?? 'Sports Center';
   const userInitials = user.fullName
     .trim()
@@ -35,7 +37,7 @@ export function DashboardLayout() {
   ];
 
   const handleLogout = () => {
-    clearSession();
+    void logout();
     navigate(ROUTES.LOGIN, { replace: true });
   };
 

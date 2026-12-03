@@ -36,7 +36,7 @@ export function DashboardPage() {
   ];
 
   const roleTasks: Record<UserRole, string[]> = {
-    [UserRole.CENTER_MANAGER]: [
+    [UserRole.MANAGER]: [
       'Quản lý tài khoản học viên, huấn luyện viên, nhân viên & phân quyền RBAC',
       'Quản lý bộ môn, phòng tập, lớp học & phân công huấn luyện viên',
       'Quản lý gói thành viên, theo dõi báo cáo doanh thu & Audit Log',

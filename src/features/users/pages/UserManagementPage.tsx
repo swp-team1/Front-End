@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { AccountStatus, UserRole } from '@/shared/constants/enums';
+import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { formatDateTimeVN } from '@/shared/utils/format';
 import { cn } from '@/shared/utils/cn';
 import { useAuthStore } from '@/features/auth/store/authStore';
@@ -16,14 +17,14 @@ const ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.MEMBER]: 'Thành viên',
   [UserRole.COACH]: 'Huấn luyện viên',
   [UserRole.RECEPTIONIST]: 'Lễ tân',
-  [UserRole.CENTER_MANAGER]: 'Quản lý',
+  [UserRole.MANAGER]: 'Quản lý',
 };
 
 const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
   [UserRole.MEMBER]: 'bg-blue-50 text-blue-600',
   [UserRole.COACH]: 'bg-violet-50 text-violet-600',
   [UserRole.RECEPTIONIST]: 'bg-amber-50 text-amber-700',
-  [UserRole.CENTER_MANAGER]: 'bg-emerald-50 text-emerald-700',
+  [UserRole.MANAGER]: 'bg-emerald-50 text-emerald-700',
 };
 
 const ACCOUNT_STATUS_CONFIG: Record<AccountStatus, { label: string; className: string }> = {
@@ -45,7 +46,7 @@ export function UserManagementPage() {
   const currentUser = useAuthStore((s) => s.user);
   // Phân quyền trên giao diện: chỉ Manager được tạo, đổi vai trò, đổi trạng thái, xem nhật ký.
   // BE vẫn chặn bằng @PreAuthorize("hasRole('MANAGER')"); ẩn nút ở FE chỉ để tránh lỗi 403.
-  const isManager = currentUser?.role === UserRole.CENTER_MANAGER;
+  const isManager = currentUser?.role === UserRole.MANAGER;
 
   const [activeTab, setActiveTab] = useState<UserTab>('members');
   const [staffRole, setStaffRole] = useState<UserRole>(UserRole.RECEPTIONIST);
@@ -67,13 +68,16 @@ export function UserManagementPage() {
   });
   const updateStatus = useUpdateUserStatus();
 
+  // BE dev chưa có API đọc nhật ký.
+  const showAuditLog = isManager && USE_MOCK_API;
+
   // Lễ tân chỉ tìm và xem thành viên (FR-06)
   const tabs: { key: UserTab; label: string }[] = isManager
     ? [
         { key: 'members', label: 'Thành viên' },
         { key: 'coaches', label: 'Huấn luyện viên' },
         { key: 'staff', label: 'Nhân viên' },
-        { key: 'audit', label: 'Nhật ký hoạt động' },
+        ...(showAuditLog ? [{ key: 'audit' as const, label: 'Nhật ký hoạt động' }] : []),
       ]
     : [{ key: 'members', label: 'Thành viên' }];
 
@@ -142,7 +146,7 @@ export function UserManagementPage() {
                   setKeyword(e.target.value);
                   setPage(0);
                 }}
-                placeholder="Tìm kiếm tên, email hoặc số điện thoại..."
+                placeholder="Tìm theo tên hoặc email"
                 aria-label="Tìm kiếm người dùng"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/40 py-2 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15"
               />
@@ -159,7 +163,7 @@ export function UserManagementPage() {
                 className={selectClass}
               >
                 <option value={UserRole.RECEPTIONIST}>Vai trò: Lễ tân</option>
-                <option value={UserRole.CENTER_MANAGER}>Vai trò: Quản lý</option>
+                <option value={UserRole.MANAGER}>Vai trò: Quản lý</option>
               </select>
             )}
 
@@ -338,11 +342,11 @@ export function UserManagementPage() {
         </section>
       )}
 
-      {isManager && isDirectoryTab && (
+      {showAuditLog && isDirectoryTab && (
         <RecentAuditLogsCard limit={3} onViewAll={() => handleTabChange('audit')} />
       )}
 
-      {isManager && activeTab === 'audit' && <RecentAuditLogsCard limit={50} expanded />}
+      {showAuditLog && activeTab === 'audit' && <RecentAuditLogsCard limit={50} expanded />}
 
       {isManager && (
         <UserFormModal

@@ -1,12 +1,9 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
+import { configureForbiddenNavigation, USE_MOCK_API } from '@/shared/api/httpClient';
 import { ModulePlaceholderPage } from '@/shared/components/ModulePlaceholderPage';
-import {
-  GuestOnlyRoute,
-  ProtectedRoute,
-  RoleGuard,
-} from '@/features/auth/components/RouteGuards';
+import { GuestOnlyRoute, ProtectedRoute, RoleGuard } from '@/features/auth/components/RouteGuards';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
@@ -17,7 +14,7 @@ import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
 import { DashboardLayout } from '@/app/layouts/DashboardLayout';
 
 const ALL_ROLES = [
-  UserRole.CENTER_MANAGER,
+  UserRole.MANAGER,
   UserRole.COACH,
   UserRole.MEMBER,
   UserRole.RECEPTIONIST,
@@ -48,7 +45,7 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.USERS,
             element: (
-              <RoleGuard allowedRoles={[UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST]}>
+              <RoleGuard allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST]}>
                 <UserManagementPage />
               </RoleGuard>
             ),
@@ -56,33 +53,33 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.MEMBERSHIPS,
             element: (
-              <RoleGuard
-                allowedRoles={[UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}
-              >
+              <RoleGuard allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}>
                 <ModulePlaceholderPage
                   title="Gói thành viên & Gia hạn"
                   flow="Flow 1 — User & Membership"
                   priority="Must-have"
                   description="Quản lý gói tập, học phí, đăng ký mới, gia hạn và kiểm tra thời hạn sử dụng."
                   beEntities={['MembershipPackage', 'MemberSubscription']}
-                  allowedRoles={[UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}
+                  allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}
                 />
               </RoleGuard>
             ),
           },
           {
             path: ROUTES.AUDIT_LOGS,
-            element: (
-              <RoleGuard allowedRoles={[UserRole.CENTER_MANAGER]}>
+            element: USE_MOCK_API ? (
+              <RoleGuard allowedRoles={[UserRole.MANAGER]}>
                 <ModulePlaceholderPage
                   title="Lịch sử thao tác hệ thống (Audit Log)"
                   flow="Flow 1 — User & Membership"
                   priority="Must-have"
                   description="Theo dõi các thao tác quản trị quan trọng trên hệ thống."
                   beEntities={['AuditLog']}
-                  allowedRoles={[UserRole.CENTER_MANAGER]}
+                  allowedRoles={[UserRole.MANAGER]}
                 />
               </RoleGuard>
+            ) : (
+              <Navigate to={ROUTES.FORBIDDEN} replace />
             ),
           },
           {
@@ -118,16 +115,14 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.PAYMENTS,
             element: (
-              <RoleGuard
-                allowedRoles={[UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}
-              >
+              <RoleGuard allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}>
                 <ModulePlaceholderPage
                   title="Thanh toán & Hóa đơn"
                   flow="Flow 3 — Payment & Report"
                   priority="Must-have"
                   description="Ghi nhận thanh toán tiền mặt/chuyển khoản/online và in/xuất hóa đơn."
                   beEntities={['Payment', 'Invoice']}
-                  allowedRoles={[UserRole.CENTER_MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}
+                  allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}
                 />
               </RoleGuard>
             ),
@@ -135,14 +130,14 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.REPORTS,
             element: (
-              <RoleGuard allowedRoles={[UserRole.CENTER_MANAGER]}>
+              <RoleGuard allowedRoles={[UserRole.MANAGER]}>
                 <ModulePlaceholderPage
                   title="Báo cáo & Thống kê doanh thu"
                   flow="Flow 3 — Payment & Report"
                   priority="Must-have"
                   description="Báo cáo số lượng thành viên, tình trạng đăng ký lớp và doanh thu theo thời gian."
                   beEntities={['Payment', 'MemberSubscription', 'ClassBooking']}
-                  allowedRoles={[UserRole.CENTER_MANAGER]}
+                  allowedRoles={[UserRole.MANAGER]}
                 />
               </RoleGuard>
             ),
@@ -150,16 +145,14 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.SUPPORT,
             element: (
-              <RoleGuard
-                allowedRoles={[UserRole.RECEPTIONIST, UserRole.CENTER_MANAGER, UserRole.MEMBER]}
-              >
+              <RoleGuard allowedRoles={[UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER]}>
                 <ModulePlaceholderPage
                   title="Tiếp nhận yêu cầu hỗ trợ"
                   flow="Flow 3 — Payment & Report"
                   priority="Must-have"
                   description="Ghi nhận và theo dõi xử lý yêu cầu hỗ trợ từ thành viên."
                   beEntities={['SupportRequest']}
-                  allowedRoles={[UserRole.RECEPTIONIST, UserRole.CENTER_MANAGER, UserRole.MEMBER]}
+                  allowedRoles={[UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER]}
                 />
               </RoleGuard>
             ),
@@ -263,3 +256,9 @@ export const router = createBrowserRouter([
     element: <Navigate to={ROUTES.DASHBOARD} replace />,
   },
 ]);
+
+configureForbiddenNavigation(() => {
+  if (router.state.location.pathname !== ROUTES.FORBIDDEN) {
+    void router.navigate(ROUTES.FORBIDDEN, { replace: true });
+  }
+});

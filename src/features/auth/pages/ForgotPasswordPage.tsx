@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ROUTES } from '@/shared/constants/routes';
+import { authFormError } from '@/features/auth/formErrors';
 import { authApi } from '@/features/auth/api/authApi';
 
 const forgotSchema = z.object({
@@ -14,18 +15,28 @@ type ForgotFormValues = z.infer<typeof forgotSchema>;
 
 export function ForgotPasswordPage() {
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ForgotFormValues>({
     resolver: zodResolver(forgotSchema),
   });
 
   const onSubmit = async (values: ForgotFormValues) => {
-    const res = await authApi.forgotPassword(values.email);
-    setSubmittedEmail(res.email);
+    setServerError(null);
+    try {
+      // BE trả data: null với cả email có và không có tài khoản.
+      await authApi.forgotPassword(values.email);
+      setSubmittedEmail(values.email);
+    } catch (error) {
+      setServerError(
+        authFormError(error, ['email'], setError, 'Không gửi được yêu cầu. Vui lòng thử lại.'),
+      );
+    }
   };
 
   return (
@@ -42,6 +53,15 @@ export function ForgotPasswordPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
+            {serverError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+              >
+                {serverError}
+              </div>
+            )}
+
             <div>
               <label htmlFor="fp-email" className="mb-1 block text-sm font-medium text-slate-700">
                 Email

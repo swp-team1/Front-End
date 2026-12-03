@@ -100,7 +100,7 @@ let mockUsers: UserItem[] = [
     fullName: 'Nguyễn Minh Quản',
     email: 'manager@sportcore.vn',
     phone: '0901000001',
-    role: UserRole.CENTER_MANAGER,
+    role: UserRole.MANAGER,
     accountStatus: AccountStatus.ACTIVE,
     lastLoginAt: '2026-12-01T01:00:00Z',
   },
@@ -190,11 +190,11 @@ export async function mockFetchUsers(query: UserListQuery): Promise<ApiResponse<
   const filtered = mockUsers.filter((user) => {
     if (query.role && user.role !== query.role) return false;
     if (query.status && user.accountStatus !== query.status) return false;
-    if (keyword) {
-      const haystack = `${user.fullName} ${user.email} ${user.phone ?? ''}`.toLowerCase();
-      if (!haystack.includes(keyword)) return false;
-    }
-    return true;
+    return (
+      !keyword ||
+      user.fullName.toLowerCase().includes(keyword) ||
+      user.email.toLowerCase().includes(keyword)
+    );
   });
 
   // Phân trang giống Spring: page bắt đầu từ 0

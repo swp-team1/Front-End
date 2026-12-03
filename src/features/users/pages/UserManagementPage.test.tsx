@@ -17,7 +17,7 @@ function renderPage() {
 
 describe('UserManagementPage', () => {
   beforeEach(() => {
-    useAuthStore.getState().switchDemoRole(UserRole.CENTER_MANAGER);
+    useAuthStore.getState().switchDemoRole(UserRole.MANAGER);
   });
 
   it('Manager thấy danh sách thành viên và nhật ký hoạt động gần đây', async () => {
@@ -38,7 +38,7 @@ describe('UserManagementPage', () => {
       expect(screen.getByText('Nguyễn Thảo Linh')).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByLabelText('Tìm kiếm người dùng');
+    const searchInput = screen.getByPlaceholderText('Tìm theo tên hoặc email');
     await user.type(searchInput, 'Ngọc Anh');
     await waitFor(() => {
       expect(screen.getByText('Lê Ngọc Anh')).toBeInTheDocument();
