@@ -22,7 +22,7 @@ import {
 import type { PaymentItem } from '@/features/payments/types';
 
 const selectClass =
-  'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100';
+  'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700';
 
 /** Màn "Thanh toán & Giao dịch" cho Manager và Lễ tân (theo bố cục Figma). */
 export function TransactionsView() {
@@ -137,7 +137,7 @@ export function TransactionsView() {
                     {paymentsQuery.isPending && (
                       <tr>
                         <td colSpan={7} className="px-4 py-6 text-center text-slate-500">
-                          Đang tải...
+                          Đang tải…
                         </td>
                       </tr>
                     )}
@@ -162,14 +162,14 @@ export function TransactionsView() {
                             onClick={() => setSelectedId(payment.id)}
                             aria-label={`Xem giao dịch #${payment.id}`}
                             aria-pressed={selected?.id === payment.id}
-                            className="rounded text-emerald-700 hover:underline focus-visible:outline-emerald-600"
+                            className="rounded text-emerald-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                           >
                             #{payment.id}
                           </button>
                         </td>
                         <td className="px-4 py-3 text-slate-900">{payment.memberName}</td>
                         <td className="px-4 py-3 text-slate-600">{payment.packageName}</td>
-                        <td className="px-4 py-3 text-right text-slate-900">
+                        <td className="px-4 py-3 text-right text-slate-900 tabular-nums">
                           {formatCurrencyVND(payment.amount)}
                         </td>
                         <td className="px-4 py-3 text-slate-700">
@@ -200,7 +200,7 @@ function SummaryCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
+      <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{value}</p>
     </div>
   );
 }
@@ -218,7 +218,7 @@ function TransactionDetail({ payment }: { payment: PaymentItem }) {
         <PaymentStatusBadge payment={payment} />
       </div>
 
-      <dl className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
+      <dl className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm tabular-nums">
         <DetailRow label="Thành viên" value={`${payment.memberName} (#${payment.memberId})`} />
         <DetailRow label="Gói" value={payment.packageName} />
         <DetailRow label="Số tiền" value={formatCurrencyVND(payment.amount)} />

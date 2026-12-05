@@ -9,7 +9,7 @@ export function MockDataNotice() {
       <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
       <span>
         Đang dùng <strong>dữ liệu mock</strong>: BE nhánh dev chưa có API thanh toán / PayOS. Trạng
-        thái "Đã hủy (mock)" và "Hết hạn (mock)" chỉ là mô phỏng giao diện.
+        thái “Đã hủy (mock)” và “Hết hạn (mock)” chỉ là mô phỏng giao diện.
       </span>
     </div>
   );

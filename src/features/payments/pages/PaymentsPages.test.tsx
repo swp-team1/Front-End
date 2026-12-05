@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
+import { PAYMENT_POLL_MS } from '@/features/payments/hooks/usePayments';
 import { resetPaymentsMock } from '@/mocks/paymentsMock';
 import { PaymentsPage } from '@/features/payments/pages/PaymentsPage';
 import { PaymentCheckoutPage } from '@/features/payments/pages/PaymentCheckoutPage';
@@ -70,7 +71,7 @@ describe('Màn giao dịch (Manager, Lễ tân)', () => {
     expect(within(exportButton).getByText('Chưa hỗ trợ')).toBeInTheDocument();
   });
 
-  it('lọc theo trạng thái mô phỏng "Đã hủy (mock)"', async () => {
+  it('lọc theo trạng thái mô phỏng “Đã hủy (mock)”', async () => {
     renderAt(ROUTES.PAYMENTS, UserRole.MANAGER);
     // Bỏ lọc theo ngày để test không phụ thuộc giờ chạy
     fireEvent.change(screen.getByLabelText('Ngày tạo'), { target: { value: '' } });
@@ -83,12 +84,42 @@ describe('Màn giao dịch (Manager, Lễ tân)', () => {
     expect((await screen.findAllByText('Lê Ngọc Anh')).length).toBeGreaterThan(0);
   });
 
+  it('tự cập nhật danh sách hết hạn khi kết quả lọc ban đầu trống', async () => {
+    // Giao dịch mock đã hết hạn được tạo từ hôm trước và nằm ngoài bộ lọc ngày.
+    vi.setSystemTime(new Date('2026-12-04T17:30:00Z'));
+    resetPaymentsMock();
+    const checkout = await paymentsApi.getCheckout(9001, MEMBER_ID);
+
+    renderAt(ROUTES.PAYMENTS, UserRole.MANAGER);
+    fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'EXPIRED' } });
+    expect(await screen.findByText('Không có giao dịch phù hợp bộ lọc.')).toBeInTheDocument();
+
+    vi.setSystemTime(Date.parse(checkout.expiresAt));
+    expect(
+      await screen.findByRole(
+        'button',
+        { name: 'Xem giao dịch #9001' },
+        { timeout: PAYMENT_POLL_MS + 2000 },
+      ),
+    ).toBeInTheDocument();
+  }, 10000);
+
   it('cho phép lễ tân chọn giao dịch bằng bàn phím', async () => {
     const user = userEvent.setup();
     renderAt(ROUTES.PAYMENTS, UserRole.RECEPTIONIST);
     fireEvent.change(screen.getByLabelText('Ngày tạo'), { target: { value: '' } });
     const receipt = await screen.findByRole('button', { name: 'Xem giao dịch #9003' });
-    receipt.focus();
+    await user.tab();
+    expect(screen.getByLabelText('Ngày tạo')).toHaveFocus();
+    await user.tab();
+    expect(screen.getByLabelText('Trạng thái')).toHaveFocus();
+    await user.tab();
+    expect(screen.getByLabelText('Phương thức')).toHaveFocus();
+    for (const rowAction of screen.getAllByRole('button', { name: /Xem giao dịch/ })) {
+      await user.tab();
+      expect(rowAction).toHaveFocus();
+      if (rowAction === receipt) break;
+    }
     await user.keyboard('{Enter}');
     expect(receipt).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Người nhận tiền')).toBeInTheDocument();
@@ -119,7 +150,13 @@ describe('Luồng PayOS của Member', () => {
     expect(await screen.findByText('Gói Quý Pro (90 ngày)')).toBeInTheDocument();
     expect(screen.getByText(/Hết hạn sau/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /PayOS báo đã nhận tiền/ }));
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Về trang thanh toán' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Hủy thanh toán' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: /PayOS báo đã nhận tiền/ })).toHaveFocus();
+    await user.keyboard('{Enter}');
     expect(await screen.findByText('Thanh toán thành công')).toBeInTheDocument();
     expect(screen.getByLabelText('Đường dẫn hiện tại')).toHaveTextContent(ROUTES.PAYMENT_RETURN);
     expect(screen.getByRole('button', { name: /Tải hóa đơn PDF/ })).toBeDisabled();

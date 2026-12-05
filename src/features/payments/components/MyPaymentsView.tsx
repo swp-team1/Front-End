@@ -51,7 +51,7 @@ export function MyPaymentsView({ memberId }: { memberId: number }) {
                 {paymentsQuery.isPending && (
                   <tr>
                     <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
-                      Đang tải...
+                      Đang tải…
                     </td>
                   </tr>
                 )}
@@ -65,7 +65,7 @@ export function MyPaymentsView({ memberId }: { memberId: number }) {
                 {payments.map((payment) => (
                   <tr key={payment.id}>
                     <td className="px-4 py-3 text-slate-900">{payment.packageName}</td>
-                    <td className="px-4 py-3 text-right text-slate-900">
+                    <td className="px-4 py-3 text-right text-slate-900 tabular-nums">
                       {formatCurrencyVND(payment.amount)}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
@@ -81,7 +81,7 @@ export function MyPaymentsView({ memberId }: { memberId: number }) {
                       {canContinueCheckout(payment) ? (
                         <Link
                           to={paymentCheckoutPath(payment.id)}
-                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                         >
                           Tiếp tục thanh toán
                         </Link>

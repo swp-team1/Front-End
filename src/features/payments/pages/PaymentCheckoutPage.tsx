@@ -49,7 +49,7 @@ export function PaymentCheckoutPage({ memberId }: { memberId: number }) {
       action={
         <Link
           to={ROUTES.PAYMENTS}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
         >
           <ArrowLeft className="h-4 w-4" />
           Về trang thanh toán
@@ -99,7 +99,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
       <MockDataNotice />
       {checkoutQuery.error && <PaymentErrorState error={checkoutQuery.error} />}
       {!checkoutQuery.isFetchedAfterMount && !checkoutQuery.error && (
-        <p className="text-sm text-slate-500">Đang tải thanh toán...</p>
+        <p className="text-sm text-slate-500">Đang tải thanh toán…</p>
       )}
       {actionError && <PaymentErrorState error={actionError} />}
 
@@ -115,9 +115,9 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                   <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-800">
                     <span className="h-2 w-2 rounded-full bg-amber-500" />
-                    Đang chờ thanh toán...
+                    Đang chờ thanh toán…
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-700">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-700 tabular-nums">
                     <Clock className="h-4 w-4" />
                     {secondsLeft > 0
                       ? `Hết hạn sau ${formatCountdown(secondsLeft)}`
@@ -149,7 +149,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                       }
                     }}
                     disabled={disableActions}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
                   >
                     Hủy thanh toán
                   </button>
@@ -167,7 +167,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                   type="button"
                   disabled={disableActions}
                   onClick={() => simulateMutation.mutate({ paymentId, memberId, outcome: 'PAID' })}
-                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
                 >
                   Giả lập: PayOS báo đã nhận tiền
                 </button>
@@ -177,7 +177,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                   onClick={() =>
                     simulateMutation.mutate({ paymentId, memberId, outcome: 'EXPIRED' })
                   }
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
                 >
                   Giả lập: link hết hạn
                 </button>
@@ -214,7 +214,7 @@ function OrderSummaryCard({ checkout }: { checkout: PaymentCheckoutInfo }) {
 
       <div className="flex items-center justify-between border-t border-slate-100 pt-4">
         <span className="font-semibold text-slate-900">Tổng tiền</span>
-        <span className="text-2xl font-bold text-emerald-700">
+        <span className="text-2xl font-bold text-emerald-700 tabular-nums">
           {formatCurrencyVND(payment.amount)}
         </span>
       </div>

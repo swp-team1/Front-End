@@ -83,7 +83,7 @@ function PaymentResult({
     );
   }
   if (!paymentQuery.isFetchedAfterMount || !paymentQuery.data) {
-    return <p className="text-sm text-slate-500">Đang kiểm tra trạng thái thanh toán...</p>;
+    return <p className="text-sm text-slate-500">Đang kiểm tra trạng thái thanh toán…</p>;
   }
 
   const payment = paymentQuery.data;
@@ -99,7 +99,7 @@ function PaymentResult({
       >
         <Link
           to={ROUTES.DASHBOARD}
-          className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800"
+          className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
         >
           Về trang tổng quan
         </Link>
@@ -128,7 +128,7 @@ function PaymentResult({
         {canContinueCheckout(payment) && (
           <Link
             to={paymentCheckoutPath(payment.id)}
-            className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800"
+            className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
             Tiếp tục thanh toán
           </Link>
@@ -206,7 +206,7 @@ function ResultCard({
         )}
         <div className="flex items-center justify-between border-t border-slate-200 pt-2">
           <dt className="font-medium text-slate-900">Số tiền</dt>
-          <dd className="text-lg font-bold text-emerald-700">
+          <dd className="text-lg font-bold text-emerald-700 tabular-nums">
             {formatCurrencyVND(payment.amount)}
           </dd>
         </div>
@@ -236,7 +236,7 @@ function BackToPaymentsLink() {
   return (
     <Link
       to={ROUTES.PAYMENTS}
-      className="block rounded-lg border border-slate-300 py-2.5 text-center text-sm font-medium text-slate-700 hover:bg-slate-50"
+      className="block rounded-lg border border-slate-300 py-2.5 text-center text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
     >
       Về trang thanh toán
     </Link>

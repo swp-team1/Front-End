@@ -14,7 +14,7 @@ export const PAYMENT_QUERY_KEYS = {
     ['payments', 'checkout', memberId, paymentId] as const,
 };
 
-// Đọc lại nguồn mock trong khi vẫn có giao dịch chờ kết quả hoặc chờ hết hạn.
+// Chu kỳ đọc lại trạng thái giao dịch từ nguồn mock.
 export const PAYMENT_POLL_MS = 3000;
 
 function isStillPending(payment: PaymentItem | undefined): boolean {
@@ -28,7 +28,8 @@ export function usePaymentsList(query: PaymentListQuery) {
   return useQuery({
     queryKey: PAYMENT_QUERY_KEYS.list(query),
     queryFn: () => paymentsApi.list(query),
-    refetchInterval: (q) => (q.state.data?.some(isStillPending) ? PAYMENT_POLL_MS : false),
+    // Giao dịch có thể đổi trạng thái rồi mới khớp bộ lọc hiện tại.
+    refetchInterval: PAYMENT_POLL_MS,
     ...noRetry,
   });
 }
