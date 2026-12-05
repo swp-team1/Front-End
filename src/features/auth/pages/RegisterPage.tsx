@@ -81,7 +81,7 @@ export function RegisterPage() {
             <input
               id="fullName"
               {...register('fullName')}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
             {errors.fullName && (
               <p className="mt-1 text-xs text-rose-600">{errors.fullName.message}</p>
@@ -96,7 +96,7 @@ export function RegisterPage() {
               id="reg-email"
               type="email"
               {...register('email')}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
             {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>}
           </div>
@@ -108,7 +108,7 @@ export function RegisterPage() {
             <input
               id="phone"
               {...register('phone')}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
             {errors.phone && <p className="mt-1 text-xs text-rose-600">{errors.phone.message}</p>}
           </div>
@@ -121,7 +121,7 @@ export function RegisterPage() {
               id="reg-password"
               type="password"
               {...register('password')}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
             {errors.password && (
               <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
@@ -131,7 +131,7 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
           >
             <UserPlus className="h-4 w-4" />
             {isSubmitting ? 'Đang xử lý...' : 'Đăng ký'}
@@ -140,7 +140,7 @@ export function RegisterPage() {
 
         <p className="mt-4 text-center text-sm text-slate-600">
           Đã có tài khoản?{' '}
-          <Link to={ROUTES.LOGIN} className="font-medium text-indigo-600 hover:underline">
+          <Link to={ROUTES.LOGIN} className="font-medium text-emerald-600 hover:underline">
             Đăng nhập
           </Link>
         </p>

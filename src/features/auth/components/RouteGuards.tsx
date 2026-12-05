@@ -17,7 +17,7 @@ function SessionVerification({ failed }: { failed: boolean }) {
             <button
               type="button"
               onClick={() => void retry()}
-              className="rounded-lg bg-indigo-600 px-3 py-2 text-white"
+              className="rounded-lg bg-emerald-600 px-3 py-2 text-white"
             >
               Thử lại
             </button>

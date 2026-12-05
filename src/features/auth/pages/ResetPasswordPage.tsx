@@ -89,7 +89,7 @@ export function ResetPasswordPage() {
               <input
                 id="rp-token"
                 {...register('token')}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
               {errors.token && <p className="mt-1 text-xs text-rose-600">{errors.token.message}</p>}
             </div>
@@ -102,7 +102,7 @@ export function ResetPasswordPage() {
                 id="rp-pass"
                 type="password"
                 {...register('newPassword')}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
               {errors.newPassword && (
                 <p className="mt-1 text-xs text-rose-600">{errors.newPassword.message}</p>
@@ -117,7 +117,7 @@ export function ResetPasswordPage() {
                 id="rp-confirm"
                 type="password"
                 {...register('confirmPassword')}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
               {errors.confirmPassword && (
                 <p className="mt-1 text-xs text-rose-600">{errors.confirmPassword.message}</p>
@@ -127,7 +127,7 @@ export function ResetPasswordPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+              className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
             >
               {isSubmitting ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
             </button>
@@ -135,7 +135,7 @@ export function ResetPasswordPage() {
         )}
 
         <p className="mt-5 text-center text-sm text-slate-600">
-          <Link to={ROUTES.LOGIN} className="font-medium text-indigo-600 hover:underline">
+          <Link to={ROUTES.LOGIN} className="font-medium text-emerald-600 hover:underline">
             Quay lại đăng nhập
           </Link>
         </p>

@@ -6,7 +6,7 @@
   - Front-End: `swp-team1/Front-End` (this repository)
   - Back-End: `swp-team1/Back-End` (Spring Boot 4.2, Java 17, PostgreSQL 17, port `8080`)
 - **Domain Roles (`UserRole` — synced verbatim with BE enum):**
-  - `CENTER_MANAGER` — Quản lý trung tâm
+  - `MANAGER` — Quản lý trung tâm
   - `COACH` — Huấn luyện viên
   - `MEMBER` — Học viên / Thành viên
   - `RECEPTIONIST` — Nhân viên lễ tân
@@ -28,6 +28,7 @@
 - **Core:** Vite 6 + React 19 + TypeScript (`strict: true`), dev server on `http://localhost:5173`.
 - **Routing:** React Router v7 (`ProtectedRoute`, `GuestOnlyRoute`, `RoleGuard`).
 - **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react`.
+  - **SportCore Color Convention:** Primary brand color is `emerald` (`bg-emerald-600`, `hover:bg-emerald-700`, `text-emerald-600`/`text-emerald-700`, `bg-emerald-50`/`bg-emerald-100`, `focus:border-emerald-500`, `focus:ring-emerald-100`/`focus:ring-emerald-500/15`) paired with `slate-*` neutrals. Do NOT use `indigo-*` for primary brand actions/accents.
 - **State & Data:** Axios + TanStack Query v5 + Zustand v5.
 - **Forms & Validation:** React Hook Form + Zod.
 - **Testing & Quality:** Vitest + React Testing Library, ESLint 9, Prettier.
@@ -85,6 +86,7 @@ src/
 - **Authentication:** Stateless JWT (`Authorization: Bearer <token>`), `withCredentials: true`, handle `401` refresh rotation / session clear and `403` Access Denied (`/403`) view.
 - **Timezone & Dates:** BE persists `TIMESTAMPTZ` columns in `UTC` (format with `formatDateTimeVN` / `formatDateVN` into `Asia/Ho_Chi_Minh`), while timezone-less `DATE`/`TIME` columns (`session_date`, `start_time`, `end_time`, `start_date`, `end_date`, `due_date`) must use `formatLocalDate` / `formatLocalTime` in `src/shared/utils/format.ts` to avoid off-by-one-day shifts.
 - **Enums:** Keep `src/shared/constants/enums.ts` strictly synced with `Back-End/.../common/enums/*.java` (13 enums: `UserRole`, `AccountStatus`, `SubscriptionStatus`, `ClassSessionStatus`, `BookingStatus`, `BookingCreditStatus`, `PaymentMethod`, `PaymentStatus`, `AttendanceStatus`, `TrainingPlanStatus`, `NotificationType`, `SupportRequestStatus`, `AIMessageSenderType`).
+- **PayOS Routes:** Online payment callbacks (PayOS) must be routed under `/payments/return` (success/callback) and `/payments/cancel` (cancelled), registered in `src/shared/constants/routes.ts` and `src/app/router.tsx`.
 
 ---
 

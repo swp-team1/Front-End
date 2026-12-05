@@ -80,7 +80,7 @@ export function DashboardPage() {
             >
               <div className="flex items-center justify-between">
                 <p className="text-xs font-medium text-slate-500">{card.label}</p>
-                <Icon className="h-4 w-4 text-indigo-600" />
+                <Icon className="h-4 w-4 text-emerald-600" />
               </div>
               <p className="mt-2 text-2xl font-bold text-slate-900">{card.value}</p>
               <p className="mt-1 text-xs text-slate-500">{card.hint}</p>

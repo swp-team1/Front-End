@@ -55,7 +55,7 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-white">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white">
             <Dumbbell className="h-6 w-6" />
           </div>
           <div>
@@ -82,7 +82,7 @@ export function LoginPage() {
               id="email"
               type="email"
               {...register('email')}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               placeholder="you@sportcenter.vn"
             />
             {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>}
@@ -95,7 +95,7 @@ export function LoginPage() {
               </label>
               <Link
                 to={ROUTES.FORGOT_PASSWORD}
-                className="text-xs font-medium text-indigo-600 hover:underline"
+                className="text-xs font-medium text-emerald-600 hover:underline"
               >
                 Quên mật khẩu?
               </Link>
@@ -104,7 +104,7 @@ export function LoginPage() {
               id="password"
               type="password"
               {...register('password')}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               placeholder="••••••"
             />
             {errors.password && (
@@ -115,7 +115,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
           >
             <LogIn className="h-4 w-4" />
             {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
@@ -124,7 +124,7 @@ export function LoginPage() {
 
         <p className="mt-4 text-center text-sm text-slate-600">
           Chưa có tài khoản?{' '}
-          <Link to={ROUTES.REGISTER} className="font-medium text-indigo-600 hover:underline">
+          <Link to={ROUTES.REGISTER} className="font-medium text-emerald-600 hover:underline">
             Đăng ký học viên
           </Link>
         </p>
@@ -140,7 +140,7 @@ export function LoginPage() {
                   key={role}
                   type="button"
                   onClick={() => handleQuickDemo(role)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
                 >
                   {USER_ROLE_LABELS[role]}
                 </button>

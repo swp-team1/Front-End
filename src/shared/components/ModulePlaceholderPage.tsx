@@ -37,7 +37,7 @@ export function ModulePlaceholderPage({
 
       <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 shadow-xs">
         <div className="flex items-start gap-4">
-          <div className="rounded-lg bg-indigo-50 p-3 text-indigo-600">
+          <div className="rounded-lg bg-emerald-50 p-3 text-emerald-600">
             <Layers className="h-6 w-6" />
           </div>
           <div className="space-y-3">
