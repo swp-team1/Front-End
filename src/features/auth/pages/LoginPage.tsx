@@ -59,7 +59,7 @@ export function LoginPage() {
             <Dumbbell className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Sports Center</h1>
+            <h1 className="text-xl font-bold text-slate-900">SportCore</h1>
             <p className="text-xs text-slate-500">Hệ thống Quản lý Trung tâm Thể thao</p>
           </div>
         </div>

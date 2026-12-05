@@ -22,7 +22,7 @@ export function DashboardLayout() {
     (item) => item.roles.includes(user.role) && (USE_MOCK_API || item.to !== ROUTES.AUDIT_LOGS),
   );
   const currentNav = visibleItems.find((item) => item.to === location.pathname);
-  const pageTitle = currentNav?.label ?? 'Sports Center';
+  const pageTitle = currentNav?.label ?? 'SportCore';
   const userInitials = user.fullName
     .trim()
     .split(/\s+/)
