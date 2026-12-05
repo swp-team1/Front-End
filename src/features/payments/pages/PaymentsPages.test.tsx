@@ -1,0 +1,179 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { UserRole } from '@/shared/constants/enums';
+import { ROUTES } from '@/shared/constants/routes';
+import { paymentsApi } from '@/features/payments/api/paymentsApi';
+import { resetPaymentsMock } from '@/mocks/paymentsMock';
+import { PaymentsPage } from '@/features/payments/pages/PaymentsPage';
+import { PaymentCheckoutPage } from '@/features/payments/pages/PaymentCheckoutPage';
+import { PaymentResultPage } from '@/features/payments/pages/PaymentResultPage';
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_USE_MOCK', 'true');
+});
+
+const MEMBER_ID = 4;
+
+function Pathname() {
+  const { pathname } = useLocation();
+  return <output aria-label="Đường dẫn hiện tại">{pathname}</output>;
+}
+
+function renderAt(path: string, role: UserRole, memberId = MEMBER_ID) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <Pathname />
+        <Routes>
+          <Route
+            path={ROUTES.PAYMENTS}
+            element={<PaymentsPage viewer={{ id: memberId, role }} />}
+          />
+          <Route
+            path={ROUTES.PAYMENT_CHECKOUT}
+            element={<PaymentCheckoutPage memberId={memberId} />}
+          />
+          <Route
+            path={ROUTES.PAYMENT_RETURN}
+            element={<PaymentResultPage source="return" memberId={memberId} />}
+          />
+          <Route
+            path={ROUTES.PAYMENT_CANCEL}
+            element={<PaymentResultPage source="cancel" memberId={memberId} />}
+          />
+          <Route path={ROUTES.DASHBOARD} element={<p>Dashboard</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('Màn giao dịch (Manager, Lễ tân)', () => {
+  beforeEach(() => {
+    resetPaymentsMock();
+  });
+
+  it('báo đang dùng mock và ghi rõ Xuất Excel chưa hỗ trợ', async () => {
+    renderAt(ROUTES.PAYMENTS, UserRole.MANAGER);
+    expect(screen.getByText(/dữ liệu mock/i)).toBeInTheDocument();
+    const exportButton = screen.getByRole('button', { name: /Xuất Excel/ });
+    expect(exportButton).toBeDisabled();
+    expect(within(exportButton).getByText('Chưa hỗ trợ')).toBeInTheDocument();
+  });
+
+  it('lọc theo trạng thái mô phỏng "Đã hủy (mock)"', async () => {
+    renderAt(ROUTES.PAYMENTS, UserRole.MANAGER);
+    // Bỏ lọc theo ngày để test không phụ thuộc giờ chạy
+    fireEvent.change(screen.getByLabelText('Ngày tạo'), { target: { value: '' } });
+    await waitFor(() => expect(screen.getAllByText('Nguyễn Thảo Linh').length).toBeGreaterThan(0));
+
+    fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'CANCELLED' } });
+    await waitFor(() => {
+      expect(screen.queryAllByText('Nguyễn Thảo Linh')).toHaveLength(0);
+    });
+    expect((await screen.findAllByText('Lê Ngọc Anh')).length).toBeGreaterThan(0);
+  });
+
+  it('cho phép lễ tân chọn giao dịch bằng bàn phím', async () => {
+    const user = userEvent.setup();
+    renderAt(ROUTES.PAYMENTS, UserRole.RECEPTIONIST);
+    fireEvent.change(screen.getByLabelText('Ngày tạo'), { target: { value: '' } });
+    const receipt = await screen.findByRole('button', { name: 'Xem giao dịch #9003' });
+    receipt.focus();
+    await user.keyboard('{Enter}');
+    expect(receipt).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Người nhận tiền')).toBeInTheDocument();
+  });
+
+  it('ô lọc phương thức chỉ có tiền mặt và PayOS', () => {
+    renderAt(ROUTES.PAYMENTS, UserRole.MANAGER);
+    const options = within(screen.getByLabelText('Phương thức')).getAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual(['Tất cả', 'Tiền mặt', 'PayOS']);
+  });
+});
+
+describe('Luồng PayOS của Member', () => {
+  beforeEach(() => {
+    resetPaymentsMock();
+  });
+
+  it('Member chỉ thấy thanh toán của mình và có nút tiếp tục thanh toán', async () => {
+    renderAt(ROUTES.PAYMENTS, UserRole.MEMBER);
+    expect(await screen.findByRole('link', { name: 'Tiếp tục thanh toán' })).toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(3); // 1 dòng tiêu đề + 2 thanh toán
+  });
+
+  it('PayOS báo đã nhận tiền → chuyển sang trang kết quả thành công', async () => {
+    const user = userEvent.setup();
+    renderAt('/payments/checkout/9001', UserRole.MEMBER);
+
+    expect(await screen.findByText('Gói Quý Pro (90 ngày)')).toBeInTheDocument();
+    expect(screen.getByText(/Hết hạn sau/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /PayOS báo đã nhận tiền/ }));
+    expect(await screen.findByText('Thanh toán thành công')).toBeInTheDocument();
+    expect(screen.getByLabelText('Đường dẫn hiện tại')).toHaveTextContent(ROUTES.PAYMENT_RETURN);
+    expect(screen.getByRole('button', { name: /Tải hóa đơn PDF/ })).toBeDisabled();
+  });
+
+  it('hủy thanh toán → trang hủy hiện trạng thái mô phỏng', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const user = userEvent.setup();
+    renderAt('/payments/checkout/9001', UserRole.MEMBER);
+
+    await user.click(await screen.findByRole('button', { name: 'Hủy thanh toán' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Đường dẫn hiện tại')).toHaveTextContent(ROUTES.PAYMENT_CANCEL),
+    );
+    expect(await screen.findByText('Thanh toán chưa hoàn tất — Đã hủy (mock)')).toBeInTheDocument();
+  });
+
+  it('không xem được thanh toán của người khác', async () => {
+    renderAt('/payments/checkout/9004', UserRole.MEMBER);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không tìm thấy thanh toán');
+  });
+
+  it('đưa giao dịch đã hết hạn tới kết quả và khóa các thao tác thanh toán', async () => {
+    const checkout = await paymentsApi.getCheckout(9001, MEMBER_ID);
+    vi.setSystemTime(Date.parse(checkout.expiresAt));
+    renderAt('/payments/checkout/9001', UserRole.MEMBER);
+    expect(
+      await screen.findByText('Thanh toán chưa hoàn tất — Hết hạn (mock)'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Giả lập|Hủy thanh toán/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
+  });
+
+  it('bỏ qua status và code trên URL khi giao dịch đang chờ', async () => {
+    renderAt('/payments/return?paymentId=9001&status=PAID&code=00', UserRole.MEMBER);
+    expect(await screen.findByText('Đang chờ PayOS xác nhận')).toBeInTheDocument();
+    expect(screen.queryByText('Thanh toán thành công')).toBeNull();
+  });
+
+  it('từ chối thanh toán tiền mặt trong luồng trả về PayOS', async () => {
+    renderAt('/payments/return?paymentId=9007', UserRole.MEMBER);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Giao dịch này không dùng PayOS');
+  });
+
+  it('từ chối mã thanh toán ngoài định dạng thập phân', () => {
+    const checkout = vi.spyOn(paymentsApi, 'getCheckout');
+    renderAt('/payments/checkout/0x2329', UserRole.MEMBER);
+    expect(screen.getByRole('alert')).toHaveTextContent('Mã thanh toán không hợp lệ');
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it('rời trang PayOS khi chưa trả tiền: vẫn hiện trạng thái chờ do hệ thống xác nhận', async () => {
+    renderAt('/payments/cancel?paymentId=9001', UserRole.MEMBER);
+    expect(await screen.findByText('Bạn đã rời trang thanh toán')).toBeInTheDocument();
+    expect(screen.getAllByText('Chờ thanh toán').length).toBeGreaterThan(0);
+  });
+});

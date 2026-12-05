@@ -11,6 +11,7 @@ import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { ForbiddenPage } from '@/features/auth/pages/ForbiddenPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
+import { MemberPaymentRoute, PaymentsRoute } from '@/app/PaymentRoutes';
 import { DashboardLayout } from '@/app/layouts/DashboardLayout';
 
 const ALL_ROLES = [
@@ -116,14 +117,7 @@ export const router = createBrowserRouter([
             path: ROUTES.PAYMENTS,
             element: (
               <RoleGuard allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}>
-                <ModulePlaceholderPage
-                  title="Thanh toán & Hóa đơn"
-                  flow="Flow 3 — Payment & Report"
-                  priority="Must-have"
-                  description="Ghi nhận thanh toán tiền mặt/chuyển khoản/online và in/xuất hóa đơn."
-                  beEntities={['Payment', 'Invoice']}
-                  allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}
-                />
+                <PaymentsRoute />
               </RoleGuard>
             ),
           },
@@ -248,6 +242,31 @@ export const router = createBrowserRouter([
             ),
           },
         ],
+      },
+      // Trang checkout / kết quả PayOS: không dùng sidebar, chỉ Member (người tự trả tiền online)
+      {
+        path: ROUTES.PAYMENT_CHECKOUT,
+        element: (
+          <RoleGuard allowedRoles={[UserRole.MEMBER]}>
+            <MemberPaymentRoute page="checkout" />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: ROUTES.PAYMENT_RETURN,
+        element: (
+          <RoleGuard allowedRoles={[UserRole.MEMBER]}>
+            <MemberPaymentRoute page="return" />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: ROUTES.PAYMENT_CANCEL,
+        element: (
+          <RoleGuard allowedRoles={[UserRole.MEMBER]}>
+            <MemberPaymentRoute page="cancel" />
+          </RoleGuard>
+        ),
       },
     ],
   },

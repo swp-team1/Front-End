@@ -1,0 +1,325 @@
+// Mock cho module payments khi VITE_USE_MOCK=true.
+// Các giao dịch và trạng thái PayOS ở đây là dữ liệu minh họa.
+// Mock không tạo link PayOS hoặc tiếp nhận webhook.
+import { PaymentMethod, PaymentStatus } from '@/shared/constants/enums';
+import { ApiClientError, type ApiResponse } from '@/shared/types/api';
+import { toDateKeyVN } from '@/shared/utils/format';
+import { getPaymentDisplayState } from '@/features/payments/paymentStatus';
+import {
+  MockPaymentUiState,
+  type PaymentCheckoutInfo,
+  type PaymentItem,
+  type PaymentListQuery,
+} from '@/features/payments/types';
+
+const MINUTE = 60 * 1000;
+const CHECKOUT_TTL_MINUTES = 15; // BR16: link PayOS hết hạn sau 15 phút
+
+function minutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * MINUTE).toISOString();
+}
+
+function checkoutDeadline(payment: PaymentItem): number {
+  return Date.parse(payment.createdAt) + CHECKOUT_TTL_MINUTES * MINUTE;
+}
+
+function currentPayments(): PaymentItem[] {
+  const now = Date.now();
+  mockPayments = mockPayments.map((payment) =>
+    payment.method === PaymentMethod.ONLINE &&
+    payment.status === PaymentStatus.PENDING &&
+    now >= checkoutDeadline(payment)
+      ? { ...payment, status: PaymentStatus.FAILED, mockUiState: MockPaymentUiState.EXPIRED }
+      : payment,
+  );
+  return mockPayments;
+}
+
+function addDays(dateKey: string, days: number): string {
+  const date = new Date(`${dateKey}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+// Thông tin gói tại thời điểm mua (member_subscriptions *_at_purchase), dùng cho trang checkout
+interface MockSubscriptionInfo {
+  durationDays: number;
+  startDate: string;
+  endDate: string;
+}
+
+let mockPayments: PaymentItem[] = [];
+let mockSubscriptions = new Map<number, MockSubscriptionInfo>();
+
+function seed() {
+  const today = toDateKeyVN();
+  mockPayments = [
+    {
+      id: 9001,
+      subscriptionId: 501,
+      memberId: 4, // tài khoản demo Học viên trong authMock
+      memberName: 'Phạm Văn Học Viên',
+      memberEmail: 'member@sportcenter.vn',
+      packageName: 'Gói Quý Pro (90 ngày)',
+      amount: 1_950_000,
+      method: PaymentMethod.ONLINE,
+      status: PaymentStatus.PENDING,
+      orderCode: '1764902301',
+      transactionReference: null,
+      receivedByName: null,
+      createdAt: minutesAgo(3),
+      paidAt: null,
+    },
+    {
+      id: 9002,
+      subscriptionId: 502,
+      memberId: 101,
+      memberName: 'Nguyễn Thảo Linh',
+      memberEmail: 'thao.linh@sportcore.vn',
+      packageName: 'Gói Năm VIP (365 ngày)',
+      amount: 7_580_000,
+      method: PaymentMethod.ONLINE,
+      status: PaymentStatus.PAID,
+      orderCode: '1764890102',
+      transactionReference: 'FT26339901482',
+      receivedByName: null,
+      createdAt: minutesAgo(70),
+      paidAt: minutesAgo(68),
+    },
+    {
+      id: 9003,
+      subscriptionId: 503,
+      memberId: 102,
+      memberName: 'Trần Minh Khang',
+      memberEmail: 'minh.khang@sportcore.vn',
+      packageName: 'Gói Tháng Cơ bản (30 ngày)',
+      amount: 650_000,
+      method: PaymentMethod.CASH,
+      status: PaymentStatus.PAID,
+      orderCode: null,
+      transactionReference: null,
+      receivedByName: 'Lê Thị Lễ Tân', // BR29: lưu người nhận tiền tại quầy
+      createdAt: minutesAgo(95),
+      paidAt: minutesAgo(95),
+    },
+    {
+      id: 9004,
+      subscriptionId: 504,
+      memberId: 104,
+      memberName: 'Phạm Quốc Bảo',
+      memberEmail: 'quoc.bao@sportcore.vn',
+      packageName: 'Gói Quý Pro (90 ngày)',
+      amount: 1_950_000,
+      method: PaymentMethod.ONLINE,
+      status: PaymentStatus.PENDING,
+      orderCode: '1764902455',
+      transactionReference: null,
+      receivedByName: null,
+      createdAt: minutesAgo(6),
+      paidAt: null,
+    },
+    {
+      id: 9005,
+      subscriptionId: 505,
+      memberId: 103,
+      memberName: 'Lê Ngọc Anh',
+      memberEmail: 'ngoc.anh@sportcore.vn',
+      packageName: 'Gói Quý Pro (90 ngày)',
+      amount: 1_950_000,
+      method: PaymentMethod.ONLINE,
+      // BE chưa thống nhất trạng thái hủy → mock tạm để FAILED; giao diện hiện theo mockUiState
+      status: PaymentStatus.FAILED,
+      mockUiState: MockPaymentUiState.CANCELLED,
+      orderCode: '1764895220',
+      transactionReference: null,
+      receivedByName: null,
+      createdAt: minutesAgo(120),
+      paidAt: null,
+    },
+    {
+      id: 9006,
+      subscriptionId: 506,
+      memberId: 105,
+      memberName: 'Vũ Hà My',
+      memberEmail: 'ha.my@sportcore.vn',
+      packageName: 'Gói Tháng Cơ bản (30 ngày)',
+      amount: 650_000,
+      method: PaymentMethod.ONLINE,
+      status: PaymentStatus.FAILED,
+      mockUiState: MockPaymentUiState.EXPIRED,
+      orderCode: '1764893001',
+      transactionReference: null,
+      receivedByName: null,
+      createdAt: minutesAgo(150),
+      paidAt: null,
+    },
+    {
+      id: 9007,
+      subscriptionId: 480,
+      memberId: 4,
+      memberName: 'Phạm Văn Học Viên',
+      memberEmail: 'member@sportcenter.vn',
+      packageName: 'Gói Tháng Cơ bản (30 ngày)',
+      amount: 650_000,
+      method: PaymentMethod.CASH,
+      status: PaymentStatus.PAID,
+      orderCode: null,
+      transactionReference: null,
+      receivedByName: 'Lê Thị Lễ Tân',
+      createdAt: minutesAgo(40 * 24 * 60),
+      paidAt: minutesAgo(40 * 24 * 60),
+    },
+  ];
+
+  mockSubscriptions = new Map([
+    [501, { durationDays: 90, startDate: today, endDate: addDays(today, 89) }],
+    [504, { durationDays: 90, startDate: today, endDate: addDays(today, 89) }],
+  ]);
+}
+
+seed();
+
+/** Chỉ dùng trong test: đưa dữ liệu mock về trạng thái ban đầu. */
+export function resetPaymentsMock() {
+  seed();
+}
+
+function delay(ms = 120): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Member chỉ xem được thanh toán của mình; không có thì trả 404 (không lộ là có tồn tại)
+function findOwnPayment(paymentId: number, memberId: number): PaymentItem {
+  const payment = currentPayments().find((p) => p.id === paymentId);
+  if (!payment || payment.memberId !== memberId) {
+    throw new ApiClientError(404, 'Không tìm thấy thanh toán');
+  }
+  return payment;
+}
+
+function findOwnOnlinePayment(paymentId: number, memberId: number): PaymentItem {
+  const payment = findOwnPayment(paymentId, memberId);
+  if (payment.method !== PaymentMethod.ONLINE) {
+    throw new ApiClientError(409, 'Giao dịch này không dùng PayOS');
+  }
+  return payment;
+}
+
+// Chỉ thanh toán PayOS còn đang chờ mới được hủy / giả lập kết quả.
+function assertPendingOnline(payment: PaymentItem) {
+  const isPending = getPaymentDisplayState(payment) === PaymentStatus.PENDING;
+  if (payment.method !== PaymentMethod.ONLINE || !isPending) {
+    throw new ApiClientError(409, 'Thanh toán này không còn ở trạng thái chờ thanh toán');
+  }
+}
+
+function updatePayment(paymentId: number, changes: Partial<PaymentItem>): PaymentItem {
+  let updated: PaymentItem | undefined;
+  mockPayments = mockPayments.map((p) => {
+    if (p.id !== paymentId) return p;
+    updated = { ...p, ...changes };
+    return updated;
+  });
+  if (!updated) throw new ApiClientError(404, 'Không tìm thấy thanh toán');
+  return updated;
+}
+
+export async function mockFetchPayments(
+  query: PaymentListQuery,
+): Promise<ApiResponse<PaymentItem[]>> {
+  await delay();
+  const items = currentPayments()
+    .filter((p) => {
+      if (query.date && toDateKeyVN(p.createdAt) !== query.date) return false;
+      if (query.method && p.method !== query.method) return false;
+      if (query.status && getPaymentDisplayState(p) !== query.status) return false;
+      return true;
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { code: 200, message: 'Success', data: items };
+}
+
+export async function mockFetchMyPayments(memberId: number): Promise<ApiResponse<PaymentItem[]>> {
+  await delay();
+  const items = currentPayments()
+    .filter((p) => p.memberId === memberId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { code: 200, message: 'Success', data: items };
+}
+
+export async function mockFetchPayment(
+  paymentId: number,
+  memberId: number,
+): Promise<ApiResponse<PaymentItem>> {
+  await delay(80);
+  return { code: 200, message: 'Success', data: findOwnOnlinePayment(paymentId, memberId) };
+}
+
+export async function mockFetchCheckout(
+  paymentId: number,
+  memberId: number,
+): Promise<ApiResponse<PaymentCheckoutInfo>> {
+  await delay(100);
+  const payment = findOwnOnlinePayment(paymentId, memberId);
+  const subscription = mockSubscriptions.get(payment.subscriptionId);
+  const today = toDateKeyVN();
+  const expiresAt = new Date(checkoutDeadline(payment)).toISOString();
+
+  return {
+    code: 200,
+    message: 'Success',
+    data: {
+      payment,
+      durationDays: subscription?.durationDays ?? 30,
+      startDate: subscription?.startDate ?? today,
+      endDate: subscription?.endDate ?? addDays(today, 29),
+      bankName: 'Ngân hàng minh họa',
+      accountNumber: '•••• ••••',
+      accountName: 'SportCore Demo',
+      transferContent: '—',
+      expiresAt,
+    },
+  };
+}
+
+export async function mockCancelPayment(
+  paymentId: number,
+  memberId: number,
+): Promise<ApiResponse<PaymentItem>> {
+  await delay(120);
+  assertPendingOnline(findOwnOnlinePayment(paymentId, memberId));
+  const updated = updatePayment(paymentId, {
+    status: PaymentStatus.FAILED,
+    mockUiState: MockPaymentUiState.CANCELLED,
+  });
+  return { code: 200, message: 'Payment cancelled', data: updated };
+}
+
+// Giả lập PayOS gọi webhook báo đã nhận tiền (ở BE thật chỉ webhook có chữ ký hợp lệ mới đổi sang PAID)
+export async function mockSimulatePaid(
+  paymentId: number,
+  memberId: number,
+): Promise<ApiResponse<PaymentItem>> {
+  await delay(120);
+  assertPendingOnline(findOwnOnlinePayment(paymentId, memberId));
+  const updated = updatePayment(paymentId, {
+    status: PaymentStatus.PAID,
+    paidAt: new Date().toISOString(),
+    transactionReference: `FT${Date.now()}`,
+  });
+  return { code: 200, message: 'Payment paid', data: updated };
+}
+
+// Giả lập link PayOS quá 15 phút (ở BE thật do job định kỳ xử lý, FE không tự đổi)
+export async function mockSimulateExpired(
+  paymentId: number,
+  memberId: number,
+): Promise<ApiResponse<PaymentItem>> {
+  await delay(120);
+  assertPendingOnline(findOwnOnlinePayment(paymentId, memberId));
+  const updated = updatePayment(paymentId, {
+    status: PaymentStatus.FAILED,
+    mockUiState: MockPaymentUiState.EXPIRED,
+  });
+  return { code: 200, message: 'Payment expired', data: updated };
+}
