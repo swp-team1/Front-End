@@ -58,14 +58,14 @@ export function AuthSplitLayout({
             <div>
               <span className="block text-lg font-bold tracking-tight text-white">SportCore</span>
               <span className="block text-xs font-medium text-emerald-300/90">
-                Sports Center Management
+                Hệ thống Quản lý Trung tâm Thể thao
               </span>
             </div>
           </div>
 
           <div className="mt-12">
             <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200 ring-1 ring-emerald-400/25">
-              SportCore · Authentication
+              SportCore · Xác thực tài khoản
             </span>
             <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-white">
               Vận hành trung tâm thể thao hiện đại & đồng bộ
@@ -97,7 +97,7 @@ export function AuthSplitLayout({
         </div>
 
         <div className="relative z-10 mt-10 flex items-center justify-between border-t border-white/10 pt-5 text-xs text-emerald-100/70">
-          <span>SportCore Platform</span>
+          <span>Nền tảng SportCore</span>
           <span>Bảo mật JWT · Phiên đồng bộ</span>
         </div>
       </aside>
@@ -112,13 +112,13 @@ export function AuthSplitLayout({
             </div>
             <div>
               <p className="text-base font-bold tracking-tight text-slate-900">SportCore</p>
-              <p className="text-xs text-slate-500">SportCore · Authentication</p>
+              <p className="text-xs text-slate-500">Hệ thống Quản lý Trung tâm Thể thao</p>
             </div>
           </div>
 
           <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm sm:p-8">
             <p className="text-xs font-semibold tracking-wide text-emerald-600 uppercase">
-              SportCore · Authentication
+              SportCore · Xác thực tài khoản
             </p>
 
             {activeTab && (
@@ -138,7 +138,7 @@ export function AuthSplitLayout({
                       : 'text-slate-600 hover:text-slate-900',
                   )}
                 >
-                  Sign In
+                  Đăng nhập
                 </Link>
                 <Link
                   role="tab"
@@ -151,7 +151,7 @@ export function AuthSplitLayout({
                       : 'text-slate-600 hover:text-slate-900',
                   )}
                 >
-                  Sign Up
+                  Đăng ký
                 </Link>
               </div>
             )}

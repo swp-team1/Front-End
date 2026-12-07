@@ -156,7 +156,7 @@ export function LoginPage() {
               {...register('rememberMe')}
               className="h-4 w-4 rounded border-slate-300 text-emerald-600 accent-emerald-600 focus:ring-emerald-500"
             />
-            <span>Remember me</span>
+            <span>Ghi nhớ đăng nhập</span>
           </label>
           <Link
             to={ROUTES.FORGOT_PASSWORD}
