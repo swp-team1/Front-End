@@ -89,7 +89,7 @@ describe('application route guards', () => {
   });
 
   it.each([
-    [UserRole.MANAGER, ROUTES.REPORTS, 'Báo cáo & Thống kê doanh thu'],
+    [UserRole.MANAGER, ROUTES.REPORTS, 'Tổng quan doanh thu'],
     [UserRole.RECEPTIONIST, ROUTES.REPORTS, /403/],
     [UserRole.COACH, ROUTES.AI_WORKOUT, 'AI Gợi ý bài tập cho Huấn luyện viên'],
     [UserRole.MEMBER, ROUTES.AI_ASSISTANT, 'AI Trợ lý cho Học viên'],
