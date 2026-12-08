@@ -1,5 +1,5 @@
 import { USE_MOCK_API } from '@/shared/api/httpClient';
-import { PaymentMethod, PaymentStatus } from '@/shared/constants/enums';
+import { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
 import {
   MockPaymentUiState,
   type PaymentItem,
@@ -14,7 +14,10 @@ export type PaymentDisplayState = PaymentStatus | MockPaymentUiState;
  * - Chạy API thật: chỉ dùng đúng `status` BE trả về (không tự đổi FAILED thành "đã hủy"/"hết hạn").
  * - Chạy mock: nếu mock gắn `mockUiState` thì hiện trạng thái mô phỏng đó.
  */
-export function getPaymentDisplayState(payment: PaymentItem): PaymentDisplayState {
+export function getPaymentDisplayState(payment: {
+  status: PaymentStatus;
+  mockUiState?: MockPaymentUiState;
+}): PaymentDisplayState {
   if (USE_MOCK_API && payment.mockUiState) return payment.mockUiState;
   return payment.status;
 }
@@ -33,8 +36,19 @@ export const PAYMENT_STATE_META: Record<
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   [PaymentMethod.CASH]: 'Tiền mặt',
-  [PaymentMethod.BANK_TRANSFER]: 'Chuyển khoản', // có trong enum BE nhưng nhóm không hỗ trợ
+  [PaymentMethod.BANK_TRANSFER]: 'Chuyển khoản',
   [PaymentMethod.ONLINE]: 'PayOS',
+};
+
+export const SUBSCRIPTION_STATUS_META: Record<
+  SubscriptionStatus,
+  { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' | 'danger' }
+> = {
+  [SubscriptionStatus.PENDING_PAYMENT]: { label: 'Chờ thanh toán', tone: 'warning' },
+  [SubscriptionStatus.SCHEDULED]: { label: 'Chờ kích hoạt', tone: 'info' },
+  [SubscriptionStatus.ACTIVE]: { label: 'Đang hoạt động', tone: 'success' },
+  [SubscriptionStatus.EXPIRED]: { label: 'Đã hết hạn', tone: 'neutral' },
+  [SubscriptionStatus.CANCELLED]: { label: 'Đã hủy', tone: 'danger' },
 };
 
 // Nhóm chỉ hỗ trợ tiền mặt tại quầy và PayOS online → bộ lọc chỉ có 2 lựa chọn này.

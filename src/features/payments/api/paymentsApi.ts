@@ -1,6 +1,15 @@
-import { unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
-import { ApiClientError } from '@/shared/types/api';
-import type { PaymentCheckoutInfo, PaymentItem, PaymentListQuery } from '@/features/payments/types';
+import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
+import { ApiClientError, type ApiResponse } from '@/shared/types/api';
+import {
+  mapPaymentResponseDto,
+  type InvoiceResponseDto,
+  type MemberPaymentRecord,
+  type PaymentCheckoutInfo,
+  type PaymentItem,
+  type PaymentListQuery,
+  type PaymentResponseDto,
+  type SubscriptionResponseDto,
+} from '@/features/payments/types';
 
 export const PAYMENTS_NOT_SUPPORTED_CODE = 501;
 
@@ -11,8 +20,56 @@ async function loadMock() {
   return import('@/mocks/paymentsMock');
 }
 
-// Các tham số dưới đây là đầu vào cho mock, chưa phải hợp đồng HTTP.
+function assertRealApiMode() {
+  if (USE_MOCK_API) {
+    throw new ApiClientError(
+      PAYMENTS_NOT_SUPPORTED_CODE,
+      'Endpoint đọc dữ liệu thật chỉ chạy khi VITE_USE_MOCK=false.',
+    );
+  }
+}
+
 export const paymentsApi = {
+  // === Phase 1: Member Real API (READ-ONLY) ===
+
+  async listMyRealPayments(): Promise<MemberPaymentRecord[]> {
+    assertRealApiMode();
+    const { data } = await httpClient.get<ApiResponse<PaymentResponseDto[]>>('/api/v1/payments/me');
+    return unwrapApiResponse(data).map(mapPaymentResponseDto);
+  },
+
+  async getRealPaymentById(paymentId: number): Promise<MemberPaymentRecord> {
+    assertRealApiMode();
+    const { data } = await httpClient.get<ApiResponse<PaymentResponseDto>>(
+      `/api/v1/payments/${paymentId}`,
+    );
+    return mapPaymentResponseDto(unwrapApiResponse(data));
+  },
+
+  async listMySubscriptions(): Promise<SubscriptionResponseDto[]> {
+    assertRealApiMode();
+    const { data } = await httpClient.get<ApiResponse<SubscriptionResponseDto[]>>(
+      '/api/v1/subscriptions/me',
+    );
+    return unwrapApiResponse(data);
+  },
+
+  async listMyInvoices(): Promise<InvoiceResponseDto[]> {
+    assertRealApiMode();
+    const { data } = await httpClient.get<ApiResponse<InvoiceResponseDto[]>>('/api/v1/invoices/me');
+    return unwrapApiResponse(data);
+  },
+
+  async getInvoiceByPaymentId(paymentId: number): Promise<InvoiceResponseDto> {
+    assertRealApiMode();
+    const { data } = await httpClient.get<ApiResponse<InvoiceResponseDto>>(
+      `/api/v1/invoices/payments/${paymentId}`,
+    );
+    return unwrapApiResponse(data);
+  },
+
+  // === Mock-only operations (chưa mở ở API thật: staff list, checkout, cancel, simulate) ===
+
   async list(query: PaymentListQuery): Promise<PaymentItem[]> {
     const { mockFetchPayments } = await loadMock();
     return unwrapApiResponse(await mockFetchPayments(query));

@@ -12,6 +12,13 @@ export const PAYMENT_QUERY_KEYS = {
     ['payments', 'detail', memberId, paymentId] as const,
   checkout: (paymentId: number, memberId: number) =>
     ['payments', 'checkout', memberId, paymentId] as const,
+  realMine: (memberId: number) => ['payments', 'api', 'mine', memberId] as const,
+  realDetail: (memberId: number, paymentId: number) =>
+    ['payments', 'api', 'detail', memberId, paymentId] as const,
+  realSubscriptions: (memberId: number) => ['payments', 'api', 'subscriptions', memberId] as const,
+  realInvoices: (memberId: number) => ['payments', 'api', 'invoices', memberId] as const,
+  realPaymentInvoice: (memberId: number, paymentId: number) =>
+    ['payments', 'api', 'invoice', memberId, paymentId] as const,
 };
 
 // Chu kỳ đọc lại trạng thái giao dịch từ nguồn mock.
@@ -59,6 +66,49 @@ export function usePaymentCheckout(paymentId: number, memberId: number) {
     staleTime: 0,
     queryFn: () => paymentsApi.getCheckout(paymentId, memberId),
     refetchInterval: (q) => (isStillPending(q.state.data?.payment) ? PAYMENT_POLL_MS : false),
+    ...noRetry,
+  });
+}
+
+export function useMyRealPayments(memberId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realMine(memberId),
+    queryFn: () => paymentsApi.listMyRealPayments(),
+    ...noRetry,
+  });
+}
+
+export function useRealPaymentDetail(memberId: number, paymentId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realDetail(memberId, paymentId),
+    staleTime: 0,
+    queryFn: () => paymentsApi.getRealPaymentById(paymentId),
+    ...noRetry,
+  });
+}
+
+export function useMySubscriptions(memberId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realSubscriptions(memberId),
+    queryFn: () => paymentsApi.listMySubscriptions(),
+    ...noRetry,
+  });
+}
+
+export function useMyInvoices(memberId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realInvoices(memberId),
+    queryFn: () => paymentsApi.listMyInvoices(),
+    ...noRetry,
+  });
+}
+
+export function usePaymentInvoice(memberId: number, paymentId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realPaymentInvoice(memberId, paymentId),
+    staleTime: 0,
+    enabled,
+    queryFn: () => paymentsApi.getInvoiceByPaymentId(paymentId),
     ...noRetry,
   });
 }

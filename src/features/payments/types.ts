@@ -1,6 +1,69 @@
-import type { PaymentMethod, PaymentStatus } from '@/shared/constants/enums';
+import type { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
 
-// View model của UI và fixture mock. Hợp đồng HTTP sẽ được xác nhận khi tích hợp BE.
+// === Phase 1 BE API DTOs (khớp chính xác record BE tại commit f51b1a3) ===
+
+export interface PaymentResponseDto {
+  id: number;
+  subscriptionId: number;
+  amount: number; // BigDecimal serialized as JSON number (VND)
+  paymentMethod: PaymentMethod;
+  status: PaymentStatus;
+  transactionReference: string | null;
+  checkoutUrl: string | null;
+  paidAt: string | null; // Instant (UTC ISO-8601)
+  createdAt: string; // Instant (UTC ISO-8601)
+}
+
+export interface SubscriptionResponseDto {
+  id: number;
+  membershipPackageId: number;
+  membershipPackageName: string;
+  status: SubscriptionStatus;
+  price: number; // BigDecimal serialized as JSON number (VND)
+  startDate: string; // LocalDate YYYY-MM-DD (không múi giờ)
+  endDate: string; // LocalDate YYYY-MM-DD (không múi giờ)
+  remainingSessions: number | null;
+}
+
+export interface InvoiceResponseDto {
+  id: number;
+  paymentId: number;
+  subscriptionId: number;
+  invoiceNumber: string;
+  totalAmount: number; // BigDecimal serialized as JSON number (VND)
+  issuedAt: string; // Instant (UTC ISO-8601)
+}
+
+// View model chuẩn hóa từ PaymentResponseDto (chỉ chứa trường BE thực sự trả về, không tự suy diễn).
+export interface MemberPaymentRecord {
+  id: number;
+  subscriptionId: number;
+  amount: number;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  transactionReference: string | null;
+  checkoutUrl: string | null;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export function mapPaymentResponseDto(dto: PaymentResponseDto): MemberPaymentRecord {
+  return {
+    id: dto.id,
+    subscriptionId: dto.subscriptionId,
+    amount: dto.amount,
+    method: dto.paymentMethod,
+    status: dto.status,
+    transactionReference: dto.transactionReference,
+    checkoutUrl: dto.checkoutUrl,
+    paidAt: dto.paidAt,
+    createdAt: dto.createdAt,
+  };
+}
+
+// === Mock View Models (chỉ dùng khi VITE_USE_MOCK=true) ===
+
+// View model của UI và fixture mock. Không trộn với dữ liệu API thật.
 export interface PaymentItem {
   id: number;
   subscriptionId: number;

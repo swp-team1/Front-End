@@ -63,11 +63,11 @@ describe('các route thanh toán ở chế độ API thật', () => {
     expect(matchRoutes(router.routes, url)?.at(-1)?.route.path).toBe(route);
   });
 
-  it.each([UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER])(
+  it.each([UserRole.MANAGER, UserRole.RECEPTIONIST])(
     '%s thấy thông báo chưa tích hợp ở trang thanh toán',
     async (role) => {
       const list = vi.spyOn(paymentsApi, 'list');
-      const listMine = vi.spyOn(paymentsApi, 'listMine');
+      const listMine = vi.spyOn(paymentsApi, 'listMyRealPayments');
       renderAt(ROUTES.PAYMENTS, role);
       expect(
         await screen.findByRole('heading', { name: 'Thanh toán chưa khả dụng' }),
@@ -79,6 +79,26 @@ describe('các route thanh toán ở chế độ API thật', () => {
       expect(listMine).not.toHaveBeenCalled();
     },
   );
+
+  it('Member ở /payments gọi API đọc thật Phase 1 và không hiện thông báo mock', async () => {
+    const listMyRealPayments = vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue([]);
+    const listMySubscriptions = vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([]);
+    const listMyInvoices = vi.spyOn(paymentsApi, 'listMyInvoices').mockResolvedValue([]);
+    const mockListMine = vi.spyOn(paymentsApi, 'listMine');
+
+    renderAt(ROUTES.PAYMENTS, UserRole.MEMBER);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Thanh toán của tôi', level: 1 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Bạn chưa có thanh toán nào.')).toBeInTheDocument();
+    expect(await screen.findByText('Bạn chưa có hóa đơn nào.')).toBeInTheDocument();
+    expect(screen.queryByText(/Đang dùng dữ liệu mock/)).toBeNull();
+    expect(listMyRealPayments).toHaveBeenCalledTimes(1);
+    expect(listMySubscriptions).toHaveBeenCalledTimes(1);
+    expect(listMyInvoices).toHaveBeenCalledTimes(1);
+    expect(mockListMine).not.toHaveBeenCalled();
+  });
 
   it.each(memberOnlyRoutes)(
     'Member vào %s mà không tải mock hoặc hiện nút mô phỏng',
