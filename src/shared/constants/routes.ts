@@ -21,6 +21,9 @@ export const ROUTES = {
 
   // Flow 3: Payment, Support & Reports
   PAYMENTS: '/payments',
+  PAYMENT_CHECKOUT: '/payments/checkout/:paymentId',
+  PAYMENT_RETURN: '/payments/return', // PayOS chuyển về khi trả tiền xong (theo AGENTS.md)
+  PAYMENT_CANCEL: '/payments/cancel', // PayOS chuyển về khi người dùng hủy (theo AGENTS.md)
   REPORTS: '/reports',
   SUPPORT: '/support',
 
@@ -33,3 +36,20 @@ export const ROUTES = {
   AI_WORKOUT: '/ai-workout',
   AI_ASSISTANT: '/ai-assistant',
 } as const;
+
+export function parsePaymentId(value: string | null | undefined): number | null {
+  if (value == null || !/^[1-9]\d*$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
+export function paymentCheckoutPath(paymentId: number): string {
+  return ROUTES.PAYMENT_CHECKOUT.replace(':paymentId', String(paymentId));
+}
+
+export function paymentResultPath(
+  route: typeof ROUTES.PAYMENT_RETURN | typeof ROUTES.PAYMENT_CANCEL,
+  paymentId: number,
+): string {
+  return `${route}?paymentId=${paymentId}`;
+}

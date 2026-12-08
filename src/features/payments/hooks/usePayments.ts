@@ -1,0 +1,132 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PaymentStatus } from '@/shared/constants/enums';
+import { paymentsApi } from '@/features/payments/api/paymentsApi';
+import { getPaymentDisplayState } from '@/features/payments/paymentStatus';
+import type { PaymentItem, PaymentListQuery } from '@/features/payments/types';
+
+export const PAYMENT_QUERY_KEYS = {
+  all: ['payments'] as const,
+  list: (query: PaymentListQuery) => ['payments', 'list', query] as const,
+  mine: (memberId: number) => ['payments', 'mine', memberId] as const,
+  detail: (paymentId: number, memberId: number) =>
+    ['payments', 'detail', memberId, paymentId] as const,
+  checkout: (paymentId: number, memberId: number) =>
+    ['payments', 'checkout', memberId, paymentId] as const,
+  realMine: (memberId: number) => ['payments', 'api', 'mine', memberId] as const,
+  realDetail: (memberId: number, paymentId: number) =>
+    ['payments', 'api', 'detail', memberId, paymentId] as const,
+  realSubscriptions: (memberId: number) => ['payments', 'api', 'subscriptions', memberId] as const,
+  realInvoices: (memberId: number) => ['payments', 'api', 'invoices', memberId] as const,
+  realPaymentInvoice: (memberId: number, paymentId: number) =>
+    ['payments', 'api', 'invoice', memberId, paymentId] as const,
+};
+
+// Chu kỳ đọc lại trạng thái giao dịch từ nguồn mock.
+export const PAYMENT_POLL_MS = 3000;
+
+function isStillPending(payment: PaymentItem | undefined): boolean {
+  return payment !== undefined && getPaymentDisplayState(payment) === PaymentStatus.PENDING;
+}
+
+// Lỗi "chưa hỗ trợ" / 403 / 404 không tự hết khi thử lại nên không retry
+const noRetry = { retry: false } as const;
+
+export function usePaymentsList(query: PaymentListQuery) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.list(query),
+    queryFn: () => paymentsApi.list(query),
+    // Giao dịch có thể đổi trạng thái rồi mới khớp bộ lọc hiện tại.
+    refetchInterval: PAYMENT_POLL_MS,
+    ...noRetry,
+  });
+}
+
+export function useMyPayments(memberId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.mine(memberId),
+    queryFn: () => paymentsApi.listMine(memberId),
+    refetchInterval: (q) => (q.state.data?.some(isStillPending) ? PAYMENT_POLL_MS : false),
+    ...noRetry,
+  });
+}
+
+export function usePayment(paymentId: number, memberId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.detail(paymentId, memberId),
+    staleTime: 0,
+    queryFn: () => paymentsApi.getById(paymentId, memberId),
+    refetchInterval: (q) => (isStillPending(q.state.data) ? PAYMENT_POLL_MS : false),
+    ...noRetry,
+  });
+}
+
+export function usePaymentCheckout(paymentId: number, memberId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.checkout(paymentId, memberId),
+    staleTime: 0,
+    queryFn: () => paymentsApi.getCheckout(paymentId, memberId),
+    refetchInterval: (q) => (isStillPending(q.state.data?.payment) ? PAYMENT_POLL_MS : false),
+    ...noRetry,
+  });
+}
+
+export function useMyRealPayments(memberId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realMine(memberId),
+    queryFn: () => paymentsApi.listMyRealPayments(),
+    ...noRetry,
+  });
+}
+
+export function useRealPaymentDetail(memberId: number, paymentId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realDetail(memberId, paymentId),
+    staleTime: 0,
+    queryFn: () => paymentsApi.getRealPaymentById(paymentId),
+    ...noRetry,
+  });
+}
+
+export function useMySubscriptions(memberId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realSubscriptions(memberId),
+    queryFn: () => paymentsApi.listMySubscriptions(),
+    ...noRetry,
+  });
+}
+
+export function useMyInvoices(memberId: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realInvoices(memberId),
+    queryFn: () => paymentsApi.listMyInvoices(),
+    ...noRetry,
+  });
+}
+
+export function usePaymentInvoice(memberId: number, paymentId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.realPaymentInvoice(memberId, paymentId),
+    staleTime: 0,
+    enabled,
+    queryFn: () => paymentsApi.getInvoiceByPaymentId(paymentId),
+    ...noRetry,
+  });
+}
+
+export function useCancelPayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { paymentId: number; memberId: number }) =>
+      paymentsApi.cancel(params.paymentId, params.memberId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+  });
+}
+
+export function useSimulatePayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { paymentId: number; memberId: number; outcome: 'PAID' | 'EXPIRED' }) =>
+      paymentsApi.simulate(params.paymentId, params.memberId, params.outcome),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+  });
+}

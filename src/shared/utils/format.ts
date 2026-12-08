@@ -34,6 +34,20 @@ export function formatDateVN(utcIso: string): string {
   }).format(date);
 }
 
+/** Ngày (YYYY-MM-DD) theo giờ Việt Nam của một thời điểm UTC — dùng cho ô chọn ngày và lọc theo ngày. */
+export function toDateKeyVN(value: string | Date = new Date()): string {
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: VN_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${year}-${month}-${day}`;
+}
+
 /**
  * Format timezone-less DATE columns (e.g. session_date, start_date, due_date: "YYYY-MM-DD")
  * without constructing a UTC Date to avoid off-by-one-day timezone shifts.
