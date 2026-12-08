@@ -66,6 +66,9 @@ describe('Màn giao dịch (Manager, Lễ tân)', () => {
   it('báo đang dùng mock và ghi rõ Xuất Excel chưa hỗ trợ', async () => {
     renderAt(ROUTES.PAYMENTS, UserRole.MANAGER);
     expect(screen.getByText(/dữ liệu mock/i)).toBeInTheDocument();
+    expect(
+      screen.getByText('Số liệu tổng hợp dưới đây được tính theo bộ lọc hiện tại.'),
+    ).toBeInTheDocument();
     const exportButton = screen.getByRole('button', { name: /Xuất Excel/ });
     expect(exportButton).toBeDisabled();
     expect(within(exportButton).getByText('Chưa hỗ trợ')).toBeInTheDocument();
@@ -94,6 +97,8 @@ describe('Màn giao dịch (Manager, Lễ tân)', () => {
     fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'EXPIRED' } });
     expect(await screen.findByText('Không có giao dịch phù hợp bộ lọc.')).toBeInTheDocument();
 
+    const statusFilter = screen.getByLabelText('Trạng thái');
+    statusFilter.focus();
     vi.setSystemTime(Date.parse(checkout.expiresAt));
     expect(
       await screen.findByRole(
@@ -102,6 +107,7 @@ describe('Màn giao dịch (Manager, Lễ tân)', () => {
         { timeout: PAYMENT_POLL_MS + 2000 },
       ),
     ).toBeInTheDocument();
+    expect(statusFilter).toHaveFocus();
   }, 10000);
 
   it('cho phép lễ tân chọn giao dịch bằng bàn phím', async () => {
@@ -122,7 +128,12 @@ describe('Màn giao dịch (Manager, Lễ tân)', () => {
     }
     await user.keyboard('{Enter}');
     expect(receipt).toHaveAttribute('aria-pressed', 'true');
+    const detailHeading = screen.getByRole('heading', { name: '#9003' });
+    expect(detailHeading).toHaveFocus();
     expect(screen.getByText('Người nhận tiền')).toBeInTheDocument();
+
+    await user.click(receipt);
+    expect(detailHeading).toHaveFocus();
   });
 
   it('ô lọc phương thức chỉ có tiền mặt và PayOS', () => {
@@ -159,6 +170,10 @@ describe('Luồng PayOS của Member', () => {
     await user.keyboard('{Enter}');
     expect(await screen.findByText('Thanh toán thành công')).toBeInTheDocument();
     expect(screen.getByLabelText('Đường dẫn hiện tại')).toHaveTextContent(ROUTES.PAYMENT_RETURN);
+    expect(screen.getByRole('link', { name: 'Về trang thanh toán' })).toHaveAttribute(
+      'href',
+      ROUTES.PAYMENTS,
+    );
     expect(screen.getByRole('button', { name: /Tải hóa đơn PDF/ })).toBeDisabled();
   });
 
@@ -177,6 +192,9 @@ describe('Luồng PayOS của Member', () => {
   it('không xem được thanh toán của người khác', async () => {
     renderAt('/payments/checkout/9004', UserRole.MEMBER);
     expect(await screen.findByRole('alert')).toHaveTextContent('Không tìm thấy thanh toán');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Không thể tải phiên thanh toán',
+    );
   });
 
   it('đưa giao dịch đã hết hạn tới kết quả và khóa các thao tác thanh toán', async () => {
@@ -199,12 +217,18 @@ describe('Luồng PayOS của Member', () => {
   it('từ chối thanh toán tiền mặt trong luồng trả về PayOS', async () => {
     renderAt('/payments/return?paymentId=9007', UserRole.MEMBER);
     expect(await screen.findByRole('alert')).toHaveTextContent('Giao dịch này không dùng PayOS');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Không thể kiểm tra thanh toán',
+    );
   });
 
   it('từ chối mã thanh toán ngoài định dạng thập phân', () => {
     const checkout = vi.spyOn(paymentsApi, 'getCheckout');
     renderAt('/payments/checkout/0x2329', UserRole.MEMBER);
     expect(screen.getByRole('alert')).toHaveTextContent('Mã thanh toán không hợp lệ');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Không thể mở phiên thanh toán',
+    );
     expect(checkout).not.toHaveBeenCalled();
   });
 

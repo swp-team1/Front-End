@@ -49,10 +49,13 @@ export function PaymentResultPage({ source, memberId }: PaymentResultPageProps) 
         <>
           <MockDataNotice />
           {paymentId === null ? (
-            <>
+            <section className="space-y-3" aria-labelledby="result-invalid-heading">
+              <h1 id="result-invalid-heading" className="text-xl font-bold text-slate-900">
+                Không thể xác minh thanh toán
+              </h1>
               <PaymentErrorState error={new Error('Mã thanh toán không hợp lệ.')} />
               <BackToPaymentsLink />
-            </>
+            </section>
           ) : (
             <PaymentResult
               key={paymentId}
@@ -76,14 +79,21 @@ function PaymentResult({
 
   if (paymentQuery.error) {
     return (
-      <>
+      <section className="space-y-3" aria-labelledby="result-error-heading">
+        <h1 id="result-error-heading" className="text-xl font-bold text-slate-900">
+          Không thể kiểm tra thanh toán
+        </h1>
         <PaymentErrorState error={paymentQuery.error} />
         <BackToPaymentsLink />
-      </>
+      </section>
     );
   }
   if (!paymentQuery.isFetchedAfterMount || !paymentQuery.data) {
-    return <p className="text-sm text-slate-500">Đang kiểm tra trạng thái thanh toán…</p>;
+    return (
+      <p role="status" aria-live="polite" className="text-sm text-slate-600">
+        Đang kiểm tra trạng thái thanh toán…
+      </p>
+    );
   }
 
   const payment = paymentQuery.data;
@@ -103,11 +113,12 @@ function PaymentResult({
         >
           Về trang tổng quan
         </Link>
+        <BackToPaymentsLink />
         <button
           type="button"
           disabled
           title="BE chưa có API xuất hóa đơn"
-          className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 py-2.5 text-sm text-slate-400"
+          className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-2.5 text-sm text-slate-600"
         >
           <Download className="h-4 w-4" />
           Tải hóa đơn PDF
@@ -211,7 +222,7 @@ function ResultCard({
           </dd>
         </div>
         <div className="flex items-center justify-between">
-          <dt className="text-slate-500">Trạng thái</dt>
+          <dt className="text-slate-600">Trạng thái</dt>
           <dd>
             <PaymentStatusBadge payment={payment} />
           </dd>
@@ -226,7 +237,7 @@ function ResultCard({
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-slate-500">{label}</dt>
+      <dt className="text-slate-600">{label}</dt>
       <dd className="text-right text-slate-900">{value}</dd>
     </div>
   );

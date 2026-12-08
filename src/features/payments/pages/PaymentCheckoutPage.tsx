@@ -59,7 +59,12 @@ export function PaymentCheckoutPage({ memberId }: { memberId: number }) {
       {!USE_MOCK_API ? (
         <PaymentsUnavailable />
       ) : paymentId === null ? (
-        <PaymentErrorState error={new Error('Mã thanh toán không hợp lệ.')} />
+        <section className="space-y-3" aria-labelledby="checkout-error-heading">
+          <h1 id="checkout-error-heading" className="text-xl font-bold text-slate-900">
+            Không thể mở phiên thanh toán
+          </h1>
+          <PaymentErrorState error={new Error('Mã thanh toán không hợp lệ.')} />
+        </section>
       ) : (
         <MockCheckout key={paymentId} paymentId={paymentId} memberId={memberId} />
       )}
@@ -91,100 +96,120 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
   }, [checkoutQuery.error, checkoutQuery.isFetchedAfterMount, displayState, navigate, paymentId]);
 
   const actionError = cancelMutation.error ?? simulateMutation.error;
+  const pendingCheckout =
+    checkoutQuery.isFetchedAfterMount &&
+    !checkoutQuery.error &&
+    displayState === PaymentStatus.PENDING
+      ? checkout
+      : undefined;
+  const expiryMessage =
+    pendingCheckout && secondsLeft === 0 ? 'Đã hết thời gian, đang kiểm tra trạng thái' : '';
   const disableActions =
     secondsLeft === 0 || cancelMutation.isPending || simulateMutation.isPending;
 
   return (
     <>
       <MockDataNotice />
-      {checkoutQuery.error && <PaymentErrorState error={checkoutQuery.error} />}
+      {checkoutQuery.error && (
+        <section className="space-y-3" aria-labelledby="checkout-load-error-heading">
+          <h1 id="checkout-load-error-heading" className="text-xl font-bold text-slate-900">
+            Không thể tải phiên thanh toán
+          </h1>
+          <PaymentErrorState error={checkoutQuery.error} />
+        </section>
+      )}
       {!checkoutQuery.isFetchedAfterMount && !checkoutQuery.error && (
-        <p className="text-sm text-slate-500">Đang tải thanh toán…</p>
+        <p role="status" aria-live="polite" className="text-sm text-slate-600">
+          Đang tải thanh toán…
+        </p>
       )}
       {actionError && <PaymentErrorState error={actionError} />}
+      <p className="sr-only" role="status" aria-live="polite">
+        {expiryMessage}
+      </p>
 
-      {checkout &&
-        checkoutQuery.isFetchedAfterMount &&
-        !checkoutQuery.error &&
-        displayState === PaymentStatus.PENDING && (
-          <>
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-              <OrderSummaryCard checkout={checkout} />
+      {pendingCheckout && (
+        <>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <OrderSummaryCard checkout={pendingCheckout} />
 
-              <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-800">
-                    <span className="h-2 w-2 rounded-full bg-amber-500" />
-                    Đang chờ thanh toán…
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-700 tabular-nums">
-                    <Clock className="h-4 w-4" />
-                    {secondsLeft > 0
-                      ? `Hết hạn sau ${formatCountdown(secondsLeft)}`
-                      : 'Đã hết thời gian, đang kiểm tra trạng thái'}
-                  </span>
+            <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-800"
+                >
+                  <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                  Đang chờ thanh toán…
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-700 tabular-nums">
+                  <Clock className="h-4 w-4" />
+                  {secondsLeft > 0 ? (
+                    `Hết hạn sau ${formatCountdown(secondsLeft)}`
+                  ) : (
+                    <span aria-hidden="true">{expiryMessage}</span>
+                  )}
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center gap-3 text-center">
+                <div className="flex h-44 w-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-600">
+                  <QrCode className="h-16 w-16" aria-hidden="true" />
+                  <span className="text-xs">Minh họa vị trí mã VietQR</span>
                 </div>
+                <p className="text-sm text-slate-600">
+                  Đây là demo giao diện. Không quét mã hoặc chuyển tiền theo thông tin minh họa.
+                </p>
+              </div>
 
-                <div className="flex flex-col items-center gap-3 text-center">
-                  <div className="flex h-44 w-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-500">
-                    <QrCode className="h-16 w-16" aria-hidden="true" />
-                    <span className="text-xs">Minh họa vị trí mã VietQR</span>
-                  </div>
-                  <p className="text-sm text-slate-600">
-                    Đây là demo giao diện. Không quét mã hoặc chuyển tiền theo thông tin minh họa.
-                  </p>
-                </div>
+              <BankTransferDetails checkout={pendingCheckout} />
 
-                <BankTransferDetails checkout={checkout} />
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                  <p className="text-sm text-slate-500">
-                    Trang tự kiểm tra kết quả trong chế độ mô phỏng.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm('Hủy phiên thanh toán mô phỏng này?')) {
-                        cancelMutation.mutate({ paymentId, memberId });
-                      }
-                    }}
-                    disabled={disableActions}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
-                  >
-                    Hủy thanh toán
-                  </button>
-                </div>
-              </section>
-            </div>
-
-            <section className="rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-4">
-              <h2 className="text-sm font-semibold text-amber-900">Công cụ mock</h2>
-              <p className="mt-1 text-xs text-amber-800">
-                Giả lập kết quả để xem các trạng thái giao diện.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                <p className="text-sm text-slate-600">
+                  Trang tự kiểm tra kết quả trong chế độ mô phỏng.
+                </p>
                 <button
                   type="button"
+                  onClick={() => {
+                    if (window.confirm('Hủy phiên thanh toán mô phỏng này?')) {
+                      cancelMutation.mutate({ paymentId, memberId });
+                    }
+                  }}
                   disabled={disableActions}
-                  onClick={() => simulateMutation.mutate({ paymentId, memberId, outcome: 'PAID' })}
-                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
                 >
-                  Giả lập: PayOS báo đã nhận tiền
-                </button>
-                <button
-                  type="button"
-                  disabled={disableActions}
-                  onClick={() =>
-                    simulateMutation.mutate({ paymentId, memberId, outcome: 'EXPIRED' })
-                  }
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
-                >
-                  Giả lập: link hết hạn
+                  Hủy thanh toán
                 </button>
               </div>
             </section>
-          </>
-        )}
+          </div>
+
+          <section className="rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-4">
+            <h2 className="text-sm font-semibold text-amber-900">Công cụ mock</h2>
+            <p className="mt-1 text-xs text-amber-800">
+              Giả lập kết quả để xem các trạng thái giao diện.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={disableActions}
+                onClick={() => simulateMutation.mutate({ paymentId, memberId, outcome: 'PAID' })}
+                className="rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+              >
+                Giả lập: PayOS báo đã nhận tiền
+              </button>
+              <button
+                type="button"
+                disabled={disableActions}
+                onClick={() => simulateMutation.mutate({ paymentId, memberId, outcome: 'EXPIRED' })}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+              >
+                Giả lập: link hết hạn
+              </button>
+            </div>
+          </section>
+        </>
+      )}
     </>
   );
 }
@@ -195,7 +220,7 @@ function OrderSummaryCard({ checkout }: { checkout: PaymentCheckoutInfo }) {
     <section className="h-fit space-y-4 rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+          <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
             Đơn thanh toán
           </p>
           <h1 className="mt-1 text-lg font-semibold text-slate-900">{payment.packageName}</h1>
@@ -237,7 +262,7 @@ function SummaryRow({
 }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-slate-500">{label}</dt>
+      <dt className="text-slate-600">{label}</dt>
       <dd className={highlight ? 'font-medium text-emerald-700' : 'text-slate-900'}>{value}</dd>
     </div>
   );
@@ -246,7 +271,7 @@ function SummaryRow({
 function BankTransferDetails({ checkout }: { checkout: PaymentCheckoutInfo }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-      <p className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+      <p className="mb-2 text-xs font-semibold tracking-wide text-slate-600 uppercase">
         Thông tin chuyển khoản minh họa
       </p>
       <dl className="space-y-2 text-sm">

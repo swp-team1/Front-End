@@ -40,7 +40,7 @@ export function PaymentErrorState({ error }: { error: Error }) {
 /** Nhãn nhỏ gắn cạnh nút chưa có API (xuất Excel, hóa đơn PDF). */
 export function NotSupportedTag() {
   return (
-    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+    <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
       Chưa hỗ trợ
     </span>
   );
