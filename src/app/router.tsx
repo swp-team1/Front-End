@@ -12,6 +12,7 @@ import { ForbiddenPage } from '@/features/auth/pages/ForbiddenPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
 import { MemberPaymentRoute, PaymentsRoute } from '@/app/PaymentRoutes';
+import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsPage';
 import { DashboardLayout } from '@/app/layouts/DashboardLayout';
 
 const ALL_ROLES = [
@@ -125,14 +126,18 @@ export const router = createBrowserRouter([
             path: ROUTES.REPORTS,
             element: (
               <RoleGuard allowedRoles={[UserRole.MANAGER]}>
-                <ModulePlaceholderPage
-                  title="Báo cáo & Thống kê doanh thu"
-                  flow="Flow 3 — Payment & Report"
-                  priority="Must-have"
-                  description="Báo cáo số lượng thành viên, tình trạng đăng ký lớp và doanh thu theo thời gian."
-                  beEntities={['Payment', 'MemberSubscription', 'ClassBooking']}
-                  allowedRoles={[UserRole.MANAGER]}
-                />
+                {USE_MOCK_API ? (
+                  <ReportsAnalyticsPage />
+                ) : (
+                  <ModulePlaceholderPage
+                    title="Báo cáo & Thống kê doanh thu"
+                    flow="Flow 3 — Payment & Report"
+                    priority="Must-have"
+                    description="Chế độ API thật chưa tích hợp báo cáo."
+                    beEntities={['Payment', 'MemberSubscription', 'ClassBooking']}
+                    allowedRoles={[UserRole.MANAGER]}
+                  />
+                )}
               </RoleGuard>
             ),
           },
