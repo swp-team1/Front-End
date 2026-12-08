@@ -8,7 +8,6 @@ import { ROUTES } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { authFormError } from '@/features/auth/formErrors';
 import { authApi } from '@/features/auth/api/authApi';
-import { useAuthStore } from '@/features/auth/store/authStore';
 import { AuthSplitLayout } from '@/features/auth/components/AuthSplitLayout';
 
 const registerSchema = z.object({
@@ -31,7 +30,6 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const authenticate = useAuthStore((s) => s.authenticate);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -47,9 +45,22 @@ export function RegisterPage() {
   const onSubmit = async (values: RegisterFormValues) => {
     setServerError(null);
     try {
-      if (await authenticate(() => authApi.register(values))) {
-        navigate(ROUTES.DASHBOARD, { replace: true });
+      const response = await authApi.register(values);
+      // UC-01: không tự động đăng nhập sau khi đăng ký; thu hồi refresh token vừa cấp
+      // để tránh token mồ côi khi chuyển người dùng sang trang Đăng nhập (BR27).
+      if (response.refreshToken) {
+        await authApi.logout(response.refreshToken).catch(() => {
+          // Best-effort: lỗi thu hồi token không chặn luồng chuyển sang Đăng nhập.
+        });
       }
+      navigate(ROUTES.LOGIN, {
+        replace: true,
+        state: {
+          registeredEmail: response.user.email || values.email.trim(),
+          successMessage:
+            'Đăng ký tài khoản thành công. Vui lòng đăng nhập bằng tài khoản vừa tạo.',
+        },
+      });
     } catch (error) {
       if (error instanceof ApiClientError && error.code === 409) {
         setError('email', { type: 'server', message: error.message });

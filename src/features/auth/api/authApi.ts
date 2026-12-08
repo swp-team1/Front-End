@@ -66,7 +66,7 @@ export const authApi = {
   /** POST /api/v1/auth/logout → data: null (BE thu hồi refresh token) */
   async logout(refreshToken: string): Promise<void> {
     if (USE_MOCK_API) {
-      await mockLogout();
+      await mockLogout(refreshToken);
       return;
     }
     await httpClient.post<ApiResponse<null>>('/api/v1/auth/logout', { refreshToken });
