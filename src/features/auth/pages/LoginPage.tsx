@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, LogIn } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, LogIn } from 'lucide-react';
 import { USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
@@ -22,6 +22,25 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
+interface LoginLocationState {
+  registeredEmail?: string;
+  successMessage?: string;
+}
+
+function parseLoginLocationState(state: unknown): LoginLocationState {
+  if (!state || typeof state !== 'object') return {};
+  const record = state as Record<string, unknown>;
+  const registeredEmail =
+    typeof record.registeredEmail === 'string' && record.registeredEmail.trim().length > 0
+      ? record.registeredEmail.trim()
+      : undefined;
+  const successMessage =
+    typeof record.successMessage === 'string' && record.successMessage.trim().length > 0
+      ? record.successMessage.trim()
+      : undefined;
+  return { registeredEmail, successMessage };
+}
+
 function getSavedEmail(): string {
   try {
     return window.localStorage.getItem(REMEMBER_EMAIL_KEY) ?? '';
@@ -31,13 +50,19 @@ function getSavedEmail(): string {
 }
 
 export function LoginPage() {
+  const location = useLocation();
   const navigate = useNavigate();
   const authenticate = useAuthStore((s) => s.authenticate);
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
+  const navState = parseLoginLocationState(location.state);
+  const [successMessage, setSuccessMessage] = useState<string | null>(
+    navState.successMessage ?? null,
+  );
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
   const savedEmail = getSavedEmail();
+  const initialEmail = navState.registeredEmail ?? savedEmail;
 
   const {
     register,
@@ -47,14 +72,15 @@ export function LoginPage() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: savedEmail,
+      email: initialEmail,
       password: '',
-      rememberMe: savedEmail.length > 0,
+      rememberMe: savedEmail.length > 0 && !navState.registeredEmail,
     },
   });
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
+    setSuccessMessage(null);
     try {
       const ok = await authenticate(() =>
         authApi.login({ email: values.email, password: values.password }),
@@ -73,7 +99,12 @@ export function LoginPage() {
       }
     } catch (error) {
       setServerError(
-        authFormError(error, ['email', 'password'], setError, 'Không thể đăng nhập. Vui lòng thử lại.'),
+        authFormError(
+          error,
+          ['email', 'password'],
+          setError,
+          'Không thể đăng nhập. Vui lòng thử lại.',
+        ),
       );
     }
   };
@@ -98,6 +129,17 @@ export function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        {successMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+            <span>{successMessage}</span>
+          </div>
+        )}
+
         {serverError && (
           <div
             role="alert"
