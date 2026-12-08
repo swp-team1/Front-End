@@ -5,6 +5,7 @@ import {
   formatDateVN,
   formatLocalDate,
   formatLocalTime,
+  toDateKeyVN,
 } from '@/shared/utils/format';
 
 describe('format utils', () => {
@@ -17,6 +18,12 @@ describe('format utils', () => {
     // 2026-10-01T00:30:00Z -> 07:30 01/10/2026 in UTC+7
     expect(formatDateVN('2026-10-01T00:30:00Z')).toBe('01/10/2026');
     expect(formatDateTimeVN('2026-10-01T00:30:00Z')).toContain('07:30');
+  });
+
+  it('gives an ISO date key after the Vietnam timezone date boundary', () => {
+    expect(toDateKeyVN('2026-12-04T16:59:00Z')).toBe('2026-12-04');
+    expect(toDateKeyVN('2026-12-04T17:00:00Z')).toBe('2026-12-05');
+    expect(toDateKeyVN('invalid')).toBe('');
   });
 
   it('formats timezone-less DATE and TIME columns without timezone shift', () => {
