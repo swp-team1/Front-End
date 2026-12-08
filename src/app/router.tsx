@@ -13,6 +13,7 @@ import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
 import { MemberPaymentRoute, PaymentsRoute } from '@/app/PaymentRoutes';
 import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsPage';
+import { SupportRequestsPage } from '@/features/support/pages/SupportRequestsPage';
 import { DashboardLayout } from '@/app/layouts/DashboardLayout';
 
 const ALL_ROLES = [
@@ -145,14 +146,18 @@ export const router = createBrowserRouter([
             path: ROUTES.SUPPORT,
             element: (
               <RoleGuard allowedRoles={[UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER]}>
-                <ModulePlaceholderPage
-                  title="Tiếp nhận yêu cầu hỗ trợ"
-                  flow="Flow 3 — Payment & Report"
-                  priority="Must-have"
-                  description="Ghi nhận và theo dõi xử lý yêu cầu hỗ trợ từ thành viên."
-                  beEntities={['SupportRequest']}
-                  allowedRoles={[UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER]}
-                />
+                {USE_MOCK_API ? (
+                  <SupportRequestsPage />
+                ) : (
+                  <ModulePlaceholderPage
+                    title="Tiếp nhận yêu cầu hỗ trợ"
+                    flow="Flow 3 — Payment & Report"
+                    priority="Must-have"
+                    description="Chế độ API thật chưa tích hợp yêu cầu hỗ trợ."
+                    beEntities={['SupportRequest']}
+                    allowedRoles={[UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER]}
+                  />
+                )}
               </RoleGuard>
             ),
           },

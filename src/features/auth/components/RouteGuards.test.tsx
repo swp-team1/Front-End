@@ -91,6 +91,10 @@ describe('application route guards', () => {
   it.each([
     [UserRole.MANAGER, ROUTES.REPORTS, 'Tổng quan doanh thu'],
     [UserRole.RECEPTIONIST, ROUTES.REPORTS, /403/],
+    [UserRole.RECEPTIONIST, ROUTES.SUPPORT, 'Danh sách yêu cầu hỗ trợ'],
+    [UserRole.MANAGER, ROUTES.SUPPORT, 'Quản lý yêu cầu hỗ trợ'],
+    [UserRole.COACH, ROUTES.SUPPORT, /403/],
+    [UserRole.MEMBER, ROUTES.SUPPORT, 'Yêu cầu hỗ trợ của tôi'],
     [UserRole.COACH, ROUTES.AI_WORKOUT, 'AI Gợi ý bài tập cho Huấn luyện viên'],
     [UserRole.MEMBER, ROUTES.AI_ASSISTANT, 'AI Trợ lý cho Học viên'],
   ])('applies role-specific direct navigation (%s %s)', async (role, route, heading) => {
