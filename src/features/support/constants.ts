@@ -1,5 +1,28 @@
 import { SupportRequestStatus } from '@/shared/constants/enums';
-import type { SupportTicketCategory, SupportTicketPriority } from '@/features/support/types';
+import type {
+  SupportMemberOption,
+  SupportTicketCategory,
+  SupportTicketPriority,
+} from '@/features/support/types';
+
+export const SUPPORT_STAFF_OPTIONS: readonly string[] = [
+  'Minh Quân (Kỹ thuật cơ sở)',
+  'Thu Linh (Lễ tân)',
+  'Hoàng Anh (Thu ngân)',
+  'Quốc Bảo (Vận hành)',
+  'Chưa phân công',
+];
+
+export const SUPPORT_MEMBER_OPTIONS: readonly SupportMemberOption[] = [
+  { memberCode: '#MB1024', memberName: 'Nguyễn Văn A' },
+  { memberCode: '#MB1089', memberName: 'Trần Thị Minh' },
+  { memberCode: '#MB0942', memberName: 'Lê Hoàng Nam' },
+  { memberCode: '#MB1105', memberName: 'Phạm Quốc Bảo' },
+  { memberCode: '#MB0871', memberName: 'Võ Ngọc Hân' },
+  { memberCode: '#MB1018', memberName: 'Đoàn Gia Huy' },
+  { memberCode: '#MB1120', memberName: 'Nguyễn Thảo Linh' },
+  { memberCode: '#MB1134', memberName: 'Trần Minh Khang' },
+];
 
 export const SUPPORT_CATEGORY_CONFIG: Record<
   SupportTicketCategory,
@@ -75,10 +98,35 @@ export const SUPPORT_FILTER_TABS: readonly {
   { key: SupportRequestStatus.OPEN, label: 'Mới' },
   { key: SupportRequestStatus.IN_PROGRESS, label: 'Đang xử lý' },
   { key: SupportRequestStatus.RESOLVED, label: 'Đã giải quyết' },
+  { key: SupportRequestStatus.CLOSED, label: 'Đã đóng' },
 ];
 
 export const EDITABLE_SUPPORT_STATUSES: readonly SupportRequestStatus[] = [
   SupportRequestStatus.OPEN,
   SupportRequestStatus.IN_PROGRESS,
   SupportRequestStatus.RESOLVED,
+  SupportRequestStatus.CLOSED,
 ];
+
+/** BR30: OPEN → IN_PROGRESS → RESOLVED → CLOSED (không nhảy cóc, không đi lùi). */
+export const NEXT_SUPPORT_STATUS: Record<SupportRequestStatus, SupportRequestStatus | null> = {
+  [SupportRequestStatus.OPEN]: SupportRequestStatus.IN_PROGRESS,
+  [SupportRequestStatus.IN_PROGRESS]: SupportRequestStatus.RESOLVED,
+  [SupportRequestStatus.RESOLVED]: SupportRequestStatus.CLOSED,
+  [SupportRequestStatus.CLOSED]: null,
+};
+
+export function isAllowedSupportStatusTransition(
+  current: SupportRequestStatus,
+  next: SupportRequestStatus,
+): boolean {
+  if (current === SupportRequestStatus.CLOSED) {
+    return false;
+  }
+  return next === current || NEXT_SUPPORT_STATUS[current] === next;
+}
+
+/** BR30 / AC-62: phải có nội dung kết quả xử lý trước khi chuyển sang RESOLVED (hoặc CLOSED). */
+export function requiresResolutionNote(status: SupportRequestStatus): boolean {
+  return status === SupportRequestStatus.RESOLVED || status === SupportRequestStatus.CLOSED;
+}

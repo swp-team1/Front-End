@@ -17,6 +17,7 @@ export type AccountStatus = (typeof AccountStatus)[keyof typeof AccountStatus];
 
 export const SubscriptionStatus = {
   PENDING_PAYMENT: 'PENDING_PAYMENT',
+  SCHEDULED: 'SCHEDULED',
   ACTIVE: 'ACTIVE',
   EXPIRED: 'EXPIRED',
   CANCELLED: 'CANCELLED',

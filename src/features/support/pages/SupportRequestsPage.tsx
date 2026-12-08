@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Plus, Search } from 'lucide-react';
-import type { SupportRequestStatus } from '@/shared/constants/enums';
+import { CheckCircle2, Plus, Search } from 'lucide-react';
+import { type SupportRequestStatus, UserRole } from '@/shared/constants/enums';
 import { cn } from '@/shared/utils/cn';
+import { ModulePlaceholderPage } from '@/shared/components/ModulePlaceholderPage';
+import { useAuthStore } from '@/features/auth/store/authStore';
 import {
   SUPPORT_CATEGORY_CONFIG,
   SUPPORT_FILTER_TABS,
@@ -21,13 +23,23 @@ import type {
 } from '@/features/support/types';
 
 const DEFAULT_SELECTED_TICKET_ID = 2047;
+const SUPPORT_ALLOWED_ROLES = [UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER] as const;
 
-export function SupportRequestsPage() {
+interface PanelFeedback {
+  ticketId: number;
+  message: string;
+}
+
+function ReceptionistSupportView() {
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<SupportRequestStatus | 'ALL'>('ALL');
-  const [selectedTicketId, setSelectedTicketId] = useState<number>(DEFAULT_SELECTED_TICKET_ID);
+  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(
+    DEFAULT_SELECTED_TICKET_ID,
+  );
   const [panelMode, setPanelMode] = useState<'edit' | 'create'>('edit');
-  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [panelFeedback, setPanelFeedback] = useState<PanelFeedback | null>(null);
+  const [pageNotice, setPageNotice] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
   const { data: tickets = [], isLoading } = useSupportTickets({
     status: statusFilter,
@@ -38,42 +50,101 @@ export function SupportRequestsPage() {
   const updateTicket = useUpdateSupportTicket();
 
   const selectedTicket: SupportTicketItem | null =
-    tickets.find((item) => item.id === selectedTicketId) ?? tickets[0] ?? null;
+    (selectedTicketId !== null
+      ? tickets.find((item) => item.id === selectedTicketId)
+      : undefined) ??
+    tickets[0] ??
+    null;
 
   const handleSelectTicket = (ticket: SupportTicketItem) => {
     setSelectedTicketId(ticket.id);
     setPanelMode('edit');
-    setFeedbackMessage(null);
+    setPanelFeedback(null);
+    setPageNotice(null);
+    setMutationError(null);
   };
 
   const handleOpenCreate = () => {
     setPanelMode('create');
-    setFeedbackMessage(null);
+    setPanelFeedback(null);
+    setPageNotice(null);
+    setMutationError(null);
+  };
+
+  const handleStatusFilterChange = (nextStatus: SupportRequestStatus | 'ALL') => {
+    setStatusFilter(nextStatus);
+    setSelectedTicketId(null);
+    setPanelFeedback(null);
+    setPageNotice(null);
+    setMutationError(null);
   };
 
   const handleCreate = (payload: CreateSupportTicketRequest) => {
+    setMutationError(null);
     createTicket.mutate(payload, {
       onSuccess: (created) => {
         setStatusFilter('ALL');
         setKeyword('');
         setSelectedTicketId(created.id);
         setPanelMode('edit');
-        setFeedbackMessage(`Đã tạo phiếu ${created.ticketCode} thành công.`);
+        setPageNotice(null);
+        setPanelFeedback({
+          ticketId: created.id,
+          message: `Đã tạo phiếu ${created.ticketCode} thành công.`,
+        });
+      },
+      onError: (error) => {
+        setPanelFeedback(null);
+        setMutationError(
+          error instanceof Error
+            ? error.message
+            : 'Không thể tạo yêu cầu hỗ trợ. Vui lòng thử lại.',
+        );
       },
     });
   };
 
   const handleUpdate = (payload: UpdateSupportTicketRequest) => {
+    setMutationError(null);
     updateTicket.mutate(payload, {
       onSuccess: (updated) => {
-        setSelectedTicketId(updated.id);
-        setFeedbackMessage(`Đã lưu cập nhật cho phiếu ${updated.ticketCode}.`);
+        const remainsInCurrentTab = statusFilter === 'ALL' || updated.status === statusFilter;
+        if (remainsInCurrentTab) {
+          setSelectedTicketId(updated.id);
+          setPageNotice(null);
+          setPanelFeedback({
+            ticketId: updated.id,
+            message: `Đã lưu cập nhật cho phiếu ${updated.ticketCode}.`,
+          });
+        } else {
+          // Phiếu đã chuyển sang trạng thái khác tab đang lọc → tránh gắn thông báo nhầm sang phiếu kế tiếp.
+          setSelectedTicketId(null);
+          setPanelFeedback(null);
+          setPageNotice(
+            `Đã lưu cập nhật cho phiếu ${updated.ticketCode} (chuyển sang ${SUPPORT_STATUS_CONFIG[updated.status].label}).`,
+          );
+        }
+      },
+      onError: (error) => {
+        setPanelFeedback(null);
+        setMutationError(
+          error instanceof Error
+            ? error.message
+            : 'Không thể cập nhật yêu cầu hỗ trợ. Vui lòng thử lại.',
+        );
       },
     });
   };
 
+  const activePanelFeedback =
+    panelMode === 'edit' && selectedTicket && panelFeedback?.ticketId === selectedTicket.id
+      ? panelFeedback.message
+      : null;
+
   const panelKey =
-    panelMode === 'create' ? 'create-new' : `edit-${selectedTicket?.id ?? 'none'}`;
+    panelMode === 'create'
+      ? 'create-new'
+      : `edit-${selectedTicket?.id ?? 'none'}-${selectedTicket?.status ?? 'none'}`;
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-5">
@@ -85,7 +156,11 @@ export function SupportRequestsPage() {
             <input
               type="search"
               value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
+              onChange={(e) => {
+                setKeyword(e.target.value);
+                setPanelFeedback(null);
+                setMutationError(null);
+              }}
               placeholder="Tìm mã phiếu hoặc thành viên..."
               aria-label="Tìm mã phiếu hoặc thành viên"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15"
@@ -105,10 +180,7 @@ export function SupportRequestsPage() {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => {
-                    setStatusFilter(tab.key);
-                    setFeedbackMessage(null);
-                  }}
+                  onClick={() => handleStatusFilterChange(tab.key)}
                   className={cn(
                     'rounded-lg px-3 py-1.5 text-xs font-medium transition',
                     active
@@ -132,6 +204,25 @@ export function SupportRequestsPage() {
           Tạo yêu cầu mới
         </button>
       </div>
+
+      {pageNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            {pageNotice}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPageNotice(null)}
+            className="font-semibold text-emerald-700 underline hover:text-emerald-900"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
 
       {/* Main 2-column content */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
@@ -184,9 +275,7 @@ export function SupportRequestsPage() {
                         aria-selected={isSelected}
                         className={cn(
                           'cursor-pointer transition',
-                          isSelected
-                            ? 'bg-emerald-50/75'
-                            : 'bg-white hover:bg-slate-50/80',
+                          isSelected ? 'bg-emerald-50/75' : 'bg-white hover:bg-slate-50/80',
                         )}
                       >
                         <td className="px-5 py-3.5 text-xs font-semibold text-slate-800">
@@ -201,7 +290,7 @@ export function SupportRequestsPage() {
                         <td className="px-4 py-3.5">
                           <span
                             className={cn(
-                              'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
+                              'inline-flex rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap',
                               categoryMeta.badgeClass,
                             )}
                           >
@@ -211,20 +300,20 @@ export function SupportRequestsPage() {
                         <td className="px-4 py-3.5">
                           <span
                             className={cn(
-                              'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
+                              'inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
                               priorityMeta.badgeClass,
                             )}
                           >
                             {priorityMeta.label}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-slate-500">
+                        <td className="px-4 py-3.5 text-xs font-medium whitespace-nowrap text-slate-500">
                           {ticket.createdDisplay}
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           <span
                             className={cn(
-                              'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                              'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
                               statusMeta.badgeClass,
                             )}
                           >
@@ -246,15 +335,53 @@ export function SupportRequestsPage() {
           mode={panelMode}
           ticket={selectedTicket}
           isSubmitting={createTicket.isPending || updateTicket.isPending}
-          feedbackMessage={feedbackMessage}
+          feedbackMessage={activePanelFeedback}
+          mutationError={mutationError}
           onCreate={handleCreate}
           onUpdate={handleUpdate}
           onCancelCreate={() => {
             setPanelMode('edit');
-            setFeedbackMessage(null);
+            setPanelFeedback(null);
+            setMutationError(null);
           }}
         />
       </div>
     </div>
   );
+}
+
+export function SupportRequestsPage() {
+  const role = useAuthStore((s) => s.user?.role);
+
+  if (role === UserRole.MANAGER) {
+    return (
+      <ModulePlaceholderPage
+        title="Quản lý yêu cầu hỗ trợ"
+        flow="Flow 3 — Payment & Report"
+        priority="Must-have"
+        description="Giao diện xem và theo dõi phân công yêu cầu hỗ trợ cho Quản lý trung tâm chưa được triển khai. Quản lý không thao tác chỉnh sửa trực tiếp phiếu xử lý tại quầy lễ tân ở màn hình này."
+        beEntities={['SupportRequest']}
+        allowedRoles={SUPPORT_ALLOWED_ROLES}
+      />
+    );
+  }
+
+  if (role === UserRole.MEMBER) {
+    return (
+      <ModulePlaceholderPage
+        title="Yêu cầu hỗ trợ của tôi"
+        flow="Flow 3 — Payment & Report"
+        priority="Must-have"
+        description="Giao diện xem danh sách yêu cầu hỗ trợ cá nhân của Học viên chưa được triển khai. Học viên không có quyền tạo hoặc chỉnh sửa phiếu xử lý của lễ tân."
+        beEntities={['SupportRequest']}
+        allowedRoles={SUPPORT_ALLOWED_ROLES}
+      />
+    );
+  }
+
+  if (role !== UserRole.RECEPTIONIST) {
+    return null;
+  }
+
+  return <ReceptionistSupportView />;
 }

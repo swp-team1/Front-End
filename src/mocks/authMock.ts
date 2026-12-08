@@ -47,14 +47,49 @@ export const DEMO_USERS: Record<UserRole, AuthUser> = {
   },
 };
 
+interface MockRegisteredAccount {
+  user: AuthUser;
+  password: string;
+}
+
+let nextMockUserId = 1000;
+let mockTokenCounter = 0;
+const registeredAccounts = new Map<string, MockRegisteredAccount>();
+const registeredUsersById = new Map<number, AuthUser>();
+const activeRefreshTokens = new Map<string, number>();
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function findUserById(userId: number): AuthUser | undefined {
+  return (
+    registeredUsersById.get(userId) ??
+    Object.values(DEMO_USERS).find((demoUser) => demoUser.id === userId)
+  );
+}
+
+/** Chỉ dùng trong test: đưa kho tài khoản và refresh token mock về trạng thái ban đầu. */
+export function resetAuthMock() {
+  nextMockUserId = 1000;
+  mockTokenCounter = 0;
+  registeredAccounts.clear();
+  registeredUsersById.clear();
+  activeRefreshTokens.clear();
+}
+
 // Trả đúng shape AuthResponse của BE: token nằm phẳng cùng cấp với user.
 function makeMockResponse(user: AuthUser, message = 'Success'): ApiResponse<AuthResponse> {
+  const seq = ++mockTokenCounter;
+  const refreshToken = `mock-jwt-refresh-${user.id}-${seq}`;
+  activeRefreshTokens.set(refreshToken, user.id);
+
   return {
     code: 200,
     message,
     data: {
-      accessToken: `mock-jwt-access-${user.role.toLowerCase()}`,
-      refreshToken: `mock-jwt-refresh-${user.role.toLowerCase()}`,
+      accessToken: `mock-jwt-access-${user.id}-${seq}`,
+      refreshToken,
       tokenType: 'Bearer',
       expiresInSeconds: 900,
       user,
@@ -64,41 +99,92 @@ function makeMockResponse(user: AuthUser, message = 'Success'): ApiResponse<Auth
 
 export async function mockLogin(payload: LoginRequest): Promise<ApiResponse<AuthResponse>> {
   await new Promise((resolve) => setTimeout(resolve, 250));
-  const found = Object.values(DEMO_USERS).find(
-    (u) => u.email.toLowerCase() === payload.email.trim().toLowerCase(),
+  const normalizedEmail = normalizeEmail(payload.email);
+
+  const registered = registeredAccounts.get(normalizedEmail);
+  if (registered) {
+    if (registered.password !== payload.password) {
+      throw new ApiClientError(401, 'Email hoặc mật khẩu không chính xác');
+    }
+    const updatedUser: AuthUser = {
+      ...registered.user,
+      lastLoginAt: new Date().toISOString(),
+    };
+    registered.user = updatedUser;
+    registeredUsersById.set(updatedUser.id, updatedUser);
+    return makeMockResponse(updatedUser, 'Đăng nhập thành công');
+  }
+
+  const foundDemo = Object.values(DEMO_USERS).find(
+    (u) => normalizeEmail(u.email) === normalizedEmail,
   );
-  if (!found || payload.password.length < 8) {
+  if (!foundDemo || payload.password.length < 8) {
     throw new ApiClientError(401, 'Email hoặc mật khẩu không chính xác (demo password >= 8 ký tự)');
   }
-  return makeMockResponse(found, 'Đăng nhập thành công');
+  return makeMockResponse(
+    { ...foundDemo, lastLoginAt: new Date().toISOString() },
+    'Đăng nhập thành công',
+  );
 }
 
 export async function mockRegister(payload: RegisterRequest): Promise<ApiResponse<AuthResponse>> {
   await new Promise((resolve) => setTimeout(resolve, 250));
+  const normalizedEmail = normalizeEmail(payload.email);
+
+  const duplicateInDemo = Object.values(DEMO_USERS).some(
+    (u) => normalizeEmail(u.email) === normalizedEmail,
+  );
+  if (duplicateInDemo || registeredAccounts.has(normalizedEmail)) {
+    throw new ApiClientError(409, 'Email đã được đăng ký');
+  }
+
   const newUser: AuthUser = {
-    id: Date.now(),
-    email: payload.email.trim(),
+    id: ++nextMockUserId,
+    email: normalizedEmail,
     fullName: payload.fullName.trim(),
     phone: payload.phone.trim(),
     role: UserRole.MEMBER,
     accountStatus: AccountStatus.ACTIVE,
     lastLoginAt: new Date().toISOString(),
   };
+  registeredAccounts.set(normalizedEmail, {
+    user: newUser,
+    password: payload.password,
+  });
+  registeredUsersById.set(newUser.id, newUser);
   return makeMockResponse(newUser, 'Đăng ký tài khoản thành công');
 }
 
 export async function mockRefresh(refreshToken: string): Promise<ApiResponse<AuthResponse>> {
   await new Promise((resolve) => setTimeout(resolve, 100));
-  const role = refreshToken.replace('mock-jwt-refresh-', '').toUpperCase() as UserRole;
-  const found = DEMO_USERS[role];
-  if (!found) {
-    throw new ApiClientError(401, 'Invalid refresh token');
+  const trimmed = refreshToken.trim();
+
+  const trackedUserId = activeRefreshTokens.get(trimmed);
+  if (trackedUserId !== undefined) {
+    activeRefreshTokens.delete(trimmed);
+    const user = findUserById(trackedUserId);
+    if (!user) {
+      throw new ApiClientError(401, 'Invalid refresh token');
+    }
+    return makeMockResponse(user, 'Token refreshed');
   }
-  return makeMockResponse(found, 'Token refreshed');
+
+  // Giữ tương thích với token tĩnh của nút đổi vai trò nhanh (switchDemoRole)
+  if (trimmed.startsWith('mock-jwt-refresh-')) {
+    const role = trimmed.slice('mock-jwt-refresh-'.length).toUpperCase() as UserRole;
+    if (Object.prototype.hasOwnProperty.call(DEMO_USERS, role)) {
+      return makeMockResponse(DEMO_USERS[role], 'Token refreshed');
+    }
+  }
+
+  throw new ApiClientError(401, 'Invalid refresh token');
 }
 
-export async function mockLogout(): Promise<ApiResponse<null>> {
+export async function mockLogout(refreshToken?: string): Promise<ApiResponse<null>> {
   await new Promise((resolve) => setTimeout(resolve, 100));
+  if (refreshToken) {
+    activeRefreshTokens.delete(refreshToken.trim());
+  }
   return { code: 200, message: 'Logged out', data: null };
 }
 

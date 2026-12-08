@@ -1,11 +1,7 @@
 import type { SupportRequestStatus } from '@/shared/constants/enums';
 
 export type SupportTicketCategory =
-  | 'FREEZE_PLAN'
-  | 'LOCKER_ISSUE'
-  | 'SCHEDULE_CHANGE'
-  | 'BILLING'
-  | 'OTHER';
+  'FREEZE_PLAN' | 'LOCKER_ISSUE' | 'SCHEDULE_CHANGE' | 'BILLING' | 'OTHER';
 
 export type SupportTicketPriority = 'HIGH' | 'MEDIUM' | 'LOW';
 
@@ -18,6 +14,7 @@ export interface SupportTicketItem {
   priority: SupportTicketPriority;
   assignedStaff: string;
   description: string;
+  resolutionNote: string;
   status: SupportRequestStatus;
   createdAt: string;
   createdDisplay: string;
@@ -35,6 +32,7 @@ export interface CreateSupportTicketRequest {
   priority: SupportTicketPriority;
   assignedStaff: string;
   description: string;
+  resolutionNote?: string;
   status: SupportRequestStatus;
 }
 
@@ -46,6 +44,7 @@ export interface UpdateSupportTicketRequest {
   priority: SupportTicketPriority;
   assignedStaff: string;
   description: string;
+  resolutionNote?: string;
   status: SupportRequestStatus;
 }
 

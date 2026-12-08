@@ -98,7 +98,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Hỗ trợ thành viên',
     to: ROUTES.SUPPORT,
     icon: Headphones,
-    roles: [UserRole.RECEPTIONIST],
+    roles: [UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER],
     section: 'Must-have (Flow 1–3)',
   },
   // Flow 4
