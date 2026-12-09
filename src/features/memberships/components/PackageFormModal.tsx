@@ -20,8 +20,8 @@ const packageFormSchema = z
       .string()
       .trim()
       .min(1, 'Vui lòng nhập giá gói')
-      .refine((v) => !Number.isNaN(Number(v)) && Number(v) >= 0.01, 'Giá gói phải lớn hơn 0')
-      .refine((v) => Number(v) <= 9_999_999_999.99, 'Giá gói vượt quá giới hạn cho phép'),
+      .refine((v) => /^\d+$/.test(v) && Number(v) >= 1, 'Giá gói phải là số nguyên dương (VND)')
+      .refine((v) => Number(v) <= 9_999_999_999, 'Giá gói vượt quá giới hạn cho phép'),
     durationDays: z
       .string()
       .trim()
@@ -116,7 +116,8 @@ export function PackageFormModal({
         price: String(editingPackage.price),
         durationDays: String(editingPackage.durationDays),
         unlimitedSessions: editingPackage.sessionLimit === null,
-        sessionLimit: editingPackage.sessionLimit !== null ? String(editingPackage.sessionLimit) : '',
+        sessionLimit:
+          editingPackage.sessionLimit !== null ? String(editingPackage.sessionLimit) : '',
         isActive: editingPackage.isActive,
       });
     } else {
@@ -262,8 +263,9 @@ export function PackageFormModal({
               <input
                 id="pkg-price"
                 type="number"
+                inputMode="numeric"
                 min="1"
-                step="1000"
+                step="1"
                 placeholder="650000"
                 {...register('price')}
                 className={inputClass}

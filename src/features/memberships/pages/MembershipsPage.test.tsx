@@ -79,6 +79,29 @@ describe('MembershipsPage', () => {
     });
   });
 
+  it('Manager nhập giá thập phân hoặc 0 VND → chặn gửi form để tương thích PayOS', async () => {
+    const user = userEvent.setup();
+    const createSpy = vi.spyOn(membershipsApi, 'createPackage');
+
+    renderMemberships({ id: 1, role: UserRole.MANAGER });
+
+    await user.click(await screen.findByRole('button', { name: /Tạo gói mới/i }));
+    await user.type(screen.getByLabelText(/Tên gói thành viên/i), 'Gói Giá Thập Phân');
+    await user.type(screen.getByLabelText(/Giá gói \(VND\)/i), '150000.5');
+    await user.click(screen.getByRole('button', { name: 'Tạo gói tập' }));
+
+    expect(await screen.findByText('Giá gói phải là số nguyên dương (VND)')).toBeInTheDocument();
+    expect(createSpy).not.toHaveBeenCalled();
+
+    const priceInput = screen.getByLabelText(/Giá gói \(VND\)/i);
+    await user.clear(priceInput);
+    await user.type(priceInput, '0');
+    await user.click(screen.getByRole('button', { name: 'Tạo gói tập' }));
+
+    expect(screen.getByText('Giá gói phải là số nguyên dương (VND)')).toBeInTheDocument();
+    expect(createSpy).not.toHaveBeenCalled();
+  });
+
   it('Member đã có PENDING_PAYMENT (#501) → tái sử dụng ID chuyển thẳng sang checkout, không gọi POST tạo mới', async () => {
     const user = userEvent.setup();
     const createSpy = vi.spyOn(membershipsApi, 'createMySubscription');
@@ -160,7 +183,9 @@ describe('MembershipsPage', () => {
 
     await user.click(await screen.findByRole('button', { name: /Phạm Quốc Bảo/i }));
 
-    expect(await screen.findByText(/Học viên đang có gói chờ thanh toán \(#504\)/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Học viên đang có gói chờ thanh toán \(#504\)/i),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Đăng ký hộ học viên/i })).toBeDisabled();
   });
 });
