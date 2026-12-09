@@ -483,8 +483,10 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
         detailUpdatedAt: paymentDetailQuery.dataUpdatedAt,
       });
     } catch (error) {
+      // 503 (PayOS chưa cấu hình) không tạo phiên PayOS nên phải xóa recovery marker;
+      // chỉ giữ marker cho lỗi mạng hoặc 500/502/504 có thể đã ghi Payment PENDING chưa có checkoutUrl.
       const isPotential502OrNetwork =
-        !(error instanceof ApiClientError) || error.code === 502 || error.code >= 500;
+        !(error instanceof ApiClientError) || (error.code >= 500 && error.code !== 503);
       const refreshed = await paymentsQuery.refetch();
       const refreshedPending = refreshed.data?.find(
         (p) =>

@@ -714,6 +714,34 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     expect(screen.queryByRole('link', { name: /Mở trang thanh toán PayOS/ })).toBeNull();
   });
 
+  it('khi gặp 503 (PayOS chưa cấu hình) phải xóa recovery marker và không nhận nhầm giao dịch UNKNOWN là 502 recovery', async () => {
+    const user = userEvent.setup();
+    const unknownPartial = makeRecord({
+      id: 827,
+      transactionReference: null,
+      checkoutUrl: null,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([PENDING_SUB]);
+    vi.spyOn(paymentsApi, 'listMyRealPayments')
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([unknownPartial]);
+    vi.spyOn(paymentsApi, 'createPayosCheckout').mockRejectedValueOnce(
+      new ApiClientError(503, 'PayOS is not fully configured'),
+    );
+
+    renderRealPaymentApp('/payments/subscriptions/301/checkout');
+    await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+
+    expect(
+      await screen.findByText(/Chưa xác định được cổng thanh toán cho giao dịch #827/),
+    ).toBeInTheDocument();
+    expect(window.sessionStorage.getItem('scms-payos-recovery:4:301')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Tạo link thanh toán PayOS|Thử lại tạo link/ }),
+    ).toBeNull();
+  });
+
   it('PaymentResultPage không cho mở lại PayOS khi giao dịch PENDING có provider UNKNOWN', async () => {
     vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue(
       makeRecord({
