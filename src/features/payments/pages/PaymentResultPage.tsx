@@ -161,7 +161,10 @@ function RealPaymentResult({
     linkedSubscription?.membershipPackageName ?? `Đăng ký #${payment.subscriptionId}`;
   const invoice = invoiceQuery.error ? undefined : invoiceQuery.data;
   const gateway = detectOnlineGateway(payment);
-  const safeCheckoutUrl = isSafeCheckoutUrl(payment.checkoutUrl) ? payment.checkoutUrl : null;
+  const safeCheckoutUrl =
+    (gateway === 'PAYOS' || gateway === 'VNPAY') && isSafeCheckoutUrl(payment.checkoutUrl, gateway)
+      ? payment.checkoutUrl
+      : null;
 
   if (payment.status === PaymentStatus.PAID) {
     return (

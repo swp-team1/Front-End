@@ -296,7 +296,8 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       activePayment !== undefined &&
       activePayment.status === PaymentStatus.PENDING &&
       isSafeCheckoutUrl(activePayment.checkoutUrl) &&
-      (detectOnlineGateway(activePayment) === 'PAYOS' || verifiedPayosIds.has(activePayment.id))
+      (detectOnlineGateway(activePayment) === 'PAYOS' ||
+        (activePayment.provider == null && verifiedPayosIds.has(activePayment.id)))
     );
 
   useEffect(() => {
@@ -404,7 +405,8 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
   const gateway = activePayment ? detectOnlineGateway(activePayment) : null;
   const isVnpayPayment = gateway === 'VNPAY';
   const isConfirmedPayosPayment =
-    activePayment !== undefined && (gateway === 'PAYOS' || verifiedPayosIds.has(activePayment.id));
+    activePayment !== undefined &&
+    (gateway === 'PAYOS' || (gateway === 'UNKNOWN' && verifiedPayosIds.has(activePayment.id)));
   const isOwned502Recovery =
     activePayment !== undefined &&
     recoveryMarkerStillNeeded &&
@@ -438,6 +440,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       targetSubscriptionId === undefined ||
       !idempotencyKey ||
       isVnpayPayment ||
+      hasUnsafeCheckoutUrl ||
       isUnknownUnverifiedProvider ||
       isPastExpectedExpiry ||
       (!activePayment && blockingFailedOnline !== null)
@@ -508,6 +511,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       } else if (
         isPotential502OrNetwork &&
         refreshedPending &&
+        refreshedPending.provider !== 'VNPAY' &&
         refreshedPending.checkoutUrl === null &&
         refreshedPending.transactionReference === null
       ) {
