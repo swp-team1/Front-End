@@ -2,7 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PaymentStatus } from '@/shared/constants/enums';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
 import { getPaymentDisplayState } from '@/features/payments/paymentStatus';
-import type { PaymentItem, PaymentListQuery } from '@/features/payments/types';
+import type {
+  CreateOnlineCheckoutRequestDto,
+  PaymentItem,
+  PaymentListQuery,
+  SubscriptionResponseDto,
+} from '@/features/payments/types';
+
+/** Query key prefix dùng chung với module Membership theo contract FE–FE. */
+export const SUBSCRIPTION_QUERY_KEYS = {
+  all: ['subscriptions'] as const,
+  me: (memberId: number) => ['subscriptions', 'me', memberId] as const,
+};
 
 export const PAYMENT_QUERY_KEYS = {
   all: ['payments'] as const,
@@ -12,16 +23,18 @@ export const PAYMENT_QUERY_KEYS = {
     ['payments', 'detail', memberId, paymentId] as const,
   checkout: (paymentId: number, memberId: number) =>
     ['payments', 'checkout', memberId, paymentId] as const,
+  checkoutBySubscription: (subscriptionId: number, memberId: number) =>
+    ['payments', 'checkout-subscription', memberId, subscriptionId] as const,
   realMine: (memberId: number) => ['payments', 'api', 'mine', memberId] as const,
   realDetail: (memberId: number, paymentId: number) =>
     ['payments', 'api', 'detail', memberId, paymentId] as const,
-  realSubscriptions: (memberId: number) => ['payments', 'api', 'subscriptions', memberId] as const,
+  realSubscriptions: (memberId: number) => SUBSCRIPTION_QUERY_KEYS.me(memberId),
   realInvoices: (memberId: number) => ['payments', 'api', 'invoices', memberId] as const,
   realPaymentInvoice: (memberId: number, paymentId: number) =>
     ['payments', 'api', 'invoice', memberId, paymentId] as const,
 };
 
-// Chu kỳ đọc lại trạng thái giao dịch từ nguồn mock.
+// Chu kỳ đọc lại trạng thái giao dịch.
 export const PAYMENT_POLL_MS = 3000;
 
 function isStillPending(payment: PaymentItem | undefined): boolean {
@@ -70,6 +83,21 @@ export function usePaymentCheckout(paymentId: number, memberId: number) {
   });
 }
 
+export function usePaymentCheckoutBySubscription(
+  subscriptionId: number,
+  memberId: number,
+  subscriptionSnapshot?: SubscriptionResponseDto,
+) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.checkoutBySubscription(subscriptionId, memberId),
+    staleTime: 0,
+    queryFn: () =>
+      paymentsApi.getCheckoutBySubscription(subscriptionId, memberId, subscriptionSnapshot),
+    refetchInterval: (q) => (isStillPending(q.state.data?.payment) ? PAYMENT_POLL_MS : false),
+    ...noRetry,
+  });
+}
+
 export function useMyRealPayments(memberId: number) {
   return useQuery({
     queryKey: PAYMENT_QUERY_KEYS.realMine(memberId),
@@ -78,11 +106,21 @@ export function useMyRealPayments(memberId: number) {
   });
 }
 
-export function useRealPaymentDetail(memberId: number, paymentId: number) {
+export function useRealPaymentDetail(
+  memberId: number,
+  paymentId: number,
+  options?: { enabled?: boolean; pollWhilePending?: boolean },
+) {
+  const enabled = options?.enabled ?? true;
+  const pollWhilePending = options?.pollWhilePending ?? false;
   return useQuery({
     queryKey: PAYMENT_QUERY_KEYS.realDetail(memberId, paymentId),
     staleTime: 0,
+    enabled,
     queryFn: () => paymentsApi.getRealPaymentById(paymentId),
+    refetchInterval: pollWhilePending
+      ? (q) => (q.state.data?.status === PaymentStatus.PENDING ? PAYMENT_POLL_MS : false)
+      : false,
     ...noRetry,
   });
 }
@@ -110,6 +148,18 @@ export function usePaymentInvoice(memberId: number, paymentId: number, enabled: 
     enabled,
     queryFn: () => paymentsApi.getInvoiceByPaymentId(paymentId),
     ...noRetry,
+  });
+}
+
+export function useCreatePayosCheckout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateOnlineCheckoutRequestDto) =>
+      paymentsApi.createPayosCheckout(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all });
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_QUERY_KEYS.all });
+    },
   });
 }
 

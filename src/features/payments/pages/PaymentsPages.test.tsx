@@ -35,6 +35,10 @@ function renderAt(path: string, role: UserRole, memberId = MEMBER_ID) {
             element={<PaymentsPage viewer={{ id: memberId, role }} />}
           />
           <Route
+            path={ROUTES.PAYMENT_SUBSCRIPTION_CHECKOUT}
+            element={<PaymentCheckoutPage memberId={memberId} entry="subscription" />}
+          />
+          <Route
             path={ROUTES.PAYMENT_CHECKOUT}
             element={<PaymentCheckoutPage memberId={memberId} />}
           />
@@ -236,5 +240,13 @@ describe('Luồng PayOS của Member', () => {
     renderAt('/payments/cancel?paymentId=9001', UserRole.MEMBER);
     expect(await screen.findByText('Bạn đã rời trang thanh toán')).toBeInTheDocument();
     expect(screen.getAllByText('Chờ thanh toán').length).toBeGreaterThan(0);
+  });
+
+  it('tương thích route /payments/subscriptions/:subscriptionId/checkout ở chế độ mock', async () => {
+    renderAt('/payments/subscriptions/501/checkout', UserRole.MEMBER);
+    expect(
+      await screen.findByRole('heading', { name: 'Gói Quý Pro (90 ngày)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Đang chờ thanh toán…')).toBeInTheDocument();
   });
 });

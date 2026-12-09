@@ -21,6 +21,7 @@ export const ROUTES = {
 
   // Flow 3: Payment, Support & Reports
   PAYMENTS: '/payments',
+  PAYMENT_SUBSCRIPTION_CHECKOUT: '/payments/subscriptions/:subscriptionId/checkout',
   PAYMENT_CHECKOUT: '/payments/checkout/:paymentId',
   PAYMENT_RETURN: '/payments/return', // PayOS chuyển về khi trả tiền xong (theo AGENTS.md)
   PAYMENT_CANCEL: '/payments/cancel', // PayOS chuyển về khi người dùng hủy (theo AGENTS.md)
@@ -45,6 +46,10 @@ export function parsePaymentId(value: string | null | undefined): number | null 
 
 export function paymentCheckoutPath(paymentId: number): string {
   return ROUTES.PAYMENT_CHECKOUT.replace(':paymentId', String(paymentId));
+}
+
+export function paymentSubscriptionCheckoutPath(subscriptionId: number): string {
+  return ROUTES.PAYMENT_SUBSCRIPTION_CHECKOUT.replace(':subscriptionId', String(subscriptionId));
 }
 
 export function paymentResultPath(

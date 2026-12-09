@@ -1,10 +1,12 @@
 import type { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
 
-// === Phase 1 BE API DTOs (khớp chính xác record BE tại commit f51b1a3) ===
+// === BE API DTOs (khớp chính xác record BE dev tại commit d2f6a39) ===
 
 export interface PaymentResponseDto {
   id: number;
   subscriptionId: number;
+  memberId: number | null;
+  memberName: string | null;
   amount: number; // BigDecimal serialized as JSON number (VND)
   paymentMethod: PaymentMethod;
   status: PaymentStatus;
@@ -12,6 +14,18 @@ export interface PaymentResponseDto {
   checkoutUrl: string | null;
   paidAt: string | null; // Instant (UTC ISO-8601)
   createdAt: string; // Instant (UTC ISO-8601)
+  expiresAt: string | null; // Instant (UTC ISO-8601)
+  cancelledAt: string | null; // Instant (UTC ISO-8601)
+  failureReason: string | null;
+}
+
+export interface CancelPaymentRequestDto {
+  reason?: string;
+}
+
+export interface DownloadedInvoicePdf {
+  blob: Blob;
+  filename: string;
 }
 
 export interface SubscriptionResponseDto {
@@ -23,6 +37,21 @@ export interface SubscriptionResponseDto {
   startDate: string; // LocalDate YYYY-MM-DD (không múi giờ)
   endDate: string; // LocalDate YYYY-MM-DD (không múi giờ)
   remainingSessions: number | null;
+}
+
+export interface CreateOnlineCheckoutRequestDto {
+  subscriptionId: number;
+  idempotencyKey: string;
+}
+
+/**
+ * Contract tùy chọn truyền qua React Router `location.state` khi Membership điều hướng sang
+ * `/payments/subscriptions/:subscriptionId/checkout`. Không bắt buộc vì Payment tự tải lại
+ * từ `GET /api/v1/subscriptions/me` khi người dùng F5 hoặc mở link trực tiếp.
+ */
+export interface PaymentCheckoutNavigationState {
+  from?: 'memberships' | 'payments';
+  subscription?: SubscriptionResponseDto;
 }
 
 export interface InvoiceResponseDto {
@@ -38,6 +67,8 @@ export interface InvoiceResponseDto {
 export interface MemberPaymentRecord {
   id: number;
   subscriptionId: number;
+  memberId: number | null;
+  memberName: string | null;
   amount: number;
   method: PaymentMethod;
   status: PaymentStatus;
@@ -45,19 +76,27 @@ export interface MemberPaymentRecord {
   checkoutUrl: string | null;
   paidAt: string | null;
   createdAt: string;
+  expiresAt: string | null;
+  cancelledAt: string | null;
+  failureReason: string | null;
 }
 
 export function mapPaymentResponseDto(dto: PaymentResponseDto): MemberPaymentRecord {
   return {
     id: dto.id,
     subscriptionId: dto.subscriptionId,
+    memberId: dto.memberId ?? null,
+    memberName: dto.memberName ?? null,
     amount: dto.amount,
     method: dto.paymentMethod,
     status: dto.status,
-    transactionReference: dto.transactionReference,
-    checkoutUrl: dto.checkoutUrl,
-    paidAt: dto.paidAt,
+    transactionReference: dto.transactionReference ?? null,
+    checkoutUrl: dto.checkoutUrl ?? null,
+    paidAt: dto.paidAt ?? null,
     createdAt: dto.createdAt,
+    expiresAt: dto.expiresAt ?? null,
+    cancelledAt: dto.cancelledAt ?? null,
+    failureReason: dto.failureReason ?? null,
   };
 }
 

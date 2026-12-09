@@ -1,25 +1,54 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, Download, RotateCcw, XCircle } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  CheckCircle2,
+  Clock,
+  Download,
+  ExternalLink,
+  RefreshCw,
+  RotateCcw,
+  XCircle,
+} from 'lucide-react';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
-import { PaymentStatus } from '@/shared/constants/enums';
-import { parsePaymentId, paymentCheckoutPath, ROUTES } from '@/shared/constants/routes';
+import { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import {
+  paymentCheckoutPath,
+  paymentSubscriptionCheckoutPath,
+  ROUTES,
+} from '@/shared/constants/routes';
+import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND, formatDateTimeVN } from '@/shared/utils/format';
-import type { PaymentItem } from '@/features/payments/types';
-import { usePayment } from '@/features/payments/hooks/usePayments';
+import { StatusBadge } from '@/shared/components/StatusBadge';
+import type { MemberPaymentRecord, PaymentItem } from '@/features/payments/types';
+import {
+  PAYMENT_QUERY_KEYS,
+  SUBSCRIPTION_QUERY_KEYS,
+  useMySubscriptions,
+  usePayment,
+  usePaymentInvoice,
+  useRealPaymentDetail,
+} from '@/features/payments/hooks/usePayments';
 import {
   canContinueCheckout,
   getPaymentDisplayState,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATE_META,
+  SUBSCRIPTION_STATUS_META,
 } from '@/features/payments/paymentStatus';
+import {
+  detectOnlineGateway,
+  getRealPaymentMethodLabel,
+  isSafeCheckoutUrl,
+  resolveCallbackPaymentId,
+} from '@/features/payments/payosCheckout';
 import { PaymentPageShell } from '@/features/payments/components/PaymentPageShell';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
+import { DownloadInvoicePdfButton } from '@/features/payments/components/DownloadInvoicePdfButton';
 import {
   MockDataNotice,
   NotSupportedTag,
   PaymentErrorState,
-  PaymentsUnavailable,
 } from '@/features/payments/components/PaymentNotices';
 
 interface PaymentResultPageProps {
@@ -29,48 +58,279 @@ interface PaymentResultPageProps {
 }
 
 /**
- * Trang PayOS chuyển người dùng về sau khi thanh toán.
- * BR14: không tin tham số PayOS gắn trên URL; luôn hỏi lại trạng thái thanh toán từ hệ thống
- * và chỉ hiện đúng trạng thái đó.
+ * Trang cổng thanh toán chuyển người dùng về sau khi thanh toán.
+ * BR14: không tin tham số status/code/cancel gắn trên URL; luôn hỏi lại trạng thái
+ * thanh toán từ hệ thống (GET /api/v1/payments/{id}) và chỉ hiển thị đúng trạng thái đó.
  */
 export function PaymentResultPage({ source, memberId }: PaymentResultPageProps) {
   const [searchParams] = useSearchParams();
-  const paymentIds = searchParams.getAll('paymentId');
-  const paymentId = paymentIds.length === 1 ? parsePaymentId(paymentIds[0]) : null;
+  const paymentId = resolveCallbackPaymentId(searchParams);
 
   return (
     <PaymentPageShell>
-      {!USE_MOCK_API ? (
-        <>
-          <PaymentsUnavailable />
+      {USE_MOCK_API && <MockDataNotice />}
+      {paymentId === null ? (
+        <section className="space-y-3" aria-labelledby="result-invalid-heading">
+          <h1 id="result-invalid-heading" className="text-xl font-bold text-slate-900">
+            Không thể xác minh thanh toán
+          </h1>
+          <PaymentErrorState error={new Error('Mã thanh toán không hợp lệ.')} />
           <BackToPaymentsLink />
-        </>
+        </section>
+      ) : USE_MOCK_API ? (
+        <MockPaymentResult
+          key={paymentId}
+          paymentId={paymentId}
+          source={source}
+          memberId={memberId}
+        />
       ) : (
-        <>
-          <MockDataNotice />
-          {paymentId === null ? (
-            <section className="space-y-3" aria-labelledby="result-invalid-heading">
-              <h1 id="result-invalid-heading" className="text-xl font-bold text-slate-900">
-                Không thể xác minh thanh toán
-              </h1>
-              <PaymentErrorState error={new Error('Mã thanh toán không hợp lệ.')} />
-              <BackToPaymentsLink />
-            </section>
-          ) : (
-            <PaymentResult
-              key={paymentId}
-              paymentId={paymentId}
-              source={source}
-              memberId={memberId}
-            />
-          )}
-        </>
+        <RealPaymentResult
+          key={paymentId}
+          paymentId={paymentId}
+          source={source}
+          memberId={memberId}
+        />
       )}
     </PaymentPageShell>
   );
 }
 
-function PaymentResult({
+function RealPaymentResult({
+  paymentId,
+  source,
+  memberId,
+}: PaymentResultPageProps & { paymentId: number }) {
+  const queryClient = useQueryClient();
+  const lastSyncedStatusRef = useRef<PaymentStatus | null>(null);
+
+  const paymentQuery = useRealPaymentDetail(memberId, paymentId, { pollWhilePending: true });
+  const subscriptionsQuery = useMySubscriptions(memberId);
+  const payment = paymentQuery.error ? undefined : paymentQuery.data;
+  const isPaid = payment?.status === PaymentStatus.PAID;
+  const invoiceQuery = usePaymentInvoice(memberId, paymentId, Boolean(isPaid));
+
+  // Khi BE xác nhận giao dịch chuyển sang trạng thái cuối (hoặc đổi từ FAILED -> PAID do late webhook),
+  // làm mới danh sách giao dịch, hóa đơn và cache Membership (['subscriptions']) mà không refetch thừa chính chi tiết vừa đọc.
+  useEffect(() => {
+    if (!payment || payment.status === PaymentStatus.PENDING) return;
+    if (lastSyncedStatusRef.current === payment.status) return;
+    lastSyncedStatusRef.current = payment.status;
+    void queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.realMine(memberId) });
+    void queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.realInvoices(memberId) });
+    void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_QUERY_KEYS.all });
+  }, [memberId, payment, queryClient]);
+
+  if (paymentQuery.error) {
+    return (
+      <section className="space-y-3" aria-labelledby="result-error-heading">
+        <h1 id="result-error-heading" className="text-xl font-bold text-slate-900">
+          Không thể kiểm tra thanh toán
+        </h1>
+        <PaymentErrorState
+          error={
+            paymentQuery.error instanceof ApiClientError && paymentQuery.error.code === 404
+              ? new Error('Không tìm thấy giao dịch thanh toán này.')
+              : paymentQuery.error
+          }
+        />
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void paymentQuery.refetch()}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Thử lại
+          </button>
+          <BackToPaymentsLink />
+        </div>
+      </section>
+    );
+  }
+
+  if (!paymentQuery.isFetchedAfterMount || !payment) {
+    return (
+      <p role="status" aria-live="polite" className="text-sm text-slate-600">
+        Đang xác minh trạng thái thanh toán từ hệ thống…
+      </p>
+    );
+  }
+
+  const linkedSubscription = subscriptionsQuery.data?.find((s) => s.id === payment.subscriptionId);
+  const packageLabel =
+    linkedSubscription?.membershipPackageName ?? `Đăng ký #${payment.subscriptionId}`;
+  const invoice = invoiceQuery.error ? undefined : invoiceQuery.data;
+  const gateway = detectOnlineGateway(payment);
+  const safeCheckoutUrl = isSafeCheckoutUrl(payment.checkoutUrl) ? payment.checkoutUrl : null;
+
+  if (payment.status === PaymentStatus.PAID) {
+    return (
+      <RealResultCard
+        tone="success"
+        title="Thanh toán thành công"
+        description="Hệ thống đã xác nhận thanh toán và cập nhật gói tập của bạn."
+        payment={payment}
+        packageLabel={packageLabel}
+        invoiceNumber={invoice?.invoiceNumber ?? null}
+        subscriptionStatus={linkedSubscription?.status ?? null}
+      >
+        <Link
+          to={ROUTES.MEMBERSHIPS}
+          className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        >
+          Xem gói tập của tôi
+        </Link>
+        <BackToPaymentsLink />
+        <Link
+          to={ROUTES.DASHBOARD}
+          className="block rounded-lg border border-slate-200 py-2.5 text-center text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        >
+          Về trang tổng quan
+        </Link>
+        <DownloadInvoicePdfButton paymentId={payment.id} invoiceNumber={invoice?.invoiceNumber} />
+      </RealResultCard>
+    );
+  }
+
+  if (payment.status === PaymentStatus.PENDING) {
+    const canResumePayos = payment.method === PaymentMethod.ONLINE && gateway === 'PAYOS';
+    const isUnknownOnlinePending = payment.method === PaymentMethod.ONLINE && gateway === 'UNKNOWN';
+    const isVnpayPending = payment.method === PaymentMethod.ONLINE && gateway === 'VNPAY';
+    const isPastExpectedExpiry =
+      payment.expiresAt !== null &&
+      Number.isFinite(Date.parse(payment.expiresAt)) &&
+      Date.parse(payment.expiresAt) <= Date.now();
+    return (
+      <RealResultCard
+        tone="pending"
+        title={source === 'cancel' ? 'Bạn đã rời trang thanh toán' : 'Đang chờ hệ thống xác nhận'}
+        description={
+          source === 'cancel'
+            ? 'Giao dịch trên hệ thống hiện vẫn ở trạng thái Chờ thanh toán. Tạm khóa nút hủy trực tiếp để tránh thanh toán trùng nếu liên kết PayOS cũ vẫn nhận webhook trễ; bạn có thể kiểm tra lại trạng thái hoặc quay lại mở link hiện có.'
+            : 'Hệ thống chỉ xác nhận thành công sau khi nhận webhook hợp lệ từ cổng thanh toán. Trang đang tự kiểm tra lại trạng thái.'
+        }
+        payment={payment}
+        packageLabel={packageLabel}
+        invoiceNumber={null}
+        subscriptionStatus={linkedSubscription?.status ?? null}
+      >
+        {isVnpayPending && (
+          <p
+            role="alert"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          >
+            Giao dịch đang chờ qua VNPAY. Giai đoạn hiện tại chưa hỗ trợ tiếp tục thanh toán VNPAY.
+          </p>
+        )}
+        {isUnknownOnlinePending && (
+          <p
+            role="alert"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          >
+            Chưa xác định được cổng thanh toán cho giao dịch #{payment.id} (BE chưa cung cấp trường
+            provider). Tạm khóa mở lại qua PayOS; vui lòng kiểm tra lại trạng thái hoặc liên hệ quầy
+            lễ tân.
+          </p>
+        )}
+        {canResumePayos && safeCheckoutUrl && !isPastExpectedExpiry && (
+          <a
+            href={safeCheckoutUrl}
+            rel="noopener noreferrer"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            Mở lại trang thanh toán PayOS
+          </a>
+        )}
+        {canResumePayos && !safeCheckoutUrl && !isPastExpectedExpiry && (
+          <Link
+            to={paymentCheckoutPath(payment.id)}
+            className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          >
+            Quay lại phiên thanh toán
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => void paymentQuery.refetch()}
+          disabled={paymentQuery.isFetching}
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+        >
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          Kiểm tra lại trạng thái
+        </button>
+        <BackToPaymentsLink />
+      </RealResultCard>
+    );
+  }
+
+  if (payment.status === PaymentStatus.REFUNDED) {
+    return (
+      <RealResultCard
+        tone="refunded"
+        title="Đã hoàn tiền"
+        description="Hệ thống ghi nhận giao dịch ở trạng thái hoàn tiền."
+        payment={payment}
+        packageLabel={packageLabel}
+        invoiceNumber={null}
+        subscriptionStatus={linkedSubscription?.status ?? null}
+      >
+        <BackToPaymentsLink />
+      </RealResultCard>
+    );
+  }
+
+  const isOnlineFailed = payment.method === PaymentMethod.ONLINE;
+  return (
+    <RealResultCard
+      tone="failed"
+      title="Thanh toán chưa hoàn tất — Thất bại"
+      description={
+        isOnlineFailed
+          ? 'Hệ thống ghi nhận giao dịch trực tuyến ở trạng thái Thất bại. Tạm khóa tạo lượt thanh toán PayOS mới vì liên kết PayOS cũ vẫn có thể nhận thanh toán hoặc webhook trễ.'
+          : 'Hệ thống ghi nhận giao dịch chưa thành công. Bạn có thể tạo lượt thanh toán mới nếu gói vẫn đang chờ thanh toán.'
+      }
+      payment={payment}
+      packageLabel={packageLabel}
+      invoiceNumber={null}
+      subscriptionStatus={linkedSubscription?.status ?? null}
+    >
+      {isOnlineFailed && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+        >
+          Để tránh thanh toán trùng 2 lần, vui lòng kiểm tra lại trạng thái nếu bạn đã chuyển khoản,
+          hoặc liên hệ quầy lễ tân để đối soát trước khi thanh toán lại.
+        </div>
+      )}
+      {isOnlineFailed ? (
+        <button
+          type="button"
+          onClick={() => void paymentQuery.refetch()}
+          disabled={paymentQuery.isFetching}
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+        >
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          Kiểm tra lại trạng thái
+        </button>
+      ) : (
+        (!linkedSubscription ||
+          linkedSubscription.status === SubscriptionStatus.PENDING_PAYMENT) && (
+          <Link
+            to={paymentSubscriptionCheckoutPath(payment.subscriptionId)}
+            className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          >
+            Thử thanh toán lại
+          </Link>
+        )
+      )}
+      <BackToPaymentsLink />
+    </RealResultCard>
+  );
+}
+
+function MockPaymentResult({
   paymentId,
   source,
   memberId,
@@ -101,7 +361,7 @@ function PaymentResult({
 
   if (state === PaymentStatus.PAID) {
     return (
-      <ResultCard
+      <MockResultCard
         tone="success"
         title="Thanh toán thành công"
         description="Nguồn mô phỏng đã xác nhận giao dịch."
@@ -124,13 +384,13 @@ function PaymentResult({
           Tải hóa đơn PDF
           <NotSupportedTag />
         </button>
-      </ResultCard>
+      </MockResultCard>
     );
   }
 
   if (state === PaymentStatus.PENDING) {
     return (
-      <ResultCard
+      <MockResultCard
         tone="pending"
         title={source === 'cancel' ? 'Bạn đã rời trang thanh toán' : 'Đang chờ PayOS xác nhận'}
         description="Chưa có xác nhận thanh toán. Trang sẽ tự kiểm tra lại trạng thái mô phỏng."
@@ -145,32 +405,32 @@ function PaymentResult({
           </Link>
         )}
         <BackToPaymentsLink />
-      </ResultCard>
+      </MockResultCard>
     );
   }
 
   if (state === PaymentStatus.REFUNDED) {
     return (
-      <ResultCard
+      <MockResultCard
         tone="refunded"
         title="Đã hoàn tiền"
         description="Giao dịch được ghi nhận ở trạng thái hoàn tiền."
         payment={payment}
       >
         <BackToPaymentsLink />
-      </ResultCard>
+      </MockResultCard>
     );
   }
 
   return (
-    <ResultCard
+    <MockResultCard
       tone="failed"
       title={`Thanh toán chưa hoàn tất — ${PAYMENT_STATE_META[state].label}`}
       description="Giao dịch này kết thúc mà chưa có xác nhận thành công."
       payment={payment}
     >
       <BackToPaymentsLink />
-    </ResultCard>
+    </MockResultCard>
   );
 }
 
@@ -181,7 +441,86 @@ const TONE_STYLES = {
   refunded: { icon: RotateCcw, iconClass: 'bg-slate-100 text-slate-600' },
 } as const;
 
-function ResultCard({
+function RealResultCard({
+  tone,
+  title,
+  description,
+  payment,
+  packageLabel,
+  invoiceNumber,
+  subscriptionStatus,
+  children,
+}: {
+  tone: keyof typeof TONE_STYLES;
+  title: string;
+  description: string;
+  payment: MemberPaymentRecord;
+  packageLabel: string;
+  invoiceNumber: string | null;
+  subscriptionStatus: SubscriptionStatus | null;
+  children: ReactNode;
+}) {
+  const { icon: Icon, iconClass } = TONE_STYLES[tone];
+  return (
+    <section className="mx-auto max-w-lg space-y-5 rounded-xl border border-slate-200 bg-white p-6">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <div className={`flex h-14 w-14 items-center justify-center rounded-full ${iconClass}`}>
+          <Icon className="h-7 w-7" />
+        </div>
+        <h1 className="text-xl font-bold text-slate-900">{title}</h1>
+        <p className="text-sm text-slate-600">{description}</p>
+      </div>
+
+      <dl className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm tabular-nums">
+        <DetailRow label="Mã giao dịch" value={`#${payment.id}`} />
+        <DetailRow label="Gói tập" value={packageLabel} />
+        <DetailRow label="Phương thức" value={getRealPaymentMethodLabel(payment)} />
+        {payment.transactionReference && (
+          <DetailRow label="Mã tham chiếu" value={payment.transactionReference} />
+        )}
+        {invoiceNumber && <DetailRow label="Số hóa đơn" value={invoiceNumber} />}
+        {payment.paidAt && (
+          <DetailRow label="Thanh toán lúc" value={formatDateTimeVN(payment.paidAt)} />
+        )}
+        {payment.status === PaymentStatus.PENDING && payment.expiresAt && (
+          <DetailRow label="Hạn thanh toán" value={formatDateTimeVN(payment.expiresAt)} />
+        )}
+        {payment.cancelledAt && (
+          <DetailRow label="Hủy lúc" value={formatDateTimeVN(payment.cancelledAt)} />
+        )}
+        {payment.failureReason && <DetailRow label="Lý do" value={payment.failureReason} />}
+        {subscriptionStatus && (
+          <div className="flex items-center justify-between">
+            <dt className="text-slate-600">Trạng thái gói</dt>
+            <dd>
+              <StatusBadge
+                label={SUBSCRIPTION_STATUS_META[subscriptionStatus].label}
+                tone={SUBSCRIPTION_STATUS_META[subscriptionStatus].tone}
+                className="whitespace-nowrap"
+              />
+            </dd>
+          </div>
+        )}
+        <div className="flex items-center justify-between border-t border-slate-200 pt-2">
+          <dt className="font-medium text-slate-900">Số tiền</dt>
+          <dd className="text-lg font-bold text-emerald-700 tabular-nums">
+            {formatCurrencyVND(payment.amount)}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between">
+          <dt className="text-slate-600">Trạng thái giao dịch</dt>
+          <dd>
+            <PaymentStatusBadge payment={payment} />
+          </dd>
+        </div>
+      </dl>
+
+      <div className="space-y-2">{children}</div>
+    </section>
+  );
+}
+
+function MockResultCard({
   tone,
   title,
   description,
