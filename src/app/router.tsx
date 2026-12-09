@@ -11,6 +11,7 @@ import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { ForbiddenPage } from '@/features/auth/pages/ForbiddenPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
+import { ClassesRoute } from '@/app/ClassRoutes';
 import { MemberPaymentRoute, PaymentsRoute } from '@/app/PaymentRoutes';
 import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsPage';
 import { SupportRequestsPage } from '@/features/support/pages/SupportRequestsPage';
@@ -89,14 +90,7 @@ export const router = createBrowserRouter([
             path: ROUTES.CLASSES,
             element: (
               <RoleGuard allowedRoles={ALL_ROLES}>
-                <ModulePlaceholderPage
-                  title="Lớp học, Bộ môn & Phòng tập"
-                  flow="Flow 2 — Class & Schedule"
-                  priority="Must-have"
-                  description="Quản lý bộ môn, phòng tập, lớp học và phân công huấn luyện viên."
-                  beEntities={['Discipline', 'Room', 'SportClass']}
-                  allowedRoles={ALL_ROLES}
-                />
+                <ClassesRoute />
               </RoleGuard>
             ),
           },
