@@ -128,17 +128,40 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
               {formatLocalDate(pendingSubscription.endDate)}
             </p>
           </div>
-          {pendingSubOnlinePayment && detectOnlineGateway(pendingSubOnlinePayment) === 'VNPAY' ? (
+          {paymentsQuery.isPending ? (
+            <span className="rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs text-amber-900">
+              Đang kiểm tra giao dịch…
+            </span>
+          ) : paymentsQuery.error ? (
+            <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
+              Cần tải lại lịch sử giao dịch trước khi tạo PayOS
+            </span>
+          ) : pendingSubOnlinePayment &&
+            detectOnlineGateway(pendingSubOnlinePayment) === 'VNPAY' ? (
             <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
               Đang chờ qua VNPAY (chưa hỗ trợ Phase 2)
             </span>
-          ) : pendingSubOnlinePayment ? (
+          ) : pendingSubOnlinePayment &&
+            detectOnlineGateway(pendingSubOnlinePayment) === 'PAYOS' ? (
             <Link
               to={paymentCheckoutPath(pendingSubOnlinePayment.id)}
               className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               Tiếp tục thanh toán
             </Link>
+          ) : pendingSubOnlinePayment ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
+                Giao dịch #{pendingSubOnlinePayment.id} chưa xác định cổng thanh toán
+              </span>
+              <button
+                type="button"
+                onClick={() => selectPayment(pendingSubOnlinePayment.id)}
+                className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                Xem giao dịch #{pendingSubOnlinePayment.id}
+              </button>
+            </div>
           ) : pendingSubBlockingFailedOnline ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
@@ -457,13 +480,19 @@ function MemberPaymentDetailPanel({
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                   Giao dịch đang chờ qua VNPAY. Hiện tại chỉ hỗ trợ tiếp tục thanh toán qua PayOS.
                 </p>
-              ) : (
+              ) : detectOnlineGateway(detail) === 'PAYOS' ? (
                 <Link
                   to={paymentCheckoutPath(detail.id)}
                   className="inline-flex w-full items-center justify-center rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                 >
                   Tiếp tục thanh toán
                 </Link>
+              ) : (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Chưa xác định được cổng thanh toán cho giao dịch #{detail.id} (BE chưa cung cấp
+                  trường provider). Không tự động mở lại qua PayOS; vui lòng kiểm tra trạng thái
+                  hoặc liên hệ quầy lễ tân.
+                </p>
               )
             ) : (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">

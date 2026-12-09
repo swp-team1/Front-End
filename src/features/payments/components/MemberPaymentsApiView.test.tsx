@@ -56,7 +56,7 @@ const PENDING_PAYMENT: MemberPaymentRecord = {
   method: PaymentMethod.ONLINE,
   status: PaymentStatus.PENDING,
   transactionReference: 'PAYOS-LINK-102',
-  checkoutUrl: 'https://stub.local/checkout/102',
+  checkoutUrl: 'https://pay.payos.vn/web/payos-link-102',
   paidAt: null,
   createdAt: '2026-12-08T03:00:00Z',
   expiresAt: '2026-12-08T03:15:00Z',
@@ -283,6 +283,40 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     expect(screen.queryByRole('link', { name: 'Thanh toán qua PayOS' })).toBeNull();
     const panel = within(screen.getByRole('complementary', { name: 'Chi tiết giao dịch' }));
     expect(await panel.findByText('Payment expired')).toBeInTheDocument();
+  });
+
+  it('không mở nút Tiếp tục thanh toán qua PayOS cho giao dịch ONLINE PENDING có provider UNKNOWN ở cả banner lẫn panel chi tiết', async () => {
+    const unknownPending: MemberPaymentRecord = {
+      id: 115,
+      subscriptionId: 202,
+      memberId: 4,
+      memberName: 'Nguyễn Minh Quân',
+      amount: 650_000,
+      method: PaymentMethod.ONLINE,
+      status: PaymentStatus.PENDING,
+      transactionReference: 'OTHER-GW-115',
+      checkoutUrl: 'https://stub.local/checkout/115',
+      paidAt: null,
+      createdAt: '2026-12-08T03:12:00Z',
+      expiresAt: '2026-12-08T03:27:00Z',
+      cancelledAt: null,
+      failureReason: null,
+    };
+    vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue([unknownPending]);
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([SUBSCRIPTIONS[1]!]);
+    vi.spyOn(paymentsApi, 'listMyInvoices').mockResolvedValue([]);
+    vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue(unknownPending);
+
+    renderView();
+
+    expect(
+      await screen.findByText(/Giao dịch #115 chưa xác định cổng thanh toán/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
+    const panel = within(screen.getByRole('complementary', { name: 'Chi tiết giao dịch' }));
+    expect(
+      await panel.findByText(/Chưa xác định được cổng thanh toán cho giao dịch #115/),
+    ).toBeInTheDocument();
   });
 
   it('mở giao dịch #5 từ hóa đơn khi lịch sử mới có #4', async () => {

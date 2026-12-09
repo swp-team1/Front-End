@@ -193,7 +193,9 @@ function RealPaymentResult({
   }
 
   if (payment.status === PaymentStatus.PENDING) {
-    const canResumePayos = payment.method === PaymentMethod.ONLINE && gateway !== 'VNPAY';
+    const canResumePayos = payment.method === PaymentMethod.ONLINE && gateway === 'PAYOS';
+    const isUnknownOnlinePending = payment.method === PaymentMethod.ONLINE && gateway === 'UNKNOWN';
+    const isVnpayPending = payment.method === PaymentMethod.ONLINE && gateway === 'VNPAY';
     const isPastExpectedExpiry =
       payment.expiresAt !== null &&
       Number.isFinite(Date.parse(payment.expiresAt)) &&
@@ -212,6 +214,24 @@ function RealPaymentResult({
         invoiceNumber={null}
         subscriptionStatus={linkedSubscription?.status ?? null}
       >
+        {isVnpayPending && (
+          <p
+            role="alert"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          >
+            Giao dịch đang chờ qua VNPAY. Giai đoạn hiện tại chưa hỗ trợ tiếp tục thanh toán VNPAY.
+          </p>
+        )}
+        {isUnknownOnlinePending && (
+          <p
+            role="alert"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          >
+            Chưa xác định được cổng thanh toán cho giao dịch #{payment.id} (BE chưa cung cấp trường
+            provider). Tạm khóa mở lại qua PayOS; vui lòng kiểm tra lại trạng thái hoặc liên hệ quầy
+            lễ tân.
+          </p>
+        )}
         {canResumePayos && safeCheckoutUrl && !isPastExpectedExpiry && (
           <a
             href={safeCheckoutUrl}

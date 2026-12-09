@@ -148,6 +148,93 @@ export function formatCountdownSeconds(seconds: number): string {
   return hours > 0 ? `${String(hours).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+export interface PayosRecoveryMarker {
+  memberId: number;
+  subscriptionId: number;
+  idempotencyKey: string;
+  paymentId?: number;
+}
+
+function getRecoveryMarkerKey(memberId: number, subscriptionId: number): string {
+  return `scms-payos-recovery:${memberId}:${subscriptionId}`;
+}
+
+/**
+ * Đánh dấu phiên khôi phục 502 do chính PayOS checkout vừa khởi tạo trong tab hiện tại
+ * (chỉ lưu ID số và idempotencyKey trong sessionStorage, không lưu token hay dữ liệu nhạy cảm).
+ * Nhờ đó phân biệt được giao dịch PENDING chưa có checkoutUrl do PayOS 502 tạo ra
+ * với giao dịch ONLINE lịch sử không rõ provider.
+ */
+export function readPayosRecoveryMarker(
+  memberId: number,
+  subscriptionId: number,
+): PayosRecoveryMarker | null {
+  try {
+    const raw = window.sessionStorage.getItem(getRecoveryMarkerKey(memberId, subscriptionId));
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const rec = parsed as Record<string, unknown>;
+    if (
+      rec.memberId !== memberId ||
+      rec.subscriptionId !== subscriptionId ||
+      typeof rec.idempotencyKey !== 'string' ||
+      !rec.idempotencyKey.trim()
+    ) {
+      return null;
+    }
+    const paymentId =
+      typeof rec.paymentId === 'number' && Number.isSafeInteger(rec.paymentId) && rec.paymentId > 0
+        ? rec.paymentId
+        : undefined;
+    return { memberId, subscriptionId, idempotencyKey: rec.idempotencyKey, paymentId };
+  } catch {
+    return null;
+  }
+}
+
+export function writePayosRecoveryMarker(marker: PayosRecoveryMarker): void {
+  try {
+    window.sessionStorage.setItem(
+      getRecoveryMarkerKey(marker.memberId, marker.subscriptionId),
+      JSON.stringify(marker),
+    );
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn sessionStorage; state bộ nhớ vẫn giữ trong cùng phiên.
+  }
+}
+
+export function clearPayosRecoveryMarker(memberId: number, subscriptionId: number): void {
+  try {
+    window.sessionStorage.removeItem(getRecoveryMarkerKey(memberId, subscriptionId));
+  } catch {
+    // Bỏ qua lỗi storage.
+  }
+}
+
+export function isOwnedPayos502RecoveryPayment(
+  payment: Pick<
+    MemberPaymentRecord,
+    'id' | 'subscriptionId' | 'method' | 'status' | 'checkoutUrl' | 'transactionReference'
+  >,
+  marker: PayosRecoveryMarker | null,
+): boolean {
+  if (!marker) return false;
+  if (payment.subscriptionId !== marker.subscriptionId) return false;
+  if (payment.method !== PaymentMethod.ONLINE || payment.status !== PaymentStatus.PENDING) {
+    return false;
+  }
+  // Khi PayOS 502 trong PaymentTransactionService.createOrRecoverCheckout, BE giữ Payment PENDING
+  // với checkoutUrl=null và transactionReference=null. Nếu payment đã có link/reference lạ thì KHÔNG coi là 502 recovery.
+  if (payment.checkoutUrl !== null || payment.transactionReference !== null) {
+    return false;
+  }
+  if (marker.paymentId !== undefined && marker.paymentId !== payment.id) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Trích xuất paymentId từ query string callback (/payments/return, /payments/cancel).
  * - Hỗ trợ cả ?paymentId=<id> (link nội bộ / mock) và ?orderCode=<id> (PayOS redirect thật, vì BE đặt orderCode = payment.id).

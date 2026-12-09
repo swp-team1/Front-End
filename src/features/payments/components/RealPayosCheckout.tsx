@@ -15,12 +15,17 @@ import {
 import { SUBSCRIPTION_STATUS_META } from '@/features/payments/paymentStatus';
 import {
   buildPayosIdempotencyKey,
+  clearPayosRecoveryMarker,
   detectOnlineGateway,
   findBlockingFailedOnlinePayment,
   formatCountdownSeconds,
   getRealPaymentMethodLabel,
+  isOwnedPayos502RecoveryPayment,
   isSafeCheckoutUrl,
   parseExpiresAtMs,
+  readPayosRecoveryMarker,
+  writePayosRecoveryMarker,
+  type PayosRecoveryMarker,
 } from '@/features/payments/payosCheckout';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
@@ -90,10 +95,22 @@ function formatCheckoutError(error: unknown): { message: string; canRetrySameKey
   };
 }
 
+interface CreatedPayosBridge {
+  payment: MemberPaymentRecord;
+  paymentsUpdatedAt: number;
+  detailUpdatedAt: number;
+}
+
 export function RealPayosCheckout(props: RealPayosCheckoutProps) {
   const navigate = useNavigate();
   const submittingRef = useRef(false);
-  const [createdPayment, setCreatedPayment] = useState<MemberPaymentRecord | null>(null);
+  const [createdBridge, setCreatedBridge] = useState<CreatedPayosBridge | null>(null);
+  const [verifiedPayosIds, setVerifiedPayosIds] = useState<ReadonlySet<number>>(() => new Set());
+  const [recoveryMarker, setRecoveryMarker] = useState<PayosRecoveryMarker | null>(() =>
+    props.entry === 'subscription'
+      ? readPayosRecoveryMarker(props.memberId, props.subscriptionId)
+      : null,
+  );
   const [checkoutError, setCheckoutError] = useState<{
     message: string;
     canRetrySameKey: boolean;
@@ -113,6 +130,16 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
 
   const targetSubscriptionId =
     props.entry === 'subscription' ? props.subscriptionId : paymentDetailQuery.data?.subscriptionId;
+
+  const effectiveRecoveryMarker = useMemo(() => {
+    if (recoveryMarker && recoveryMarker.subscriptionId === targetSubscriptionId) {
+      return recoveryMarker;
+    }
+    if (targetSubscriptionId !== undefined) {
+      return readPayosRecoveryMarker(props.memberId, targetSubscriptionId);
+    }
+    return null;
+  }, [props.memberId, recoveryMarker, targetSubscriptionId]);
 
   const matchedSubscription = useMemo(() => {
     if (targetSubscriptionId === undefined) return undefined;
@@ -154,10 +181,59 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
     [paymentsForSubscription],
   );
 
-  const activePayment: MemberPaymentRecord | undefined =
-    props.entry === 'payment'
-      ? (createdPayment ?? paymentDetailQuery.data)
-      : (createdPayment ?? existingPendingOnline);
+  const entryPaymentId = props.entry === 'payment' ? props.paymentId : undefined;
+
+  // Luôn ưu tiên dữ liệu BE mới nhất từ query thay vì giữ snapshot cũ của createdBridge.
+  const activePayment: MemberPaymentRecord | undefined = useMemo(() => {
+    if (props.entry === 'payment') {
+      const serverDetail = paymentDetailQuery.data;
+      if (createdBridge && createdBridge.payment.id === entryPaymentId) {
+        if (
+          serverDetail &&
+          (serverDetail.status !== PaymentStatus.PENDING ||
+            paymentDetailQuery.dataUpdatedAt > createdBridge.detailUpdatedAt ||
+            Boolean(serverDetail.checkoutUrl))
+        ) {
+          return serverDetail;
+        }
+        return createdBridge.payment;
+      }
+      return serverDetail;
+    }
+
+    if (createdBridge) {
+      const serverMatch = paymentsForSubscription.find((p) => p.id === createdBridge.payment.id);
+      if (serverMatch) {
+        if (serverMatch.status !== PaymentStatus.PENDING) {
+          // BE đã chuyển sang FAILED/PAID/REFUNDED: bỏ snapshot PENDING cũ ngay lập tức.
+          return serverMatch.status === PaymentStatus.FAILED ? undefined : serverMatch;
+        }
+        if (paymentsQuery.dataUpdatedAt > createdBridge.paymentsUpdatedAt) {
+          return serverMatch;
+        }
+      }
+      if (
+        paymentsQuery.dataUpdatedAt > createdBridge.paymentsUpdatedAt &&
+        (existingPaidPayment || blockingFailedOnline)
+      ) {
+        return existingPaidPayment ?? undefined;
+      }
+      return createdBridge.payment;
+    }
+
+    return existingPendingOnline;
+  }, [
+    blockingFailedOnline,
+    createdBridge,
+    entryPaymentId,
+    existingPaidPayment,
+    existingPendingOnline,
+    paymentDetailQuery.data,
+    paymentDetailQuery.dataUpdatedAt,
+    paymentsForSubscription,
+    paymentsQuery.dataUpdatedAt,
+    props.entry,
+  ]);
 
   // Chỉ chạy đếm ngược khi BE trả expiresAt hợp lệ cho giao dịch đang PENDING (không tạo timer giả).
   const countdownSeconds = useRealExpiresAtSeconds(
@@ -200,17 +276,38 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
     }
   }, [navigate, paymentDetailQuery.data, props.entry]);
 
-  // Khi vào theo subscriptionId mà gói đã được thanh toán ở tab khác → chuyển sang trang kết quả PAID.
+  // Khi vào theo subscriptionId mà BE xác nhận đã có giao dịch PAID (kể cả khi subscription refetch trễ)
+  // → chuyển ngay sang trang kết quả xác minh PAID, không giữ giao diện checkout.
   useEffect(() => {
-    if (
-      props.entry === 'subscription' &&
-      existingPaidPayment &&
-      (matchedSubscription?.status === SubscriptionStatus.ACTIVE ||
-        matchedSubscription?.status === SubscriptionStatus.SCHEDULED)
-    ) {
+    if (props.entry === 'subscription' && existingPaidPayment) {
+      if (targetSubscriptionId !== undefined) {
+        clearPayosRecoveryMarker(props.memberId, targetSubscriptionId);
+      }
       navigate(paymentResultPath(ROUTES.PAYMENT_RETURN, existingPaidPayment.id), { replace: true });
     }
-  }, [existingPaidPayment, matchedSubscription?.status, navigate, props.entry]);
+  }, [existingPaidPayment, navigate, props.entry, props.memberId, targetSubscriptionId]);
+
+  // Xóa dấu vết recovery 502 trong sessionStorage khi giao dịch đã rời PENDING hoặc đã có link PayOS hợp lệ.
+  const recoveryMarkerStillNeeded =
+    effectiveRecoveryMarker !== null &&
+    blockingFailedOnline === null &&
+    existingPaidPayment === undefined &&
+    !(
+      activePayment !== undefined &&
+      activePayment.status === PaymentStatus.PENDING &&
+      isSafeCheckoutUrl(activePayment.checkoutUrl) &&
+      (detectOnlineGateway(activePayment) === 'PAYOS' || verifiedPayosIds.has(activePayment.id))
+    );
+
+  useEffect(() => {
+    if (
+      targetSubscriptionId !== undefined &&
+      effectiveRecoveryMarker &&
+      !recoveryMarkerStillNeeded
+    ) {
+      clearPayosRecoveryMarker(props.memberId, targetSubscriptionId);
+    }
+  }, [effectiveRecoveryMarker, props.memberId, recoveryMarkerStillNeeded, targetSubscriptionId]);
 
   // Xử lý lỗi tải ban đầu
   if (props.entry === 'payment') {
@@ -306,16 +403,30 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
 
   const gateway = activePayment ? detectOnlineGateway(activePayment) : null;
   const isVnpayPayment = gateway === 'VNPAY';
+  const isConfirmedPayosPayment =
+    activePayment !== undefined && (gateway === 'PAYOS' || verifiedPayosIds.has(activePayment.id));
+  const isOwned502Recovery =
+    activePayment !== undefined &&
+    recoveryMarkerStillNeeded &&
+    isOwnedPayos502RecoveryPayment(activePayment, effectiveRecoveryMarker);
   const rawCheckoutUrl = activePayment?.checkoutUrl ?? null;
   const hasSafeCheckoutUrl = isSafeCheckoutUrl(rawCheckoutUrl);
   const hasUnsafeCheckoutUrl = Boolean(rawCheckoutUrl) && !hasSafeCheckoutUrl;
+  const isUnknownUnverifiedProvider =
+    activePayment !== undefined &&
+    activePayment.status === PaymentStatus.PENDING &&
+    !hasUnsafeCheckoutUrl &&
+    !isVnpayPayment &&
+    !isConfirmedPayosPayment &&
+    !isOwned502Recovery;
   const isSubscriptionPending =
     matchedSubscription === undefined ||
     matchedSubscription.status === SubscriptionStatus.PENDING_PAYMENT;
 
   const idempotencyKey =
     targetSubscriptionId !== undefined
-      ? buildPayosIdempotencyKey(targetSubscriptionId, paymentsForSubscription)
+      ? (effectiveRecoveryMarker?.idempotencyKey ??
+        buildPayosIdempotencyKey(targetSubscriptionId, paymentsForSubscription))
       : null;
 
   async function handleStartOrRecoverPayosCheckout() {
@@ -327,39 +438,94 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       targetSubscriptionId === undefined ||
       !idempotencyKey ||
       isVnpayPayment ||
+      isUnknownUnverifiedProvider ||
       isPastExpectedExpiry ||
       (!activePayment && blockingFailedOnline !== null)
     ) {
       return;
     }
 
-    // Nếu đã có sẵn giao dịch PENDING kèm checkoutUrl hợp lệ thì tái sử dụng, không gọi POST trùng.
-    if (activePayment?.status === PaymentStatus.PENDING && hasSafeCheckoutUrl) {
+    // Nếu đã có sẵn giao dịch PayOS PENDING kèm checkoutUrl hợp lệ thì tái sử dụng, không gọi POST trùng.
+    if (
+      activePayment?.status === PaymentStatus.PENDING &&
+      isConfirmedPayosPayment &&
+      hasSafeCheckoutUrl
+    ) {
       return;
     }
 
     submittingRef.current = true;
     setCheckoutError(null);
+    const optimisticMarker: PayosRecoveryMarker = {
+      memberId: props.memberId,
+      subscriptionId: targetSubscriptionId,
+      idempotencyKey,
+      paymentId: activePayment?.id,
+    };
+    writePayosRecoveryMarker(optimisticMarker);
+    setRecoveryMarker(optimisticMarker);
+
     try {
       const payment = await createCheckout.mutateAsync({
         subscriptionId: targetSubscriptionId,
         idempotencyKey,
       });
-      setCreatedPayment(payment);
+      setVerifiedPayosIds((prev) => {
+        const next = new Set(prev);
+        next.add(payment.id);
+        return next;
+      });
+      clearPayosRecoveryMarker(props.memberId, targetSubscriptionId);
+      setRecoveryMarker(null);
+      setCreatedBridge({
+        payment,
+        paymentsUpdatedAt: paymentsQuery.dataUpdatedAt,
+        detailUpdatedAt: paymentDetailQuery.dataUpdatedAt,
+      });
     } catch (error) {
-      // Với lỗi 409 hoặc timeout/502, đồng bộ lại danh sách payment để kiểm tra xem tab/phiên khác đã tạo checkoutUrl chưa.
+      const isPotential502OrNetwork =
+        !(error instanceof ApiClientError) || error.code === 502 || error.code >= 500;
       const refreshed = await paymentsQuery.refetch();
-      const recovered = refreshed.data?.find(
+      const refreshedPending = refreshed.data?.find(
         (p) =>
           p.subscriptionId === targetSubscriptionId &&
           p.status === PaymentStatus.PENDING &&
-          p.method === PaymentMethod.ONLINE &&
-          isSafeCheckoutUrl(p.checkoutUrl),
+          p.method === PaymentMethod.ONLINE,
       );
-      if (recovered && detectOnlineGateway(recovered) !== 'VNPAY') {
-        setCreatedPayment(recovered);
+
+      if (
+        refreshedPending &&
+        detectOnlineGateway(refreshedPending) === 'PAYOS' &&
+        isSafeCheckoutUrl(refreshedPending.checkoutUrl)
+      ) {
+        // Tab/phiên khác đã hoàn tất tạo link PayOS hợp lệ → dùng trực tiếp từ query BE mới nhất.
+        clearPayosRecoveryMarker(props.memberId, targetSubscriptionId);
+        setRecoveryMarker(null);
+        setCreatedBridge(null);
         setCheckoutError(null);
+      } else if (
+        isPotential502OrNetwork &&
+        refreshedPending &&
+        refreshedPending.checkoutUrl === null &&
+        refreshedPending.transactionReference === null
+      ) {
+        // BE vừa giữ Payment PENDING chưa có checkoutUrl sau 502/timeout → gắn đúng paymentId để cho phép khôi phục cùng key.
+        const boundMarker: PayosRecoveryMarker = {
+          ...optimisticMarker,
+          paymentId: refreshedPending.id,
+        };
+        writePayosRecoveryMarker(boundMarker);
+        setRecoveryMarker(boundMarker);
+        setCreatedBridge(null);
+        setCheckoutError(formatCheckoutError(error));
       } else {
+        // Các lỗi 4xx (đặc biệt 409 khi đã có giao dịch VNPAY/UNKNOWN khác) hoặc 503:
+        // xóa marker để không bao giờ nhận nhầm giao dịch không rõ provider là PayOS recovery.
+        if (!isPotential502OrNetwork) {
+          clearPayosRecoveryMarker(props.memberId, targetSubscriptionId);
+          setRecoveryMarker(null);
+        }
+        setCreatedBridge(null);
         setCheckoutError(formatCheckoutError(error));
       }
       void subscriptionsQuery.refetch();
@@ -370,11 +536,18 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
 
   async function handleRefreshStatus() {
     setCheckoutError(null);
-    await Promise.all([
+    const [paymentsResult, , detailResult] = await Promise.all([
       paymentsQuery.refetch(),
       subscriptionsQuery.refetch(),
-      props.entry === 'payment' ? paymentDetailQuery.refetch() : Promise.resolve(),
+      props.entry === 'payment' ? paymentDetailQuery.refetch() : Promise.resolve(null),
     ]);
+    // Khi refetch BE thành công, bỏ snapshot bridge cũ để UI luôn hiển thị trạng thái BE mới nhất.
+    if (
+      (props.entry === 'subscription' && !paymentsResult.isError) ||
+      (props.entry === 'payment' && detailResult && !detailResult.isError)
+    ) {
+      setCreatedBridge(null);
+    }
   }
 
   return (
@@ -514,6 +687,40 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
             hiện tại chỉ hỗ trợ khởi tạo và tiếp tục thanh toán qua <strong>PayOS</strong> (chưa
             tích hợp VNPAY).
           </div>
+        ) : isUnknownUnverifiedProvider ? (
+          <div className="space-y-3">
+            <div
+              role="alert"
+              className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+            >
+              <p className="font-semibold">
+                Chưa xác định được cổng thanh toán cho giao dịch #{activePayment?.id}
+              </p>
+              <p className="text-xs leading-relaxed text-amber-900">
+                Giao dịch trực tuyến này đang ở trạng thái <strong>Chờ thanh toán</strong> nhưng BE
+                chưa cung cấp trường <code>provider</code> và không có dấu hiệu PayOS rõ ràng. Hệ
+                thống tạm khóa thao tác mở link hoặc khôi phục qua PayOS để tránh thao tác nhầm cổng
+                hoặc tạo giao dịch trùng.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Link
+                to={ROUTES.PAYMENTS}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Về trang thanh toán
+              </Link>
+              <button
+                type="button"
+                onClick={() => void handleRefreshStatus()}
+                disabled={paymentsQuery.isFetching || subscriptionsQuery.isFetching}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Kiểm tra trạng thái
+              </button>
+            </div>
+          </div>
         ) : !isSubscriptionPending && matchedSubscription ? (
           <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
             <p>
@@ -595,7 +802,13 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                   chuyển khoản). Vui lòng nhấn <strong>Kiểm tra trạng thái</strong>.
                 </p>
               </div>
+            ) : activePayment?.status === PaymentStatus.PENDING && hasUnsafeCheckoutUrl ? (
+              <p className="text-xs text-slate-600">
+                Vui lòng nhấn <strong>Kiểm tra trạng thái</strong> hoặc liên hệ quản trị viên để
+                kiểm tra liên kết thanh toán của giao dịch #{activePayment.id}.
+              </p>
             ) : activePayment?.status === PaymentStatus.PENDING &&
+              isConfirmedPayosPayment &&
               hasSafeCheckoutUrl &&
               rawCheckoutUrl ? (
               <div className="space-y-3">
