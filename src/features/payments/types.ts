@@ -31,6 +31,13 @@ export interface DownloadedInvoicePdf {
   filename: string;
 }
 
+export interface StaffPaymentFilters {
+  memberId?: number;
+  status?: PaymentStatus;
+  method?: PaymentMethod;
+  date?: string;
+}
+
 export interface SubscriptionResponseDto {
   id: number;
   membershipPackageId: number;

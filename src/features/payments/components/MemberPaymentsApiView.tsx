@@ -489,9 +489,8 @@ function MemberPaymentDetailPanel({
                 </Link>
               ) : (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  Chưa xác định được cổng thanh toán cho giao dịch #{detail.id} (BE chưa cung cấp
-                  trường provider). Không tự động mở lại qua PayOS; vui lòng kiểm tra trạng thái
-                  hoặc liên hệ quầy lễ tân.
+                  Chưa xác định được cổng thanh toán cho giao dịch #{detail.id}. Vui lòng kiểm tra
+                  trạng thái hoặc liên hệ quầy lễ tân.
                 </p>
               )
             ) : (
@@ -558,6 +557,7 @@ function MemberPaymentDetailPanel({
                     <DetailRow label="Ngày phát hành" value={formatDateTimeVN(invoice.issuedAt)} />
                   </dl>
                   <DownloadInvoicePdfButton
+                    key={detail.id}
                     paymentId={detail.id}
                     invoiceNumber={invoice.invoiceNumber}
                   />

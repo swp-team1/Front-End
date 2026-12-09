@@ -703,10 +703,8 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                 Chưa xác định được cổng thanh toán cho giao dịch #{activePayment?.id}
               </p>
               <p className="text-xs leading-relaxed text-amber-900">
-                Giao dịch trực tuyến này đang ở trạng thái <strong>Chờ thanh toán</strong> nhưng BE
-                chưa cung cấp trường <code>provider</code> và không có dấu hiệu PayOS rõ ràng. Hệ
-                thống tạm khóa thao tác mở link hoặc khôi phục qua PayOS để tránh thao tác nhầm cổng
-                hoặc tạo giao dịch trùng.
+                Liên kết thanh toán đang khóa để tránh chuyển tiền nhầm cổng hoặc thu tiền trùng.
+                Kiểm tra lại trạng thái hoặc liên hệ quầy lễ tân.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">

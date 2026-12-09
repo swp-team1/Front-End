@@ -110,8 +110,7 @@ function RealPaymentResult({
   const isPaid = payment?.status === PaymentStatus.PAID;
   const invoiceQuery = usePaymentInvoice(memberId, paymentId, Boolean(isPaid));
 
-  // Khi BE xác nhận giao dịch chuyển sang trạng thái cuối (hoặc đổi từ FAILED -> PAID do late webhook),
-  // làm mới danh sách giao dịch, hóa đơn và cache Membership (['subscriptions']) mà không refetch thừa chính chi tiết vừa đọc.
+  // Làm mới danh sách, hóa đơn và gói đăng ký khi BE xác nhận một trạng thái cuối.
   useEffect(() => {
     if (!payment || payment.status === PaymentStatus.PENDING) return;
     if (lastSyncedStatusRef.current === payment.status) return;
@@ -162,9 +161,7 @@ function RealPaymentResult({
   const invoice = invoiceQuery.error ? undefined : invoiceQuery.data;
   const gateway = detectOnlineGateway(payment);
   const safeCheckoutUrl =
-    (gateway === 'PAYOS' || gateway === 'VNPAY') && isSafeCheckoutUrl(payment.checkoutUrl, gateway)
-      ? payment.checkoutUrl
-      : null;
+    gateway === 'PAYOS' && isSafeCheckoutUrl(payment.checkoutUrl) ? payment.checkoutUrl : null;
 
   if (payment.status === PaymentStatus.PAID) {
     return (
@@ -190,7 +187,11 @@ function RealPaymentResult({
         >
           Về trang tổng quan
         </Link>
-        <DownloadInvoicePdfButton paymentId={payment.id} invoiceNumber={invoice?.invoiceNumber} />
+        <DownloadInvoicePdfButton
+          key={payment.id}
+          paymentId={payment.id}
+          invoiceNumber={invoice?.invoiceNumber}
+        />
       </RealResultCard>
     );
   }
@@ -230,9 +231,8 @@ function RealPaymentResult({
             role="alert"
             className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
           >
-            Chưa xác định được cổng thanh toán cho giao dịch #{payment.id} (BE chưa cung cấp trường
-            provider). Tạm khóa mở lại qua PayOS; vui lòng kiểm tra lại trạng thái hoặc liên hệ quầy
-            lễ tân.
+            Chưa xác định được cổng thanh toán cho giao dịch #{payment.id}. Vui lòng kiểm tra lại
+            trạng thái hoặc liên hệ quầy lễ tân.
           </p>
         )}
         {canResumePayos && safeCheckoutUrl && !isPastExpectedExpiry && (

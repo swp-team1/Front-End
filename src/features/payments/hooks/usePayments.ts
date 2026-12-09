@@ -6,6 +6,7 @@ import type {
   CreateOnlineCheckoutRequestDto,
   PaymentItem,
   PaymentListQuery,
+  StaffPaymentFilters,
   SubscriptionResponseDto,
 } from '@/features/payments/types';
 
@@ -32,6 +33,12 @@ export const PAYMENT_QUERY_KEYS = {
   realInvoices: (memberId: number) => ['payments', 'api', 'invoices', memberId] as const,
   realPaymentInvoice: (memberId: number, paymentId: number) =>
     ['payments', 'api', 'invoice', memberId, paymentId] as const,
+  staffList: (viewerId: number, filters: StaffPaymentFilters, page: number) =>
+    ['payments', 'api', 'staff', viewerId, 'list', filters, page] as const,
+  staffDetail: (viewerId: number, paymentId: number) =>
+    ['payments', 'api', 'staff', viewerId, 'detail', paymentId] as const,
+  staffInvoice: (viewerId: number, paymentId: number) =>
+    ['payments', 'api', 'staff', viewerId, 'invoice', paymentId] as const,
 };
 
 // Chu kỳ đọc lại trạng thái giao dịch.
@@ -43,6 +50,14 @@ function isStillPending(payment: PaymentItem | undefined): boolean {
 
 // Lỗi "chưa hỗ trợ" / 403 / 404 không tự hết khi thử lại nên không retry
 const noRetry = { retry: false } as const;
+
+export function useStaffPayments(viewerId: number, filters: StaffPaymentFilters, page: number) {
+  return useQuery({
+    queryKey: PAYMENT_QUERY_KEYS.staffList(viewerId, filters, page),
+    queryFn: ({ signal }) => paymentsApi.listStaffPayments(filters, page, signal),
+    ...noRetry,
+  });
+}
 
 export function usePaymentsList(query: PaymentListQuery) {
   return useQuery({
@@ -109,12 +124,15 @@ export function useMyRealPayments(memberId: number) {
 export function useRealPaymentDetail(
   memberId: number,
   paymentId: number,
-  options?: { enabled?: boolean; pollWhilePending?: boolean },
+  options?: { enabled?: boolean; pollWhilePending?: boolean; scope?: 'staff' },
 ) {
   const enabled = options?.enabled ?? true;
   const pollWhilePending = options?.pollWhilePending ?? false;
   return useQuery({
-    queryKey: PAYMENT_QUERY_KEYS.realDetail(memberId, paymentId),
+    queryKey:
+      options?.scope === 'staff'
+        ? PAYMENT_QUERY_KEYS.staffDetail(memberId, paymentId)
+        : PAYMENT_QUERY_KEYS.realDetail(memberId, paymentId),
     staleTime: 0,
     enabled,
     queryFn: () => paymentsApi.getRealPaymentById(paymentId),
@@ -141,9 +159,17 @@ export function useMyInvoices(memberId: number) {
   });
 }
 
-export function usePaymentInvoice(memberId: number, paymentId: number, enabled: boolean) {
+export function usePaymentInvoice(
+  memberId: number,
+  paymentId: number,
+  enabled: boolean,
+  scope?: 'staff',
+) {
   return useQuery({
-    queryKey: PAYMENT_QUERY_KEYS.realPaymentInvoice(memberId, paymentId),
+    queryKey:
+      scope === 'staff'
+        ? PAYMENT_QUERY_KEYS.staffInvoice(memberId, paymentId)
+        : PAYMENT_QUERY_KEYS.realPaymentInvoice(memberId, paymentId),
     staleTime: 0,
     enabled,
     queryFn: () => paymentsApi.getInvoiceByPaymentId(paymentId),

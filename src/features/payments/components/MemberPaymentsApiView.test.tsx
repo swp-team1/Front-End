@@ -173,7 +173,11 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     await user.click(pdfButton);
     await waitFor(() => {
-      expect(downloadSpy).toHaveBeenCalledExactlyOnceWith(101, 'INV-000000000101.pdf');
+      expect(downloadSpy).toHaveBeenCalledExactlyOnceWith(
+        101,
+        'INV-000000000101.pdf',
+        expect.any(AbortSignal),
+      );
     });
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);

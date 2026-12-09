@@ -15,15 +15,6 @@ export function MockDataNotice() {
   );
 }
 
-export function PaymentsUnavailable() {
-  return (
-    <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5" role="status">
-      <h1 className="font-semibold text-slate-900">Thanh toán chưa khả dụng</h1>
-      <p className="text-sm text-slate-600">Giao diện thanh toán chưa tích hợp API.</p>
-    </section>
-  );
-}
-
 /** Hiện lỗi tải dữ liệu hoặc thao tác thanh toán. */
 export function PaymentErrorState({ error }: { error: Error }) {
   return (
