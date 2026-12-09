@@ -1,6 +1,7 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Download } from 'lucide-react';
-import { PaymentStatus } from '@/shared/constants/enums';
+import { Link } from 'react-router-dom';
+import { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import { paymentCheckoutPath, paymentSubscriptionCheckoutPath } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { cn } from '@/shared/utils/cn';
 import { formatCurrencyVND, formatDateTimeVN, formatLocalDate } from '@/shared/utils/format';
@@ -12,9 +13,15 @@ import {
   usePaymentInvoice,
   useRealPaymentDetail,
 } from '@/features/payments/hooks/usePayments';
-import { PAYMENT_METHOD_LABELS, SUBSCRIPTION_STATUS_META } from '@/features/payments/paymentStatus';
+import { SUBSCRIPTION_STATUS_META } from '@/features/payments/paymentStatus';
+import {
+  detectOnlineGateway,
+  findBlockingFailedOnlinePayment,
+  getRealPaymentMethodLabel,
+} from '@/features/payments/payosCheckout';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
-import { NotSupportedTag, PaymentErrorState } from '@/features/payments/components/PaymentNotices';
+import { DownloadInvoicePdfButton } from '@/features/payments/components/DownloadInvoicePdfButton';
+import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
 import type { SubscriptionResponseDto } from '@/features/payments/types';
 
 /**
@@ -37,6 +44,32 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
   const subscriptionsById = useMemo(
     () => new Map<number, SubscriptionResponseDto>(subscriptions.map((sub) => [sub.id, sub])),
     [subscriptions],
+  );
+
+  const pendingSubscription = useMemo(
+    () => subscriptions.find((sub) => sub.status === SubscriptionStatus.PENDING_PAYMENT),
+    [subscriptions],
+  );
+  const pendingSubOnlinePayment = useMemo(
+    () =>
+      pendingSubscription
+        ? payments.find(
+            (p) =>
+              p.subscriptionId === pendingSubscription.id &&
+              p.status === PaymentStatus.PENDING &&
+              p.method === PaymentMethod.ONLINE,
+          )
+        : undefined,
+    [payments, pendingSubscription],
+  );
+  const pendingSubBlockingFailedOnline = useMemo(
+    () =>
+      pendingSubscription
+        ? findBlockingFailedOnlinePayment(
+            payments.filter((p) => p.subscriptionId === pendingSubscription.id),
+          )
+        : null,
+    [payments, pendingSubscription],
   );
 
   const defaultPaymentId = paymentsQuery.error ? null : (payments[0]?.id ?? null);
@@ -78,6 +111,57 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
           }
           onRetry={() => void subscriptionsQuery.refetch()}
         />
+      )}
+
+      {pendingSubscription && (
+        <section
+          aria-label="Gói đăng ký chờ thanh toán"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3"
+        >
+          <div className="space-y-0.5 text-sm">
+            <p className="font-semibold text-amber-950">
+              Gói đang chờ thanh toán: {pendingSubscription.membershipPackageName}
+            </p>
+            <p className="text-xs text-amber-900 tabular-nums">
+              Mã đăng ký #{pendingSubscription.id} · {formatCurrencyVND(pendingSubscription.price)}{' '}
+              · {formatLocalDate(pendingSubscription.startDate)} –{' '}
+              {formatLocalDate(pendingSubscription.endDate)}
+            </p>
+          </div>
+          {pendingSubOnlinePayment && detectOnlineGateway(pendingSubOnlinePayment) === 'VNPAY' ? (
+            <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
+              Đang chờ qua VNPAY (chưa hỗ trợ Phase 2)
+            </span>
+          ) : pendingSubOnlinePayment ? (
+            <Link
+              to={paymentCheckoutPath(pendingSubOnlinePayment.id)}
+              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            >
+              Tiếp tục thanh toán
+            </Link>
+          ) : pendingSubBlockingFailedOnline ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
+                Tạm khóa tạo PayOS mới — cần đối soát giao dịch #{pendingSubBlockingFailedOnline.id}
+              </span>
+              <button
+                type="button"
+                onClick={() => selectPayment(pendingSubBlockingFailedOnline.id)}
+                className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                Xem giao dịch #{pendingSubBlockingFailedOnline.id}
+              </button>
+            </div>
+          ) : (
+            <Link
+              to={paymentSubscriptionCheckoutPath(pendingSubscription.id)}
+              state={{ from: 'payments', subscription: pendingSubscription }}
+              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            >
+              Thanh toán qua PayOS
+            </Link>
+          )}
+        </section>
       )}
 
       <div
@@ -168,7 +252,7 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
                         {formatCurrencyVND(payment.amount)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-slate-700">
-                        {PAYMENT_METHOD_LABELS[payment.method]}
+                        {getRealPaymentMethodLabel(payment)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
                         <PaymentStatusBadge payment={payment} />
@@ -351,21 +435,41 @@ function MemberPaymentDetailPanel({
           <dl className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm tabular-nums">
             <DetailRow label="Mã đăng ký" value={`#${detail.subscriptionId}`} />
             <DetailRow label="Số tiền" value={formatCurrencyVND(detail.amount)} />
-            <DetailRow label="Phương thức" value={PAYMENT_METHOD_LABELS[detail.method]} />
+            <DetailRow label="Phương thức" value={getRealPaymentMethodLabel(detail)} />
             <DetailRow label="Mã tham chiếu" value={detail.transactionReference ?? '—'} />
             <DetailRow label="Tạo lúc" value={formatDateTimeVN(detail.createdAt)} />
             <DetailRow
               label="Thanh toán lúc"
               value={detail.paidAt ? formatDateTimeVN(detail.paidAt) : '—'}
             />
+            {detail.expiresAt && (
+              <DetailRow label="Hạn thanh toán" value={formatDateTimeVN(detail.expiresAt)} />
+            )}
+            {detail.cancelledAt && (
+              <DetailRow label="Hủy lúc" value={formatDateTimeVN(detail.cancelledAt)} />
+            )}
+            {detail.failureReason && <DetailRow label="Lý do" value={detail.failureReason} />}
           </dl>
 
-          {detail.status === PaymentStatus.PENDING && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Giao dịch đang chờ xác nhận từ hệ thống. Chức năng thanh toán online trực tiếp chưa mở
-              ở giai đoạn này.
-            </p>
-          )}
+          {detail.status === PaymentStatus.PENDING &&
+            (detail.method === PaymentMethod.ONLINE ? (
+              detectOnlineGateway(detail) === 'VNPAY' ? (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Giao dịch đang chờ qua VNPAY. Hiện tại chỉ hỗ trợ tiếp tục thanh toán qua PayOS.
+                </p>
+              ) : (
+                <Link
+                  to={paymentCheckoutPath(detail.id)}
+                  className="inline-flex w-full items-center justify-center rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                >
+                  Tiếp tục thanh toán
+                </Link>
+              )
+            ) : (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Giao dịch đang chờ xác nhận từ hệ thống.
+              </p>
+            ))}
 
           {linkedSubscription && (
             <div className="space-y-2">
@@ -424,16 +528,10 @@ function MemberPaymentDetailPanel({
                     <DetailRow label="Tổng tiền" value={formatCurrencyVND(invoice.totalAmount)} />
                     <DetailRow label="Ngày phát hành" value={formatDateTimeVN(invoice.issuedAt)} />
                   </dl>
-                  <button
-                    type="button"
-                    disabled
-                    title="BE chỉ cung cấp dữ liệu hóa đơn JSON, chưa có API tải PDF"
-                    className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-2.5 text-sm text-slate-600"
-                  >
-                    <Download className="h-4 w-4" />
-                    Tải hóa đơn PDF
-                    <NotSupportedTag />
-                  </button>
+                  <DownloadInvoicePdfButton
+                    paymentId={detail.id}
+                    invoiceNumber={invoice.invoiceNumber}
+                  />
                 </>
               )}
             </div>

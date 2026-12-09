@@ -10,6 +10,7 @@ import {
   type PaymentCheckoutInfo,
   type PaymentItem,
   type PaymentListQuery,
+  type SubscriptionResponseDto,
 } from '@/features/payments/types';
 
 const MINUTE = 60 * 1000;
@@ -280,6 +281,63 @@ export async function mockFetchCheckout(
       expiresAt,
     },
   };
+}
+
+/**
+ * Tương thích route contract `/payments/subscriptions/:subscriptionId/checkout` ở chế độ mock:
+ * tìm thanh toán ONLINE của subscription thuộc member; nếu là subscription mock mới tạo từ
+ * module Membership thì khởi tạo giao dịch PENDING mô phỏng để chạy trọn luồng demo.
+ */
+export async function mockFetchCheckoutBySubscription(
+  subscriptionId: number,
+  memberId: number,
+  subscriptionSnapshot?: SubscriptionResponseDto,
+): Promise<ApiResponse<PaymentCheckoutInfo>> {
+  await delay(100);
+  const all = currentPayments();
+  const existing = all.find(
+    (p) =>
+      p.subscriptionId === subscriptionId &&
+      p.memberId === memberId &&
+      p.method === PaymentMethod.ONLINE,
+  );
+  if (existing) {
+    return mockFetchCheckout(existing.id, memberId);
+  }
+
+  if (!subscriptionSnapshot || subscriptionSnapshot.id !== subscriptionId) {
+    throw new ApiClientError(404, 'Không tìm thấy gói đăng ký chờ thanh toán');
+  }
+
+  const nextId = all.reduce((max, item) => Math.max(max, item.id), 9000) + 1;
+  const startDate = subscriptionSnapshot.startDate;
+  const endDate = subscriptionSnapshot.endDate;
+  const startMs = Date.parse(`${startDate}T00:00:00Z`);
+  const endMs = Date.parse(`${endDate}T00:00:00Z`);
+  const durationDays =
+    Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
+      ? Math.round((endMs - startMs) / (24 * 60 * 60 * 1000)) + 1
+      : 30;
+
+  const created: PaymentItem = {
+    id: nextId,
+    subscriptionId,
+    memberId,
+    memberName: 'Phạm Văn Học Viên',
+    memberEmail: 'member@sportcenter.vn',
+    packageName: subscriptionSnapshot.membershipPackageName,
+    amount: subscriptionSnapshot.price,
+    method: PaymentMethod.ONLINE,
+    status: PaymentStatus.PENDING,
+    orderCode: String(nextId),
+    transactionReference: null,
+    receivedByName: null,
+    createdAt: new Date().toISOString(),
+    paidAt: null,
+  };
+  mockPayments = [created, ...mockPayments];
+  mockSubscriptions.set(subscriptionId, { durationDays, startDate, endDate });
+  return mockFetchCheckout(created.id, memberId);
 }
 
 export async function mockCancelPayment(

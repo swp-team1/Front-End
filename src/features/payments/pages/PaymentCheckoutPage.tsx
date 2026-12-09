@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Clock, QrCode } from 'lucide-react';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { PaymentStatus } from '@/shared/constants/enums';
@@ -8,16 +8,19 @@ import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
 import {
   useCancelPayment,
   usePaymentCheckout,
+  usePaymentCheckoutBySubscription,
   useSimulatePayment,
 } from '@/features/payments/hooks/usePayments';
 import { getPaymentDisplayState } from '@/features/payments/paymentStatus';
+import { parsePaymentCheckoutState } from '@/features/payments/payosCheckout';
 import { PaymentPageShell } from '@/features/payments/components/PaymentPageShell';
+import { RealPayosCheckout } from '@/features/payments/components/RealPayosCheckout';
+import { MockDataNotice, PaymentErrorState } from '@/features/payments/components/PaymentNotices';
 import {
-  MockDataNotice,
-  PaymentErrorState,
-  PaymentsUnavailable,
-} from '@/features/payments/components/PaymentNotices';
-import { MockPaymentUiState, type PaymentCheckoutInfo } from '@/features/payments/types';
+  MockPaymentUiState,
+  type PaymentCheckoutInfo,
+  type SubscriptionResponseDto,
+} from '@/features/payments/types';
 
 function useSecondsLeft(expiresAt: string | undefined): number {
   const deadline = expiresAt ? Date.parse(expiresAt) : NaN;
@@ -41,35 +44,123 @@ function formatCountdown(seconds: number): string {
   return `${mm}:${ss}`;
 }
 
-export function PaymentCheckoutPage({ memberId }: { memberId: number }) {
-  const paymentId = parsePaymentId(useParams().paymentId);
+export function PaymentCheckoutPage({
+  memberId,
+  entry = 'payment',
+}: {
+  memberId: number;
+  entry?: 'payment' | 'subscription';
+}) {
+  const params = useParams();
+  const location = useLocation();
+  const navState = parsePaymentCheckoutState(location.state);
+
+  const paymentId = entry === 'payment' ? parsePaymentId(params.paymentId) : null;
+  const subscriptionId = entry === 'subscription' ? parsePaymentId(params.subscriptionId) : null;
+  const backTarget = navState.from === 'memberships' ? ROUTES.MEMBERSHIPS : ROUTES.PAYMENTS;
+  const backLabel = navState.from === 'memberships' ? 'Về gói thành viên' : 'Về trang thanh toán';
+
+  const invalidId = entry === 'payment' ? paymentId === null : subscriptionId === null;
 
   return (
     <PaymentPageShell
       action={
         <Link
-          to={ROUTES.PAYMENTS}
+          to={backTarget}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
         >
           <ArrowLeft className="h-4 w-4" />
-          Về trang thanh toán
+          {backLabel}
         </Link>
       }
     >
-      {!USE_MOCK_API ? (
-        <PaymentsUnavailable />
-      ) : paymentId === null ? (
+      {invalidId ? (
         <section className="space-y-3" aria-labelledby="checkout-error-heading">
           <h1 id="checkout-error-heading" className="text-xl font-bold text-slate-900">
             Không thể mở phiên thanh toán
           </h1>
-          <PaymentErrorState error={new Error('Mã thanh toán không hợp lệ.')} />
+          <PaymentErrorState
+            error={
+              new Error(
+                entry === 'subscription'
+                  ? 'Mã gói đăng ký không hợp lệ.'
+                  : 'Mã thanh toán không hợp lệ.',
+              )
+            }
+          />
         </section>
+      ) : !USE_MOCK_API ? (
+        entry === 'subscription' && subscriptionId !== null ? (
+          <RealPayosCheckout
+            key={`sub-${subscriptionId}`}
+            entry="subscription"
+            memberId={memberId}
+            subscriptionId={subscriptionId}
+            subscriptionSnapshot={navState.subscription}
+          />
+        ) : (
+          <RealPayosCheckout
+            key={`pay-${paymentId!}`}
+            entry="payment"
+            memberId={memberId}
+            paymentId={paymentId!}
+          />
+        )
+      ) : entry === 'subscription' && subscriptionId !== null ? (
+        <MockSubscriptionCheckout
+          key={`mock-sub-${subscriptionId}`}
+          subscriptionId={subscriptionId}
+          memberId={memberId}
+          subscriptionSnapshot={navState.subscription}
+        />
       ) : (
-        <MockCheckout key={paymentId} paymentId={paymentId} memberId={memberId} />
+        <MockCheckout key={paymentId!} paymentId={paymentId!} memberId={memberId} />
       )}
     </PaymentPageShell>
   );
+}
+
+function MockSubscriptionCheckout({
+  subscriptionId,
+  memberId,
+  subscriptionSnapshot,
+}: {
+  subscriptionId: number;
+  memberId: number;
+  subscriptionSnapshot?: SubscriptionResponseDto;
+}) {
+  const checkoutQuery = usePaymentCheckoutBySubscription(
+    subscriptionId,
+    memberId,
+    subscriptionSnapshot,
+  );
+
+  if (checkoutQuery.error) {
+    return (
+      <>
+        <MockDataNotice />
+        <section className="space-y-3" aria-labelledby="checkout-sub-load-error-heading">
+          <h1 id="checkout-sub-load-error-heading" className="text-xl font-bold text-slate-900">
+            Không thể tải phiên thanh toán
+          </h1>
+          <PaymentErrorState error={checkoutQuery.error} />
+        </section>
+      </>
+    );
+  }
+
+  if (!checkoutQuery.isFetchedAfterMount || !checkoutQuery.data) {
+    return (
+      <>
+        <MockDataNotice />
+        <p role="status" aria-live="polite" className="text-sm text-slate-600">
+          Đang tải thanh toán…
+        </p>
+      </>
+    );
+  }
+
+  return <MockCheckout paymentId={checkoutQuery.data.payment.id} memberId={memberId} />;
 }
 
 function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: number }) {

@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { router } from '@/app/router';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
-import { AccountStatus, UserRole } from '@/shared/constants/enums';
+import {
+  AccountStatus,
+  PaymentMethod,
+  PaymentStatus,
+  SubscriptionStatus,
+  UserRole,
+} from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 
 vi.hoisted(() => {
@@ -44,9 +50,10 @@ function renderAt(path: string, role?: UserRole) {
 }
 
 const memberOnlyRoutes = [
+  '/payments/subscriptions/501/checkout',
   '/payments/checkout/9001',
-  '/payments/return?paymentId=9001',
-  '/payments/cancel?paymentId=9001',
+  '/payments/return?orderCode=9001',
+  '/payments/cancel?orderCode=9001',
 ];
 
 describe('các route thanh toán ở chế độ API thật', () => {
@@ -55,9 +62,10 @@ describe('các route thanh toán ở chế độ API thật', () => {
 
   it.each([
     ['/payments', ROUTES.PAYMENTS],
+    ['/payments/subscriptions/501/checkout', ROUTES.PAYMENT_SUBSCRIPTION_CHECKOUT],
     ['/payments/checkout/9001', ROUTES.PAYMENT_CHECKOUT],
-    ['/payments/return?paymentId=9001', ROUTES.PAYMENT_RETURN],
-    ['/payments/cancel?paymentId=9001', ROUTES.PAYMENT_CANCEL],
+    ['/payments/return?orderCode=9001', ROUTES.PAYMENT_RETURN],
+    ['/payments/cancel?orderCode=9001', ROUTES.PAYMENT_CANCEL],
     [ROUTES.USERS, ROUTES.USERS],
   ])('phân giải %s đúng route', (url, route) => {
     expect(matchRoutes(router.routes, url)?.at(-1)?.route.path).toBe(route);
@@ -101,15 +109,43 @@ describe('các route thanh toán ở chế độ API thật', () => {
   });
 
   it.each(memberOnlyRoutes)(
-    'Member vào %s mà không tải mock hoặc hiện nút mô phỏng',
+    'Member vào %s dùng API thật Phase 2, không tải mock hoặc hiện công cụ mô phỏng/nút hủy giả',
     async (url) => {
       const getCheckout = vi.spyOn(paymentsApi, 'getCheckout');
       const getById = vi.spyOn(paymentsApi, 'getById');
+      vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([
+        {
+          id: 501,
+          membershipPackageId: 10,
+          membershipPackageName: 'Gói Quý Pro',
+          status: SubscriptionStatus.PENDING_PAYMENT,
+          price: 1_950_000,
+          startDate: '2026-12-08',
+          endDate: '2027-03-07',
+          remainingSessions: null,
+        },
+      ]);
+      vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue([]);
+      vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue({
+        id: 9001,
+        subscriptionId: 501,
+        memberId: 4,
+        memberName: 'Nguyễn Minh Quân',
+        amount: 1_950_000,
+        method: PaymentMethod.ONLINE,
+        status: PaymentStatus.PENDING,
+        transactionReference: 'payos-link-9001',
+        checkoutUrl: 'https://pay.payos.vn/web/payos-link-9001',
+        paidAt: null,
+        createdAt: '2026-12-08T04:00:00Z',
+        expiresAt: null,
+        cancelledAt: null,
+        failureReason: null,
+      });
+
       renderAt(url, UserRole.MEMBER);
-      expect(
-        await screen.findByText('Giao diện thanh toán chưa tích hợp API.'),
-      ).toBeInTheDocument();
-      expect(screen.queryByText(/Công cụ mock|VietQR/)).toBeNull();
+      expect(await screen.findByText(/Gói Quý Pro/)).toBeInTheDocument();
+      expect(screen.queryByText(/Công cụ mock|Minh họa vị trí mã VietQR|Hết hạn sau/)).toBeNull();
       expect(screen.queryByRole('button', { name: /Giả lập|Hủy thanh toán/ })).toBeNull();
       expect(getCheckout).not.toHaveBeenCalled();
       expect(getById).not.toHaveBeenCalled();

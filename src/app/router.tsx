@@ -255,6 +255,14 @@ export const router = createBrowserRouter([
       },
       // Trang checkout / kết quả PayOS: không dùng sidebar, chỉ Member (người tự trả tiền online)
       {
+        path: ROUTES.PAYMENT_SUBSCRIPTION_CHECKOUT,
+        element: (
+          <RoleGuard allowedRoles={[UserRole.MEMBER]}>
+            <MemberPaymentRoute page="subscription-checkout" />
+          </RoleGuard>
+        ),
+      },
+      {
         path: ROUTES.PAYMENT_CHECKOUT,
         element: (
           <RoleGuard allowedRoles={[UserRole.MEMBER]}>

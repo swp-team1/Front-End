@@ -8,13 +8,19 @@ export function PaymentsRoute() {
   return user ? <PaymentsPage viewer={user} /> : null;
 }
 
-export function MemberPaymentRoute({ page }: { page: 'checkout' | 'return' | 'cancel' }) {
+export function MemberPaymentRoute({
+  page,
+}: {
+  page: 'subscription-checkout' | 'checkout' | 'return' | 'cancel';
+}) {
   const memberId = useAuthStore((state) => state.user?.id);
   if (memberId === undefined) return null;
 
-  return page === 'checkout' ? (
-    <PaymentCheckoutPage key={memberId} memberId={memberId} />
-  ) : (
-    <PaymentResultPage key={memberId} source={page} memberId={memberId} />
-  );
+  if (page === 'subscription-checkout') {
+    return <PaymentCheckoutPage key={memberId} memberId={memberId} entry="subscription" />;
+  }
+  if (page === 'checkout') {
+    return <PaymentCheckoutPage key={memberId} memberId={memberId} entry="payment" />;
+  }
+  return <PaymentResultPage key={memberId} source={page} memberId={memberId} />;
 }

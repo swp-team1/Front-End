@@ -3,11 +3,12 @@ import { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/const
 import { ApiClientError } from '@/shared/types/api';
 
 const mockGet = vi.fn();
+const mockPost = vi.fn();
 
 // Giả lập chạy với BE thật (VITE_USE_MOCK=false)
 vi.mock('@/shared/api/httpClient', () => ({
   USE_MOCK_API: false,
-  httpClient: { get: mockGet },
+  httpClient: { get: mockGet, post: mockPost },
   unwrapApiResponse: <T>(response: { data: T }) => response.data,
 }));
 
@@ -15,7 +16,7 @@ vi.mock('@/mocks/paymentsMock', () => {
   throw new Error('Mock Payments must not be loaded in API mode');
 });
 
-const { paymentsApi, PAYMENTS_NOT_SUPPORTED_CODE } =
+const { paymentsApi, extractPdfFilename, PAYMENTS_NOT_SUPPORTED_CODE } =
   await import('@/features/payments/api/paymentsApi');
 const { getPaymentDisplayState, FILTERABLE_PAYMENT_STATES } =
   await import('@/features/payments/paymentStatus');
@@ -24,6 +25,7 @@ const { MockPaymentUiState } = await import('@/features/payments/types');
 describe('payments khi chạy API thật', () => {
   afterEach(() => {
     mockGet.mockReset();
+    mockPost.mockReset();
   });
 
   it('gọi đúng 5 endpoint đọc Phase 1 của Member và map DTO chính xác theo BE', async () => {
@@ -36,6 +38,8 @@ describe('payments khi chạy API thật', () => {
             {
               id: 42,
               subscriptionId: 11,
+              memberId: 4,
+              memberName: 'Nguyễn Minh Quân',
               amount: 1_200_000,
               paymentMethod: PaymentMethod.BANK_TRANSFER,
               status: PaymentStatus.PAID,
@@ -43,6 +47,9 @@ describe('payments khi chạy API thật', () => {
               checkoutUrl: null,
               paidAt: '2026-12-08T02:00:00Z',
               createdAt: '2026-12-08T01:55:00Z',
+              expiresAt: null,
+              cancelledAt: null,
+              failureReason: null,
             },
           ],
         },
@@ -54,6 +61,8 @@ describe('payments khi chạy API thật', () => {
           data: {
             id: 42,
             subscriptionId: 11,
+            memberId: 4,
+            memberName: 'Nguyễn Minh Quân',
             amount: 1_200_000,
             paymentMethod: PaymentMethod.ONLINE,
             status: PaymentStatus.PENDING,
@@ -61,6 +70,9 @@ describe('payments khi chạy API thật', () => {
             checkoutUrl: 'https://stub.local/pay/42',
             paidAt: null,
             createdAt: '2026-12-08T01:55:00Z',
+            expiresAt: '2026-12-08T02:10:00Z',
+            cancelledAt: null,
+            failureReason: null,
           },
         },
       })
@@ -119,6 +131,8 @@ describe('payments khi chạy API thật', () => {
       {
         id: 42,
         subscriptionId: 11,
+        memberId: 4,
+        memberName: 'Nguyễn Minh Quân',
         amount: 1_200_000,
         method: PaymentMethod.BANK_TRANSFER,
         status: PaymentStatus.PAID,
@@ -126,6 +140,9 @@ describe('payments khi chạy API thật', () => {
         checkoutUrl: null,
         paidAt: '2026-12-08T02:00:00Z',
         createdAt: '2026-12-08T01:55:00Z',
+        expiresAt: null,
+        cancelledAt: null,
+        failureReason: null,
       },
     ]);
 
@@ -133,6 +150,7 @@ describe('payments khi chạy API thật', () => {
     expect(mockGet).toHaveBeenNthCalledWith(2, '/api/v1/payments/42');
     expect(detail.method).toBe(PaymentMethod.ONLINE);
     expect(detail.checkoutUrl).toBe('https://stub.local/pay/42');
+    expect(detail.expiresAt).toBe('2026-12-08T02:10:00Z');
 
     const subs = await paymentsApi.listMySubscriptions();
     expect(mockGet).toHaveBeenNthCalledWith(3, '/api/v1/subscriptions/me');
@@ -148,6 +166,119 @@ describe('payments khi chạy API thật', () => {
     expect(invoice.paymentId).toBe(42);
   });
 
+  it('gọi POST /api/v1/payments/online/checkout đúng contract Phase 2 và map PaymentResponseDto', async () => {
+    mockPost.mockResolvedValueOnce({
+      data: {
+        code: 201,
+        message: 'Checkout created successfully',
+        data: {
+          id: 55,
+          subscriptionId: 11,
+          memberId: 4,
+          memberName: 'Nguyễn Minh Quân',
+          amount: 1_200_000,
+          paymentMethod: PaymentMethod.ONLINE,
+          status: PaymentStatus.PENDING,
+          transactionReference: 'payos-link-55',
+          checkoutUrl: 'https://pay.payos.vn/web/payos-link-55',
+          paidAt: null,
+          createdAt: '2026-12-08T04:00:00Z',
+          expiresAt: '2026-12-08T04:15:00Z',
+          cancelledAt: null,
+          failureReason: null,
+        },
+      },
+    });
+
+    const result = await paymentsApi.createPayosCheckout({
+      subscriptionId: 11,
+      idempotencyKey: 'payos-sub-11-attempt-1',
+    });
+    expect(mockPost).toHaveBeenCalledExactlyOnceWith('/api/v1/payments/online/checkout', {
+      subscriptionId: 11,
+      idempotencyKey: 'payos-sub-11-attempt-1',
+    });
+    expect(result).toEqual({
+      id: 55,
+      subscriptionId: 11,
+      memberId: 4,
+      memberName: 'Nguyễn Minh Quân',
+      amount: 1_200_000,
+      method: PaymentMethod.ONLINE,
+      status: PaymentStatus.PENDING,
+      transactionReference: 'payos-link-55',
+      checkoutUrl: 'https://pay.payos.vn/web/payos-link-55',
+      paidAt: null,
+      createdAt: '2026-12-08T04:00:00Z',
+      expiresAt: '2026-12-08T04:15:00Z',
+      cancelledAt: null,
+      failureReason: null,
+    });
+  });
+
+  it('tải hóa đơn PDF thật qua GET /api/v1/invoices/payments/{id}/export và xử lý tên tệp an toàn', async () => {
+    const pdfBlob = new Blob(['%PDF-1.4 sample'], { type: 'application/pdf' });
+    mockGet.mockResolvedValueOnce({
+      data: pdfBlob,
+      headers: {
+        'content-type': 'application/pdf',
+        'content-disposition': 'attachment; filename="INV-000000000042.pdf"',
+      },
+    });
+
+    const downloaded = await paymentsApi.downloadInvoicePdfByPayment(42);
+    expect(mockGet).toHaveBeenCalledWith('/api/v1/invoices/payments/42/export', {
+      responseType: 'blob',
+      headers: { Accept: 'application/pdf' },
+    });
+    expect(downloaded.blob).toBe(pdfBlob);
+    expect(downloaded.filename).toBe('INV-000000000042.pdf');
+    expect(extractPdfFilename('attachment; filename="../../evil.pdf"', 'fallback.pdf')).toBe(
+      '....evil.pdf',
+    );
+
+    mockGet.mockResolvedValueOnce({
+      data: new Blob(['<html>error</html>'], { type: 'text/html' }),
+      headers: { 'content-type': 'text/html' },
+    });
+    await expect(paymentsApi.downloadInvoicePdfByPayment(42)).rejects.toMatchObject({
+      code: 502,
+    });
+  });
+
+  it('chuẩn bị sẵn API cancelRealPayment đúng contract BE d2f6a39 (POST /api/v1/payments/{id}/cancel)', async () => {
+    mockPost.mockResolvedValueOnce({
+      data: {
+        code: 200,
+        message: 'Payment cancelled',
+        data: {
+          id: 55,
+          subscriptionId: 11,
+          memberId: 4,
+          memberName: 'Nguyễn Minh Quân',
+          amount: 1_200_000,
+          paymentMethod: PaymentMethod.ONLINE,
+          status: PaymentStatus.FAILED,
+          transactionReference: 'payos-link-55',
+          checkoutUrl: 'https://pay.payos.vn/web/payos-link-55',
+          paidAt: null,
+          createdAt: '2026-12-08T04:00:00Z',
+          expiresAt: '2026-12-08T04:15:00Z',
+          cancelledAt: '2026-12-08T04:03:00Z',
+          failureReason: 'Member cancelled',
+        },
+      },
+    });
+
+    const cancelled = await paymentsApi.cancelRealPayment(55, { reason: 'Member cancelled' });
+    expect(mockPost).toHaveBeenCalledExactlyOnceWith('/api/v1/payments/55/cancel', {
+      reason: 'Member cancelled',
+    });
+    expect(cancelled.status).toBe(PaymentStatus.FAILED);
+    expect(cancelled.cancelledAt).toBe('2026-12-08T04:03:00Z');
+    expect(cancelled.failureReason).toBe('Member cancelled');
+  });
+
   it('báo 501 cho danh sách staff và các thao tác mock-only chưa có contract thật', async () => {
     const error = await paymentsApi.list({}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiClientError);
@@ -158,6 +289,7 @@ describe('payments khi chạy API thật', () => {
       paymentsApi.listMine(4),
       paymentsApi.getById(9001, 4),
       paymentsApi.getCheckout(9001, 4),
+      paymentsApi.getCheckoutBySubscription(501, 4),
       paymentsApi.cancel(9001, 4),
       paymentsApi.simulate(9001, 4, 'PAID'),
     ];
