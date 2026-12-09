@@ -80,7 +80,7 @@ export function getRealPaymentMethodLabel(
  * - Xác định theo (subscriptionId, attempt) dựa trên số lượt ONLINE đã FAILED của subscription.
  * - Cùng một subscription đang chờ thanh toán → F5, double-click, mở nhiều tab hoặc retry sau 502/timeout
  *   đều gửi chính xác CÙNG một idempotencyKey để BE replay/recover thay vì trả 409 hoặc tạo đơn trùng.
- * - Khi lượt trước chuyển sang FAILED, attempt tăng thêm 1 để tạo giao dịch mới hợp lệ.
+ * - Giữ số lượt cũ trong công thức để có thể tìm lại key của các giao dịch đang chờ.
  */
 export function buildPayosIdempotencyKey(
   subscriptionId: number,

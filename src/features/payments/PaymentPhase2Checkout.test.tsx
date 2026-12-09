@@ -437,7 +437,11 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     expect(pdfButton).toBeEnabled();
     await user.click(pdfButton);
     await waitFor(() => {
-      expect(downloadSpy).toHaveBeenCalledExactlyOnceWith(806, 'INV-000000000806.pdf');
+      expect(downloadSpy).toHaveBeenCalledExactlyOnceWith(
+        806,
+        'INV-000000000806.pdf',
+        expect.any(AbortSignal),
+      );
     });
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);

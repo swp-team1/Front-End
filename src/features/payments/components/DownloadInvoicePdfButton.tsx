@@ -1,22 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
 import { ApiClientError } from '@/shared/types/api';
 
-function triggerBrowserPdfDownload(blob: Blob, filename: string) {
-  const objectUrl = URL.createObjectURL(blob);
-  try {
-    const link = document.createElement('a');
-    link.href = objectUrl;
-    link.download = filename;
-    link.rel = 'noopener noreferrer';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
-}
+import { downloadPaymentFile } from '@/features/payments/downloadPaymentFile';
 
 export function DownloadInvoicePdfButton({
   paymentId,
@@ -27,9 +14,21 @@ export function DownloadInvoicePdfButton({
 }) {
   const [isDownloading, setIsDownloading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const activeDownload = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setIsDownloading(false);
+    setErrorMessage(null);
+    return () => {
+      activeDownload.current?.abort();
+      activeDownload.current = null;
+    };
+  }, [paymentId]);
 
   async function handleDownload() {
-    if (isDownloading) return;
+    if (activeDownload.current) return;
+    const request = new AbortController();
+    activeDownload.current = request;
     setIsDownloading(true);
     setErrorMessage(null);
     try {
@@ -39,9 +38,11 @@ export function DownloadInvoicePdfButton({
       const { blob, filename } = await paymentsApi.downloadInvoicePdfByPayment(
         paymentId,
         fallbackName,
+        request.signal,
       );
-      triggerBrowserPdfDownload(blob, filename);
+      if (!request.signal.aborted) downloadPaymentFile(blob, filename);
     } catch (error) {
+      if (request.signal.aborted) return;
       if (error instanceof ApiClientError && error.code === 404) {
         setErrorMessage('Chưa tìm thấy tệp hóa đơn PDF cho giao dịch này.');
       } else if (error instanceof Error) {
@@ -50,7 +51,8 @@ export function DownloadInvoicePdfButton({
         setErrorMessage('Không thể tải hóa đơn PDF. Vui lòng thử lại.');
       }
     } finally {
-      setIsDownloading(false);
+      if (activeDownload.current === request) activeDownload.current = null;
+      if (!request.signal.aborted) setIsDownloading(false);
     }
   }
 
