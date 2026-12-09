@@ -1,0 +1,166 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { UserRole } from '@/shared/constants/enums';
+import { ROUTES } from '@/shared/constants/routes';
+import { resetMembershipsMock } from '@/mocks/membershipsMock';
+import { membershipsApi } from '@/features/memberships/api/membershipsApi';
+import { MembershipsPage } from '@/features/memberships/pages/MembershipsPage';
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_USE_MOCK', 'true');
+});
+
+function LocationEcho() {
+  const location = useLocation();
+  return (
+    <div data-testid="location-echo">
+      <span data-testid="location-path">{location.pathname}</span>
+      <span data-testid="location-state">{JSON.stringify(location.state)}</span>
+    </div>
+  );
+}
+
+function renderMemberships(viewer: { id: number; role: UserRole }) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[ROUTES.MEMBERSHIPS]}>
+        <Routes>
+          <Route path={ROUTES.MEMBERSHIPS} element={<MembershipsPage viewer={viewer} />} />
+          <Route path={ROUTES.PAYMENT_SUBSCRIPTION_CHECKOUT} element={<LocationEcho />} />
+          <Route path={ROUTES.PAYMENTS} element={<LocationEcho />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('MembershipsPage', () => {
+  beforeEach(() => {
+    resetMembershipsMock();
+    vi.restoreAllMocks();
+  });
+
+  it('Manager xem đủ gói đang mở bán và tạm ngưng, tạo gói mới và xóa mềm thành công', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    renderMemberships({ id: 1, role: UserRole.MANAGER });
+
+    expect(await screen.findByText('Gói Tháng Cơ bản (30 ngày)')).toBeInTheDocument();
+    expect(screen.getByText('Gói Khuyến mãi Hè (Tạm ngưng)')).toBeInTheDocument();
+
+    // Tạo gói mới
+    await user.click(screen.getByRole('button', { name: /Tạo gói mới/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Tên gói thành viên/i), 'Gói 6 Tháng Bạc');
+    await user.type(screen.getByLabelText(/Giá gói \(VND\)/i), '3600000');
+    const durationInput = screen.getByLabelText(/Thời hạn \(ngày\)/i);
+    await user.clear(durationInput);
+    await user.type(durationInput, '180');
+    await user.click(screen.getByRole('button', { name: 'Tạo gói tập' }));
+
+    expect(await screen.findByText('Gói 6 Tháng Bạc')).toBeInTheDocument();
+    expect(screen.getByText(/Đã tạo gói thành viên "Gói 6 Tháng Bạc"/i)).toBeInTheDocument();
+
+    // Xóa mềm gói vừa tạo
+    const deleteButtons = screen.getAllByRole('button', { name: 'Xóa' });
+    await user.click(deleteButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/Đã xóa gói/i);
+    });
+  });
+
+  it('Member đã có PENDING_PAYMENT (#501) → tái sử dụng ID chuyển thẳng sang checkout, không gọi POST tạo mới', async () => {
+    const user = userEvent.setup();
+    const createSpy = vi.spyOn(membershipsApi, 'createMySubscription');
+
+    renderMemberships({ id: 4, role: UserRole.MEMBER });
+
+    expect(await screen.findByText(/Bạn đang có gói chờ thanh toán \(#501\)/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
+
+    expect(await screen.findByTestId('location-path')).toHaveTextContent(
+      '/payments/subscriptions/501/checkout',
+    );
+    expect(screen.getByTestId('location-state')).toHaveTextContent('"from":"memberships"');
+    expect(screen.getByTestId('location-state')).toHaveTextContent('"id":501');
+    expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  it('Member chưa có PENDING_PAYMENT → mua gói mới và gia hạn đều điều hướng đúng contract checkout', async () => {
+    const user = userEvent.setup();
+
+    // Member 101 có gói ACTIVE (#502), chưa có PENDING_PAYMENT
+    const { unmount } = renderMemberships({ id: 101, role: UserRole.MEMBER });
+
+    expect(await screen.findByText('Mã gói #502')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Gia hạn' }));
+
+    expect(await screen.findByTestId('location-path')).toHaveTextContent(
+      '/payments/subscriptions/510/checkout',
+    );
+    expect(screen.getByTestId('location-state')).toHaveTextContent('"from":"memberships"');
+    expect(screen.getByTestId('location-state')).toHaveTextContent('"id":510');
+
+    unmount();
+
+    // Reset mock và kiểm tra luồng mua gói mới cho Member 102 (chỉ có gói EXPIRED)
+    resetMembershipsMock();
+    renderMemberships({ id: 102, role: UserRole.MEMBER });
+
+    const buyButtons = await screen.findAllByRole('button', { name: /Mua gói ngay/i });
+    await user.click(buyButtons[0]);
+
+    expect(await screen.findByTestId('location-path')).toHaveTextContent(
+      '/payments/subscriptions/510/checkout',
+    );
+  });
+
+  it('Lễ tân chỉ thấy giao diện đăng ký hộ tại quầy, tạo gói hộ Member và bàn giao sang /payments', async () => {
+    const user = userEvent.setup();
+
+    renderMemberships({ id: 3, role: UserRole.RECEPTIONIST });
+
+    expect(screen.queryByRole('button', { name: /Tạo gói mới/i })).not.toBeInTheDocument();
+
+    // Chọn Nguyễn Thảo Linh (chưa có PENDING_PAYMENT)
+    const memberBtn = await screen.findByRole('button', { name: /Nguyễn Thảo Linh/i });
+    await user.click(memberBtn);
+
+    expect(await screen.findByText(/Danh sách gói của Nguyễn Thảo Linh/i)).toBeInTheDocument();
+
+    const pkgSelect = screen.getByLabelText(/Chọn gói thành viên đang mở bán/i);
+    await user.selectOptions(pkgSelect, '1');
+    await user.click(screen.getByRole('button', { name: /Đăng ký hộ học viên/i }));
+
+    expect(await screen.findByText(/Đã tạo gói .* \(#510\) chờ thanh toán/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Sang Thanh toán & Hóa đơn/i }));
+
+    expect(await screen.findByTestId('location-path')).toHaveTextContent('/payments');
+    expect(screen.getByTestId('location-state')).toHaveTextContent('"memberId":101');
+    expect(screen.getByTestId('location-state')).toHaveTextContent('"id":510');
+  });
+
+  it('Lễ tân chọn học viên đã có PENDING_PAYMENT (#504) → cảnh báo và khóa tạo gói trùng', async () => {
+    const user = userEvent.setup();
+
+    renderMemberships({ id: 3, role: UserRole.RECEPTIONIST });
+
+    await user.click(await screen.findByRole('button', { name: /Phạm Quốc Bảo/i }));
+
+    expect(await screen.findByText(/Học viên đang có gói chờ thanh toán \(#504\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Đăng ký hộ học viên/i })).toBeDisabled();
+  });
+});
