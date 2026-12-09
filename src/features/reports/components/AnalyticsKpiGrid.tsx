@@ -1,4 +1,11 @@
-import { CalendarCheck, CircleDollarSign, Gauge, TrendingUp, Users } from 'lucide-react';
+import {
+  CalendarCheck,
+  CircleDollarSign,
+  Gauge,
+  TrendingDown,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
 import { formatCurrencyVND } from '@/shared/utils/format';
 import type { ReportPeriod, RevenueKpiSummary } from '@/features/reports/types';
 
@@ -13,8 +20,34 @@ const REVENUE_LABELS: Record<ReportPeriod, string> = {
   this_year: 'Doanh thu năm',
 };
 
-function formatGrowthPct(value: number): string {
-  return `+${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(value)}%`;
+function GrowthBadge({ value }: { value: number | null }) {
+  if (value === null) return null;
+
+  const formatted = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(
+    Math.abs(value),
+  );
+
+  if (value < 0) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
+        <TrendingDown className="h-3 w-3" />-{formatted}%
+      </span>
+    );
+  }
+
+  if (value === 0) {
+    return (
+      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+        0%
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+      <TrendingUp className="h-3 w-3" />+{formatted}%
+    </span>
+  );
 }
 
 export function AnalyticsKpiGrid({ kpi, period }: AnalyticsKpiGridProps) {
@@ -29,10 +62,7 @@ export function AnalyticsKpiGrid({ kpi, period }: AnalyticsKpiGridProps) {
           <p className="text-2xl font-bold tracking-tight text-slate-900">
             {new Intl.NumberFormat('vi-VN').format(kpi.totalActiveMembers)}
           </p>
-          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-            <TrendingUp className="h-3 w-3" />
-            {formatGrowthPct(kpi.activeMembersGrowthPct)}
-          </span>
+          <GrowthBadge value={kpi.activeMembersGrowthPct} />
         </div>
       </div>
 
@@ -45,10 +75,13 @@ export function AnalyticsKpiGrid({ kpi, period }: AnalyticsKpiGridProps) {
           <p className="text-2xl font-bold tracking-tight text-slate-900">
             {formatCurrencyVND(kpi.monthlyRevenueVnd)}
           </p>
-          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-            <TrendingUp className="h-3 w-3" />
-            {formatGrowthPct(kpi.revenueGrowthPct)}
-          </span>
+          {kpi.revenueGrowthPct !== null ? (
+            <GrowthBadge value={kpi.revenueGrowthPct} />
+          ) : kpi.paidTransactions !== undefined ? (
+            <span className="text-xs font-medium text-slate-500">
+              {new Intl.NumberFormat('vi-VN').format(kpi.paidTransactions)} giao dịch
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -59,7 +92,10 @@ export function AnalyticsKpiGrid({ kpi, period }: AnalyticsKpiGridProps) {
         </div>
         <div className="mt-3 flex items-baseline justify-between gap-2">
           <p className="text-2xl font-bold tracking-tight text-slate-900">
-            {kpi.classOccupancyRatePct}%
+            {new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(
+              kpi.classOccupancyRatePct,
+            )}
+            %
           </p>
           <span className="text-xs font-medium text-slate-500">công suất</span>
         </div>
@@ -67,14 +103,18 @@ export function AnalyticsKpiGrid({ kpi, period }: AnalyticsKpiGridProps) {
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-slate-500">Lớp học hoạt động hôm nay</p>
+          <p className="text-xs font-medium text-slate-500">
+            {kpi.sessionsLabel ?? 'Lớp học hoạt động hôm nay'}
+          </p>
           <CalendarCheck className="h-4 w-4 text-slate-400" />
         </div>
         <div className="mt-3 flex items-baseline justify-between gap-2">
           <p className="text-2xl font-bold tracking-tight text-slate-900">
-            {kpi.activeClassesToday}
+            {new Intl.NumberFormat('vi-VN').format(kpi.activeClassesToday)}
           </p>
-          <span className="text-xs font-medium text-slate-500">đã lên lịch</span>
+          <span className="text-xs font-medium text-slate-500">
+            {kpi.sessionsUnit ?? 'đã lên lịch'}
+          </span>
         </div>
       </div>
     </div>

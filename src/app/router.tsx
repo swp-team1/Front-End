@@ -121,18 +121,7 @@ export const router = createBrowserRouter([
             path: ROUTES.REPORTS,
             element: (
               <RoleGuard allowedRoles={[UserRole.MANAGER]}>
-                {USE_MOCK_API ? (
-                  <ReportsAnalyticsPage />
-                ) : (
-                  <ModulePlaceholderPage
-                    title="Báo cáo & Thống kê doanh thu"
-                    flow="Flow 3 — Payment & Report"
-                    priority="Must-have"
-                    description="Chế độ API thật chưa tích hợp báo cáo."
-                    beEntities={['Payment', 'MemberSubscription', 'ClassBooking']}
-                    allowedRoles={[UserRole.MANAGER]}
-                  />
-                )}
+                <ReportsAnalyticsPage />
               </RoleGuard>
             ),
           },
