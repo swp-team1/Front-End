@@ -16,7 +16,14 @@ export function DownloadInvoicePdfButton({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const activeDownload = useRef<AbortController | null>(null);
 
-  useEffect(() => () => activeDownload.current?.abort(), [paymentId]);
+  useEffect(() => {
+    setIsDownloading(false);
+    setErrorMessage(null);
+    return () => {
+      activeDownload.current?.abort();
+      activeDownload.current = null;
+    };
+  }, [paymentId]);
 
   async function handleDownload() {
     if (activeDownload.current) return;
@@ -44,7 +51,7 @@ export function DownloadInvoicePdfButton({
         setErrorMessage('Không thể tải hóa đơn PDF. Vui lòng thử lại.');
       }
     } finally {
-      activeDownload.current = null;
+      if (activeDownload.current === request) activeDownload.current = null;
       if (!request.signal.aborted) setIsDownloading(false);
     }
   }

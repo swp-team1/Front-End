@@ -134,8 +134,10 @@ it('đọc trang kế tiếp từ BE rồi về trang đầu khi áp dụng bộ
   }));
   openStaffView();
   expect(await screen.findByText('21 giao dịch')).toBeInTheDocument();
+  expect(screen.getByText('Trang 1 / 2')).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Trang sau' }));
   expect(await screen.findByRole('button', { name: 'Xem giao dịch #5' })).toBeInTheDocument();
+  expect(screen.getByText('Trang 2 / 2')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Trang sau' })).toBeDisabled();
   expect(list).toHaveBeenLastCalledWith({}, 1, expect.any(AbortSignal));
   await user.selectOptions(screen.getByLabelText('Phương thức'), 'CASH');
@@ -143,4 +145,46 @@ it('đọc trang kế tiếp từ BE rồi về trang đầu khi áp dụng bộ
   expect(await screen.findByRole('button', { name: 'Xem giao dịch #4' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Xem giao dịch #5' })).toBeNull();
   expect(list).toHaveBeenLastCalledWith({ method: 'CASH' }, 0, expect.any(AbortSignal));
+});
+
+it('hiển thị lý do lỗi, hạn/hủy cho giao dịch FAILED để đối soát và cho phép tải lại khi lỗi chi tiết', async () => {
+  const user = userEvent.setup();
+  const failedWithLateNote: MemberPaymentRecord = {
+    ...paid,
+    id: 9,
+    status: PaymentStatus.FAILED,
+    provider: 'PAYOS',
+    paidAt: null,
+    expiresAt: '2026-12-09T06:15:00Z',
+    cancelledAt: '2026-12-09T06:10:00Z',
+    failureReason: 'Late PayOS confirmation received; refund required',
+  };
+  vi.spyOn(paymentsApi, 'listStaffPayments').mockResolvedValue({
+    items: [failedWithLateNote],
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+    last: true,
+  });
+  const detail = vi
+    .spyOn(paymentsApi, 'getRealPaymentById')
+    .mockRejectedValueOnce(new ApiClientError(503, 'Lỗi tạm thời khi tải chi tiết'))
+    .mockResolvedValueOnce(failedWithLateNote);
+  const invoice = vi.spyOn(paymentsApi, 'getInvoiceByPaymentId');
+
+  openStaffView();
+  await user.click(await screen.findByRole('button', { name: 'Xem giao dịch #9' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Lỗi tạm thời khi tải chi tiết');
+  await user.click(screen.getByRole('button', { name: 'Tải lại chi tiết' }));
+
+  const panel = screen.getByRole('complementary', { name: 'Chi tiết giao dịch #9' });
+  expect(
+    await within(panel).findByText('Late PayOS confirmation received; refund required'),
+  ).toBeInTheDocument();
+  expect(within(panel).getByText('Hạn thanh toán')).toBeInTheDocument();
+  expect(within(panel).getByText('Hủy lúc')).toBeInTheDocument();
+  expect(within(panel).getByText('Lý do')).toBeInTheDocument();
+  expect(detail).toHaveBeenCalledTimes(2);
+  expect(invoice).not.toHaveBeenCalled();
 });

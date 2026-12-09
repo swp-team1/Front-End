@@ -19,7 +19,20 @@ export function StaffPaymentDetails({
   const isPaid = payment?.status === PaymentStatus.PAID;
   const invoice = usePaymentInvoice(viewerId, paymentId, isPaid, 'staff');
 
-  if (query.error) return <PaymentErrorState error={query.error} />;
+  if (query.error) {
+    return (
+      <div className="space-y-3">
+        <PaymentErrorState error={query.error} />
+        <button
+          type="button"
+          onClick={() => void query.refetch()}
+          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        >
+          Tải lại chi tiết
+        </button>
+      </div>
+    );
+  }
   if (!payment)
     return (
       <p role="status" className="text-sm text-slate-600">
@@ -27,7 +40,7 @@ export function StaffPaymentDetails({
       </p>
     );
 
-  const metadata = [
+  const metadata: [string, string][] = [
     ['Thành viên', payment.memberName ?? (payment.memberId ? '#' + payment.memberId : '—')],
     ['Mã đăng ký', '#' + payment.subscriptionId],
     ['Số tiền', formatCurrencyVND(payment.amount)],
@@ -36,6 +49,9 @@ export function StaffPaymentDetails({
     ['Thanh toán lúc', payment.paidAt ? formatDateTimeVN(payment.paidAt) : '—'],
     ['Mã tham chiếu', payment.transactionReference ?? '—'],
   ];
+  if (payment.expiresAt) metadata.push(['Hạn thanh toán', formatDateTimeVN(payment.expiresAt)]);
+  if (payment.cancelledAt) metadata.push(['Hủy lúc', formatDateTimeVN(payment.cancelledAt)]);
+  if (payment.failureReason) metadata.push(['Lý do', payment.failureReason]);
 
   return (
     <>

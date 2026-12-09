@@ -16,6 +16,9 @@ const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700';
 const fieldClass =
   'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm ' + focusRing;
+const primaryButtonClass =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 ' +
+  focusRing;
 const buttonClass =
   'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 ' +
   focusRing;
@@ -54,9 +57,12 @@ export function StaffPaymentsApiView({ viewerId }: { viewerId: number }) {
     const values = new FormData(event.currentTarget);
     const status = Object.values(PaymentStatus).find((status) => status === values.get('status'));
     const method = Object.values(PaymentMethod).find((method) => method === values.get('method'));
-    const memberId = Number(values.get('memberId'));
+    const rawMemberId = String(values.get('memberId') ?? '').trim();
+    const parsedMemberId = rawMemberId ? Number(rawMemberId) : NaN;
+    const memberId =
+      Number.isSafeInteger(parsedMemberId) && parsedMemberId > 0 ? parsedMemberId : undefined;
     const date = String(values.get('date') ?? '');
-    applyFilters({ status, method, date: date || undefined, memberId: memberId || undefined });
+    applyFilters({ status, method, date: date || undefined, memberId });
   }
 
   function selectPayment(id: number) {
@@ -78,7 +84,7 @@ export function StaffPaymentsApiView({ viewerId }: { viewerId: number }) {
         setExportError(error instanceof Error ? error : new Error('Không thể xuất tệp Excel.'));
       }
     } finally {
-      exportRequest.current = null;
+      if (exportRequest.current === request) exportRequest.current = null;
       if (!request.signal.aborted) setIsExporting(false);
     }
   }
@@ -128,7 +134,7 @@ export function StaffPaymentsApiView({ viewerId }: { viewerId: number }) {
             inputMode="numeric"
           />
         </label>
-        <button type="submit" className={buttonClass}>
+        <button type="submit" className={primaryButtonClass}>
           Lọc
         </button>
         <button type="reset" className={buttonClass}>
@@ -254,7 +260,9 @@ export function StaffPaymentsApiView({ viewerId }: { viewerId: number }) {
               >
                 Trang trước
               </button>
-              <span className="px-1 text-sm text-slate-600 tabular-nums">Trang {page + 1}</span>
+              <span className="px-1 text-sm text-slate-600 tabular-nums">
+                Trang {page + 1} / {Math.max(1, data.totalPages)}
+              </span>
               <button
                 type="button"
                 className={buttonClass}
