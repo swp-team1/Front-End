@@ -11,6 +11,7 @@ import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { ForbiddenPage } from '@/features/auth/pages/ForbiddenPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
+import { MembershipsRoute } from '@/app/MembershipRoutes';
 import { MemberPaymentRoute, PaymentsRoute } from '@/app/PaymentRoutes';
 import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsPage';
 import { SupportRequestsPage } from '@/features/support/pages/SupportRequestsPage';
@@ -57,14 +58,7 @@ export const router = createBrowserRouter([
             path: ROUTES.MEMBERSHIPS,
             element: (
               <RoleGuard allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}>
-                <ModulePlaceholderPage
-                  title="Gói thành viên & Gia hạn"
-                  flow="Flow 1 — User & Membership"
-                  priority="Must-have"
-                  description="Quản lý gói tập, học phí, đăng ký mới, gia hạn và kiểm tra thời hạn sử dụng."
-                  beEntities={['MembershipPackage', 'MemberSubscription']}
-                  allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}
-                />
+                <MembershipsRoute />
               </RoleGuard>
             ),
           },
