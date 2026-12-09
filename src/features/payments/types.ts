@@ -1,6 +1,8 @@
 import type { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
 
-// === BE API DTOs (khớp chính xác record BE dev tại commit d2f6a39) ===
+export type PaymentProvider = 'PAYOS' | 'VNPAY';
+
+// === BE API DTOs (dev 379f548) ===
 
 export interface PaymentResponseDto {
   id: number;
@@ -10,6 +12,7 @@ export interface PaymentResponseDto {
   amount: number; // BigDecimal serialized as JSON number (VND)
   paymentMethod: PaymentMethod;
   status: PaymentStatus;
+  provider?: PaymentProvider | null;
   transactionReference: string | null;
   checkoutUrl: string | null;
   paidAt: string | null; // Instant (UTC ISO-8601)
@@ -72,6 +75,7 @@ export interface MemberPaymentRecord {
   amount: number;
   method: PaymentMethod;
   status: PaymentStatus;
+  provider?: PaymentProvider | null;
   transactionReference: string | null;
   checkoutUrl: string | null;
   paidAt: string | null;
@@ -90,6 +94,7 @@ export function mapPaymentResponseDto(dto: PaymentResponseDto): MemberPaymentRec
     amount: dto.amount,
     method: dto.paymentMethod,
     status: dto.status,
+    provider: dto.provider ?? null,
     transactionReference: dto.transactionReference ?? null,
     checkoutUrl: dto.checkoutUrl ?? null,
     paidAt: dto.paidAt ?? null,

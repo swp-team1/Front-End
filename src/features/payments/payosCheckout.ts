@@ -3,83 +3,69 @@ import { parsePaymentId } from '@/shared/constants/routes';
 import type {
   MemberPaymentRecord,
   PaymentCheckoutNavigationState,
+  PaymentProvider,
   SubscriptionResponseDto,
 } from '@/features/payments/types';
 
-export type OnlineGatewayKind = 'PAYOS' | 'VNPAY' | 'UNKNOWN';
+export type OnlineGatewayKind = PaymentProvider | 'UNKNOWN';
 
-const VNPAY_HOST_PATTERN = /(^|\.)vnpay(test)?\.vn$/i;
-const PAYOS_HOST_PATTERN = /(^|\.)payos\.vn$/i;
+const PAYOS_CHECKOUT_HOST = 'pay.payos.vn';
+const VNPAY_CHECKOUT_HOST = 'sandbox.vnpaytest.vn';
 const VNPAY_TXN_REF_PATTERN = /^VNP\d{13}[0-9A-F]{8}$/;
 
-/**
- * Xác thực checkoutUrl trước khi điều hướng trình duyệt:
- * - Chặn mọi scheme nguy hiểm (javascript:, data:, vbscript:, file:, URL có user/password).
- * - Chỉ cho phép https:// ở mọi môi trường.
- * - Chỉ cho phép http:// với localhost / 127.0.0.1 khi chạy dev/test (phục vụ mock gateway cục bộ).
- */
-export function isSafeCheckoutUrl(rawUrl: string | null | undefined): boolean {
-  if (!rawUrl || !rawUrl.trim()) return false;
+function checkoutGateway(rawUrl: string | null | undefined): PaymentProvider | null {
+  if (!rawUrl) return null;
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl.trim());
+    parsed = new URL(rawUrl);
   } catch {
-    return false;
+    return null;
   }
 
-  if (parsed.username || parsed.password) return false;
-  if (parsed.protocol === 'https:') return Boolean(parsed.hostname);
+  if (parsed.username || parsed.password) return null;
+  if (parsed.protocol === 'https:' && !parsed.port) {
+    if (parsed.hostname === PAYOS_CHECKOUT_HOST) return 'PAYOS';
+    if (parsed.hostname === VNPAY_CHECKOUT_HOST) return 'VNPAY';
+  }
 
   const allowLocalHttp = import.meta.env.DEV || import.meta.env.MODE === 'test';
   if (
     allowLocalHttp &&
     parsed.protocol === 'http:' &&
-    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
+    parsed.pathname.startsWith('/payos-checkout/')
   ) {
-    return true;
+    return 'PAYOS';
   }
-
-  return false;
+  return null;
 }
 
-/**
- * Phân biệt cổng thanh toán của giao dịch ONLINE ở chế độ API thật.
- * Lưu ý contract BE: PaymentResponse chưa có trường provider/gateway riêng nên FE
- * chỉ gắn nhãn PayOS/VNPAY khi có dấu hiệu rõ ràng từ checkoutUrl hoặc transactionReference;
- * mọi trường hợp còn lại trả UNKNOWN để không mặc định sai tất cả ONLINE là PayOS.
- */
+export function isSafeCheckoutUrl(
+  rawUrl: string | null | undefined,
+  expectedGateway: PaymentProvider = 'PAYOS',
+): boolean {
+  return checkoutGateway(rawUrl) === expectedGateway;
+}
+
 export function detectOnlineGateway(
-  payment: Pick<MemberPaymentRecord, 'method' | 'checkoutUrl' | 'transactionReference'>,
+  payment: Pick<
+    MemberPaymentRecord,
+    'method' | 'provider' | 'checkoutUrl' | 'transactionReference'
+  >,
 ): OnlineGatewayKind | null {
   if (payment.method !== PaymentMethod.ONLINE) return null;
-
+  if (payment.provider === 'PAYOS' || payment.provider === 'VNPAY') return payment.provider;
   if (payment.transactionReference && VNPAY_TXN_REF_PATTERN.test(payment.transactionReference)) {
     return 'VNPAY';
   }
-
-  if (payment.checkoutUrl) {
-    try {
-      const parsed = new URL(payment.checkoutUrl);
-      if (VNPAY_HOST_PATTERN.test(parsed.hostname) || parsed.searchParams.has('vnp_TxnRef')) {
-        return 'VNPAY';
-      }
-      if (
-        PAYOS_HOST_PATTERN.test(parsed.hostname) ||
-        ((parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
-          parsed.pathname.includes('payos'))
-      ) {
-        return 'PAYOS';
-      }
-    } catch {
-      return 'UNKNOWN';
-    }
-  }
-
-  return 'UNKNOWN';
+  return checkoutGateway(payment.checkoutUrl) ?? 'UNKNOWN';
 }
 
 export function getRealPaymentMethodLabel(
-  payment: Pick<MemberPaymentRecord, 'method' | 'checkoutUrl' | 'transactionReference'>,
+  payment: Pick<
+    MemberPaymentRecord,
+    'method' | 'provider' | 'checkoutUrl' | 'transactionReference'
+  >,
 ): string {
   if (payment.method === PaymentMethod.CASH) return 'Tiền mặt';
   if (payment.method === PaymentMethod.BANK_TRANSFER) return 'Chuyển khoản';
@@ -109,13 +95,8 @@ export function buildPayosIdempotencyKey(
 /**
  * Chặn tạo lượt PayOS mới nếu gói đăng ký đã có giao dịch ONLINE ở trạng thái FAILED.
  *
- * Lý do an toàn với BE d2f6a39:
- * - PayosGateway.createCheckout() không gửi `expiredAt` lên PayOS nên link PayOS cũ không tự hết hạn trên cổng.
- * - PaymentService.cancelPendingPayment() và cron expirePendingPayments() chỉ đổi DB nội bộ sang FAILED,
- *   không gọi API hủy link trên PayOS.
- * - PaymentTransactionService.processPayosWebhook() chỉ chặn replay khi `status == PAID`, chưa chặn
- *   webhook thành công đến trễ cho giao dịch đã FAILED.
- * Nếu FE cho tạo link PayOS thứ hai, hội viên có nguy cơ thanh toán trùng 2 lần (duplicate payment).
+ * BE 379f548 gửi expiresAt và thử đóng link PayOS, nhưng vẫn có thể ghi FAILED khi
+ * không xác nhận được việc đóng trên cổng. DTO chưa thể xác minh lần thu trước đã kết thúc.
  */
 export function findBlockingFailedOnlinePayment<
   T extends Pick<MemberPaymentRecord, 'id' | 'method' | 'status' | 'createdAt'>,
@@ -215,11 +196,17 @@ export function clearPayosRecoveryMarker(memberId: number, subscriptionId: numbe
 export function isOwnedPayos502RecoveryPayment(
   payment: Pick<
     MemberPaymentRecord,
-    'id' | 'subscriptionId' | 'method' | 'status' | 'checkoutUrl' | 'transactionReference'
+    | 'id'
+    | 'subscriptionId'
+    | 'method'
+    | 'provider'
+    | 'status'
+    | 'checkoutUrl'
+    | 'transactionReference'
   >,
   marker: PayosRecoveryMarker | null,
 ): boolean {
-  if (!marker) return false;
+  if (!marker || payment.provider === 'VNPAY') return false;
   if (payment.subscriptionId !== marker.subscriptionId) return false;
   if (payment.method !== PaymentMethod.ONLINE || payment.status !== PaymentStatus.PENDING) {
     return false;

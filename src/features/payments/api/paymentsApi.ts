@@ -139,9 +139,8 @@ export const paymentsApi = {
   },
 
   /**
-   * Chuẩn bị sẵn hợp đồng hủy giao dịch PENDING theo BE d2f6a39 (`POST /api/v1/payments/{id}/cancel`).
-   * Lưu ý an toàn: CHƯA gắn nút hủy hoặc cho retry sau hủy trên UI PayOS vì BE hiện chưa gọi API
-   * hủy link PayOS phía cổng thanh toán và chưa chặn late webhook PAID cho giao dịch đã FAILED.
+   * Giữ hợp đồng hủy PENDING theo BE 379f548. UI chưa mở thao tác này vì
+   * trạng thái FAILED chưa chứng minh liên kết thanh toán đã đóng trên cổng.
    */
   async cancelRealPayment(
     paymentId: number,
