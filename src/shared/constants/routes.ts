@@ -18,6 +18,7 @@ export const ROUTES = {
   // Flow 2: Class Booking & Schedule
   CLASSES: '/classes',
   SCHEDULE: '/schedule',
+  BOOKINGS: '/bookings',
 
   // Flow 3: Payment, Support & Reports
   PAYMENTS: '/payments',
