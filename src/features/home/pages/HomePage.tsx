@@ -6,8 +6,11 @@ import {
   Clock,
   CreditCard,
   Dumbbell,
+  Gift,
   Headphones,
   RefreshCw,
+  Snowflake,
+  Star,
   TreePine,
 } from 'lucide-react';
 import disciplineConditioningPhoto from '@/assets/discipline-conditioning.webp';
@@ -19,10 +22,15 @@ import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
+import { cn } from '@/shared/utils/cn';
 import { formatCurrencyVND } from '@/shared/utils/format';
 import { ProgressStepper, type ProgressStepItem } from '@/shared/components/ProgressStepper';
 import { useAuthStore } from '@/features/auth/store/authStore';
-import { HOME_NAV_SECTIONS, PublicHeader } from '@/features/home/components/PublicHeader';
+import {
+  HOME_NAV_SECTIONS,
+  PublicHeader,
+  SantaHatMark,
+} from '@/features/home/components/PublicHeader';
 import { useHomePreferences } from '@/features/home/hooks/useHomePreferences';
 import { usePublicMembershipPackages } from '@/features/home/hooks/usePublicHome';
 import { useScrollSpy } from '@/features/home/hooks/useScrollSpy';
@@ -88,31 +96,50 @@ function buildOnboardingSteps(isAuthenticated: boolean): ProgressStepItem[] {
   return [
     {
       id: 'account',
-      label: 'Tạo tài khoản học viên',
+      label: 'Tạo tài khoản',
       description: isAuthenticated
-        ? 'Bạn đã đăng nhập tài khoản SportCore'
-        : 'Đăng ký email và số điện thoại tại trang đăng ký',
+        ? 'Đã đăng nhập tài khoản'
+        : 'Đăng ký bằng email và số điện thoại',
       status: isAuthenticated ? 'completed' : 'current',
     },
     {
       id: 'package',
-      label: 'Chọn gói thành viên',
-      description: 'So sánh thời hạn, số buổi và tạo đơn đăng ký',
+      label: 'Chọn gói tập',
+      description: 'So sánh thời hạn, số buổi và tạo đơn',
       status: isAuthenticated ? 'current' : 'upcoming',
     },
     {
       id: 'payment',
-      label: 'Thanh toán & nhận hóa đơn',
-      description: 'Xác nhận trực tuyến qua PayOS hoặc tại quầy lễ tân',
+      label: 'Thanh toán & hóa đơn',
+      description: 'Qua PayOS VietQR hoặc quầy lễ tân',
       status: 'upcoming',
     },
     {
       id: 'booking',
-      label: 'Đặt lớp & check-in tập luyện',
-      description: 'Chọn khung giờ phù hợp và theo dõi chuyên cần',
+      label: 'Đặt lớp & tập luyện',
+      description: 'Chọn khung giờ và theo dõi lịch tập',
       status: 'upcoming',
     },
   ];
+}
+
+function FestiveSectionSeal({
+  icon: Icon,
+}: {
+  icon: typeof Snowflake | typeof TreePine | typeof Gift | typeof Star;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className="home-holiday-pop inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[#fff6df] shadow-sm"
+      style={{
+        backgroundColor: 'var(--home-holiday-burgundy)',
+        borderColor: 'var(--home-holiday-gold)',
+      }}
+    >
+      <Icon className="h-4 w-4" strokeWidth={1.85} />
+    </span>
+  );
 }
 
 export function HomePage() {
@@ -143,11 +170,11 @@ export function HomePage() {
   const onboardingSteps = buildOnboardingSteps(Boolean(user));
   const heroImage = christmasEnabled ? heroChristmasPhoto : heroStudioPhoto;
   const heroAlt = christmasEnabled
-    ? 'Không gian sảnh tập thể thao SportCore mùa lễ hội tháng 12 với sàn gỗ kẻ vạch sân, vòng lá thông và dải ruy-băng vàng champagne trang nhã'
+    ? 'Không gian sảnh tập thể thao SportCore mùa Giáng sinh với sàn gỗ, khung tạ, vòng gỗ treo, cây thông trang trí ánh đèn vàng và dây thông trên xà nhà'
     : 'Không gian sảnh tập thể thao SportCore với sàn gỗ tự nhiên kẻ vạch sân, tường xanh lục và ánh sáng ban mai qua khung cửa kính lớn';
 
   return (
-    <div className="home-shell min-h-screen transition-colors duration-200">
+    <div className="home-shell min-h-screen">
       <PublicHeader
         activeSectionId={activeId}
         onNavigateSection={scrollToSection}
@@ -161,7 +188,10 @@ export function HomePage() {
         {/* 1. Asymmetric Editorial Split Hero */}
         <section
           aria-labelledby="hero-heading"
-          className="border-b transition-colors duration-200"
+          className={cn(
+            'relative border-b transition-colors duration-300',
+            christmasEnabled && 'home-festive-pattern',
+          )}
           style={{
             backgroundColor: 'var(--home-surface)',
             borderColor: 'var(--home-border)',
@@ -169,6 +199,24 @@ export function HomePage() {
         >
           <div className="mx-auto grid max-w-[1320px] items-center gap-8 px-6 pt-24 pb-12 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:pt-28 lg:pb-16">
             <div className="lg:col-span-6">
+              {christmasEnabled && (
+                <div
+                  className="home-holiday-pop mb-4 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium"
+                  style={{
+                    borderColor: 'var(--home-holiday-gold)',
+                    backgroundColor: 'var(--home-holiday-burgundy-soft)',
+                    color: resolvedTheme === 'dark' ? '#f7e7c1' : '#7c1321',
+                  }}
+                >
+                  <Snowflake
+                    className="h-3.5 w-3.5 shrink-0"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                  <span>Không gian mùa lễ hội tháng 12 tại SportCore</span>
+                </div>
+              )}
+
               <h1
                 id="hero-heading"
                 className="font-[family-name:var(--font-display)] text-4xl font-semibold leading-[1.12] tracking-[-0.03em] sm:text-5xl lg:text-[50px]"
@@ -190,10 +238,13 @@ export function HomePage() {
                   <>
                     <Link
                       to={ROUTES.DASHBOARD}
-                      className="inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                      className="inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform,box-shadow] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                       style={{
-                        backgroundColor: 'var(--home-accent)',
+                        backgroundColor: 'var(--home-cta-bg)',
                         color: 'var(--home-accent-fg)',
+                        boxShadow: christmasEnabled
+                          ? 'inset 0 0 0 1px var(--home-cta-ring)'
+                          : undefined,
                       }}
                     >
                       <span>Vào bảng điều khiển</span>
@@ -219,10 +270,13 @@ export function HomePage() {
                   <>
                     <Link
                       to={ROUTES.REGISTER}
-                      className="inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                      className="inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform,box-shadow] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                       style={{
-                        backgroundColor: 'var(--home-accent)',
+                        backgroundColor: 'var(--home-cta-bg)',
                         color: 'var(--home-accent-fg)',
+                        boxShadow: christmasEnabled
+                          ? 'inset 0 0 0 1px var(--home-cta-ring)'
+                          : undefined,
                       }}
                     >
                       <span>Đăng ký thành viên</span>
@@ -265,63 +319,53 @@ export function HomePage() {
                   </div>
                 ))}
               </dl>
-
-              {christmasEnabled && (
-                <div
-                  className="mt-5 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium"
-                  style={{
-                    borderColor: 'var(--home-holiday-gold)',
-                    backgroundColor: 'var(--home-holiday-burgundy-soft)',
-                    color: resolvedTheme === 'dark' ? '#f7e7c1' : '#7f1d1d',
-                  }}
-                >
-                  <TreePine
-                    className="h-3.5 w-3.5 shrink-0"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>Không gian mùa lễ hội tháng 12 tại SportCore</span>
-                </div>
-              )}
             </div>
 
             <div className="lg:col-span-6">
               <figure
-                className="overflow-hidden rounded-2xl border transition-colors"
+                className="relative overflow-hidden rounded-2xl border-2 transition-[border-color,box-shadow] duration-300"
                 style={{
                   borderColor: christmasEnabled ? 'var(--home-holiday-gold)' : 'var(--home-border)',
                   backgroundColor: 'var(--home-surface-subtle)',
+                  boxShadow: christmasEnabled
+                    ? '0 18px 40px -18px rgba(15, 58, 42, 0.42)'
+                    : undefined,
                 }}
               >
                 <img
                   src={heroImage}
                   alt={heroAlt}
-                  width={960}
+                  width={1280}
                   height={720}
                   fetchPriority="high"
-                  className="aspect-[16/11] w-full object-cover object-center lg:aspect-[5/4]"
+                  className="aspect-[16/10] w-full object-cover object-center lg:aspect-[4/3]"
                 />
               </figure>
             </div>
           </div>
+
+          {christmasEnabled && <div aria-hidden="true" className="home-festive-divider w-full" />}
         </section>
 
         {/* 2. Không gian & Dịch vụ — Tight Architectural Spec List */}
         <section
           id="khong-gian"
           aria-labelledby="services-heading"
-          className="scroll-mt-24 transition-colors duration-200"
+          className="scroll-mt-24 transition-colors duration-300"
           style={{ backgroundColor: 'var(--home-bg)' }}
         >
           <div className="mx-auto grid max-w-[1320px] gap-8 px-6 py-12 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-16">
             <div className="lg:col-span-4">
-              <h2
-                id="services-heading"
-                className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
-                style={{ color: 'var(--home-fg)' }}
-              >
-                Không gian tập luyện và dịch vụ cốt lõi
-              </h2>
+              <div className="flex items-center gap-3">
+                {christmasEnabled && <FestiveSectionSeal icon={TreePine} />}
+                <h2
+                  id="services-heading"
+                  className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+                  style={{ color: 'var(--home-fg)' }}
+                >
+                  Không gian tập luyện và dịch vụ cốt lõi
+                </h2>
+              </div>
               <p
                 className="mt-3 max-w-[42ch] text-sm leading-relaxed sm:text-base"
                 style={{ color: 'var(--home-fg-muted)' }}
@@ -374,7 +418,7 @@ export function HomePage() {
         <section
           id="lop-hoc"
           aria-labelledby="classes-heading"
-          className="scroll-mt-24 border-y transition-colors duration-200"
+          className="scroll-mt-24 border-y transition-colors duration-300"
           style={{
             backgroundColor: 'var(--home-surface)',
             borderColor: 'var(--home-border)',
@@ -383,13 +427,16 @@ export function HomePage() {
           <div className="mx-auto max-w-[1320px] px-6 py-12 lg:px-8 lg:py-16">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-xl">
-                <h2
-                  id="classes-heading"
-                  className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
-                  style={{ color: 'var(--home-fg)' }}
-                >
-                  Bộ môn & lớp học
-                </h2>
+                <div className="flex items-center gap-3">
+                  {christmasEnabled && <FestiveSectionSeal icon={Snowflake} />}
+                  <h2
+                    id="classes-heading"
+                    className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+                    style={{ color: 'var(--home-fg)' }}
+                  >
+                    Bộ môn & lớp học
+                  </h2>
+                </div>
                 <p
                   className="mt-2 text-sm leading-relaxed"
                   style={{ color: 'var(--home-fg-muted)' }}
@@ -479,19 +526,22 @@ export function HomePage() {
         <section
           id="goi-thanh-vien"
           aria-labelledby="packages-heading"
-          className="scroll-mt-24 transition-colors duration-200"
+          className="scroll-mt-24 transition-colors duration-300"
           style={{ backgroundColor: 'var(--home-bg)' }}
         >
           <div className="mx-auto max-w-[1320px] px-6 py-12 lg:px-8 lg:py-16">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-2xl">
-                <h2
-                  id="packages-heading"
-                  className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
-                  style={{ color: 'var(--home-fg)' }}
-                >
-                  Gói thành viên đang mở bán
-                </h2>
+                <div className="flex items-center gap-3">
+                  {christmasEnabled && <FestiveSectionSeal icon={Gift} />}
+                  <h2
+                    id="packages-heading"
+                    className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+                    style={{ color: 'var(--home-fg)' }}
+                  >
+                    Gói thành viên đang mở bán
+                  </h2>
+                </div>
                 <p
                   className="mt-2 text-sm leading-relaxed sm:text-base"
                   style={{ color: 'var(--home-fg-muted)' }}
@@ -584,7 +634,7 @@ export function HomePage() {
                     return (
                       <article
                         key={pkg.id}
-                        className="flex flex-col justify-between rounded-2xl p-6 transition-colors"
+                        className="flex flex-col justify-between rounded-2xl p-6 transition-colors duration-200"
                         style={{
                           backgroundColor: 'var(--home-surface)',
                           borderWidth: isFeatured ? '2px' : '1px',
@@ -674,12 +724,15 @@ export function HomePage() {
                         <div className="mt-6">
                           <Link
                             to={packageActionRoute}
-                            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-[background-color,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                             style={
                               isFeatured
                                 ? {
-                                    backgroundColor: 'var(--home-accent)',
+                                    backgroundColor: 'var(--home-cta-bg)',
                                     color: 'var(--home-accent-fg)',
+                                    boxShadow: christmasEnabled
+                                      ? 'inset 0 0 0 1px var(--home-cta-ring)'
+                                      : undefined,
                                   }
                                 : {
                                     borderWidth: '1px',
@@ -703,11 +756,11 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 5. Quy trình tham gia — Showcasing Shared ProgressStepper (No redundant closing CTA) */}
+        {/* 5. Quy trình tham gia — Polished Equal-Column Centered ProgressStepper */}
         <section
           id="quy-trinh"
           aria-labelledby="journey-heading"
-          className="scroll-mt-24 border-t transition-colors duration-200"
+          className="scroll-mt-24 border-t transition-colors duration-300"
           style={{
             backgroundColor: 'var(--home-surface)',
             borderColor: 'var(--home-border)',
@@ -715,13 +768,16 @@ export function HomePage() {
         >
           <div className="mx-auto max-w-[1320px] px-6 py-12 lg:px-8 lg:py-16">
             <div className="max-w-2xl">
-              <h2
-                id="journey-heading"
-                className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
-                style={{ color: 'var(--home-fg)' }}
-              >
-                Bốn bước bắt đầu tập luyện
-              </h2>
+              <div className="flex items-center gap-3">
+                {christmasEnabled && <FestiveSectionSeal icon={Star} />}
+                <h2
+                  id="journey-heading"
+                  className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+                  style={{ color: 'var(--home-fg)' }}
+                >
+                  Bốn bước bắt đầu tập luyện
+                </h2>
+              </div>
               <p
                 className="mt-2 text-sm leading-relaxed sm:text-base"
                 style={{ color: 'var(--home-fg-muted)' }}
@@ -734,7 +790,7 @@ export function HomePage() {
             <div
               className="mt-8 rounded-2xl border p-6 sm:p-8"
               style={{
-                borderColor: 'var(--home-border)',
+                borderColor: christmasEnabled ? 'var(--home-border-strong)' : 'var(--home-border)',
                 backgroundColor: 'var(--home-bg)',
               }}
             >
@@ -742,7 +798,6 @@ export function HomePage() {
                 ariaLabel="Quy trình tham gia tại SportCore"
                 steps={onboardingSteps}
                 orientation="responsive"
-                tone={resolvedTheme}
               />
             </div>
           </div>
@@ -750,32 +805,46 @@ export function HomePage() {
       </main>
 
       <footer
-        className="border-t transition-colors duration-200"
+        className={cn(
+          'border-t transition-colors duration-300',
+          christmasEnabled && 'home-festive-pattern',
+        )}
         style={{
-          backgroundColor: 'var(--home-bg)',
-          borderColor: 'var(--home-border)',
+          backgroundColor: 'var(--home-footer-bg)',
+          borderColor: 'var(--home-footer-border)',
         }}
       >
+        {christmasEnabled && <div aria-hidden="true" className="home-festive-divider w-full" />}
         <div
-          className="mx-auto flex max-w-[1320px] flex-col justify-between gap-4 px-6 py-7 text-sm sm:flex-row sm:items-center lg:px-8"
-          style={{ color: 'var(--home-fg-muted)' }}
+          className="mx-auto flex max-w-[1320px] flex-col justify-between gap-4 px-6 py-8 text-sm sm:flex-row sm:items-center lg:px-8"
+          style={{ color: 'var(--home-footer-muted)' }}
         >
           <div className="flex items-center gap-2.5">
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-md text-white"
-              style={{ backgroundColor: 'var(--home-accent)' }}
+              className="relative flex h-7 w-7 items-center justify-center rounded-md text-white"
+              style={{
+                backgroundColor: christmasEnabled ? '#12513d' : 'var(--home-accent)',
+                boxShadow: christmasEnabled
+                  ? 'inset 0 0 0 1px rgba(242, 215, 152, 0.65)'
+                  : undefined,
+              }}
             >
+              {christmasEnabled && (
+                <SantaHatMark className="home-holiday-pop absolute -top-2 -left-1.5 h-3.5 w-4.5 -rotate-12" />
+              )}
               <Dumbbell className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </span>
             <span
               className="font-[family-name:var(--font-display)] font-semibold"
-              style={{ color: 'var(--home-fg)' }}
+              style={{ color: 'var(--home-footer-fg)' }}
             >
               SportCore
             </span>
-            <span style={{ color: 'var(--home-fg-subtle)' }}>·</span>
-            <span className="text-xs" style={{ color: 'var(--home-fg-subtle)' }}>
-              Hệ thống Quản lý Trung tâm Thể thao
+            <span style={{ color: 'var(--home-footer-subtle)' }}>·</span>
+            <span className="text-xs" style={{ color: 'var(--home-footer-subtle)' }}>
+              {christmasEnabled
+                ? 'Hệ thống Quản lý Trung tâm Thể thao · Mùa lễ hội'
+                : 'Hệ thống Quản lý Trung tâm Thể thao'}
             </span>
           </div>
 
@@ -807,7 +876,7 @@ export function HomePage() {
                 </Link>
               </>
             )}
-            <span className="tabular-nums" style={{ color: 'var(--home-fg-subtle)' }}>
+            <span className="tabular-nums" style={{ color: 'var(--home-footer-subtle)' }}>
               © 2026 SportCore
             </span>
           </div>

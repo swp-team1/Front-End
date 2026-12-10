@@ -125,6 +125,16 @@ describe('ProgressStepper', () => {
     rerender(<ProgressStepper steps={SAMPLE_STEPS} />);
     const list = screen.getByRole('list');
     expect(list.className).toContain('flex-col');
-    expect(list.className).toContain('md:flex-row');
+    expect(list.className).toContain('md:grid');
+    expect(list.className).toContain('md:auto-cols-fr');
+
+    // Mọi vòng tròn marker đều dùng border-2 đồng nhất kích thước giữa các trạng thái
+    const markers = list.querySelectorAll('li > div > span:first-child');
+    expect(markers).toHaveLength(3);
+    markers.forEach((marker) => {
+      expect(marker.className).toContain('border-2');
+      expect(marker.className).toContain('h-9');
+      expect(marker.className).toContain('w-9');
+    });
   });
 });
