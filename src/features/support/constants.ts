@@ -126,7 +126,95 @@ export function isAllowedSupportStatusTransition(
   return next === current || NEXT_SUPPORT_STATUS[current] === next;
 }
 
+/** BR30 strict BE API transition: PATCH /status chỉ cho chuyển đúng 1 bước tiếp theo (không giữ nguyên trạng thái). */
+export function isStrictNextSupportStatus(
+  current: SupportRequestStatus,
+  next: SupportRequestStatus,
+): boolean {
+  return NEXT_SUPPORT_STATUS[current] === next;
+}
+
+/** Theo BE SupportRequestService.updateStatus: chỉ ghi nhận resolution khi chuyển IN_PROGRESS -> RESOLVED. */
+export function canEditResolutionNote(
+  current: SupportRequestStatus,
+  next: SupportRequestStatus,
+): boolean {
+  return current === SupportRequestStatus.IN_PROGRESS && next === SupportRequestStatus.RESOLVED;
+}
+
 /** BR30 / AC-62: phải có nội dung kết quả xử lý trước khi chuyển sang RESOLVED (hoặc CLOSED). */
 export function requiresResolutionNote(status: SupportRequestStatus): boolean {
   return status === SupportRequestStatus.RESOLVED || status === SupportRequestStatus.CLOSED;
+}
+
+export const SUPPORT_API_CATEGORY_META: Record<string, { label: string; badgeClass: string }> = {
+  BOOKING: {
+    label: 'Đặt lớp / Lịch học',
+    badgeClass: 'bg-sky-50 text-sky-700',
+  },
+  FREEZE_PLAN: {
+    label: 'Bảo lưu gói',
+    badgeClass: 'bg-blue-50 text-blue-600',
+  },
+  MEMBERSHIP: {
+    label: 'Gói thành viên',
+    badgeClass: 'bg-emerald-50 text-emerald-700',
+  },
+  BILLING: {
+    label: 'Thanh toán',
+    badgeClass: 'bg-amber-50 text-amber-700',
+  },
+  LOCKER_ISSUE: {
+    label: 'Sự cố tủ đồ',
+    badgeClass: 'bg-slate-100 text-slate-700',
+  },
+  SCHEDULE_CHANGE: {
+    label: 'Đổi lịch tập',
+    badgeClass: 'bg-cyan-50 text-cyan-700',
+  },
+  FACILITY: {
+    label: 'Cơ sở vật chất',
+    badgeClass: 'bg-orange-50 text-orange-700',
+  },
+  OTHER: {
+    label: 'Khác',
+    badgeClass: 'bg-slate-100 text-slate-600',
+  },
+};
+
+export const SUPPORT_API_CATEGORY_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: 'BOOKING', label: 'Đặt lớp / Lịch học' },
+  { value: 'MEMBERSHIP', label: 'Gói thành viên' },
+  { value: 'BILLING', label: 'Thanh toán' },
+  { value: 'FREEZE_PLAN', label: 'Bảo lưu gói' },
+  { value: 'SCHEDULE_CHANGE', label: 'Đổi lịch tập' },
+  { value: 'LOCKER_ISSUE', label: 'Sự cố tủ đồ' },
+  { value: 'FACILITY', label: 'Cơ sở vật chất' },
+  { value: 'OTHER', label: 'Khác' },
+];
+
+export const SUPPORT_API_PRIORITY_OPTIONS: readonly { value: SupportTicketPriority; label: string }[] = [
+  { value: 'HIGH', label: 'Cao' },
+  { value: 'MEDIUM', label: 'Trung bình' },
+  { value: 'LOW', label: 'Thấp' },
+];
+
+export function getSupportCategoryMeta(category: string): { label: string; badgeClass: string } {
+  const normalized = category.trim().toUpperCase();
+  return (
+    SUPPORT_API_CATEGORY_META[normalized] ?? {
+      label: category.trim() || 'Khác',
+      badgeClass: 'bg-slate-100 text-slate-600',
+    }
+  );
+}
+
+export function getSupportPriorityMeta(priority: string): { label: string; badgeClass: string } {
+  const normalized = priority.trim().toUpperCase() as SupportTicketPriority;
+  return (
+    SUPPORT_PRIORITY_CONFIG[normalized] ?? {
+      label: priority.trim() || 'Trung bình',
+      badgeClass: 'bg-slate-100 text-slate-600',
+    }
+  );
 }
