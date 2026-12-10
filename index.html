@@ -10,6 +10,27 @@
       href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('sportcore_theme_mode');
+          if (mode !== 'light' && mode !== 'dark' && mode !== 'system') mode = 'system';
+          var prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
+          var holiday = localStorage.getItem('sportcore_christmas_theme');
+          if (holiday !== 'on' && holiday !== 'off') {
+            holiday = new Date().getMonth() === 11 ? 'on' : 'off';
+          }
+          var root = document.documentElement;
+          root.setAttribute('data-home-theme-mode', mode);
+          root.setAttribute('data-home-theme', resolved);
+          root.setAttribute('data-home-holiday', holiday === 'on' ? 'christmas' : 'none');
+        } catch (e) {
+          // Ignore storage access errors in restricted environments
+        }
+      })();
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased">
     <div id="root"></div>

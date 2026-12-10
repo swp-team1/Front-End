@@ -35,6 +35,8 @@ export interface ProgressStepperProps {
    */
   orientation?: 'responsive' | 'horizontal' | 'vertical';
   size?: 'sm' | 'md';
+  /** Chủ đề bề mặt (`light` mặc định để tương thích toàn bộ module hiện có). */
+  tone?: 'light' | 'dark';
   /** Khi truyền handler, các bước không bị khóa trở thành nút có hỗ trợ phím mũi tên, Home/End, Enter/Space. */
   onStepSelect?: (stepId: string, index: number) => void;
   className?: string;
@@ -47,24 +49,38 @@ const STATUS_SR_LABELS: Record<ProgressStepStatus, string> = {
   error: 'Gặp lỗi',
 };
 
-const INDICATOR_STYLES: Record<ProgressStepStatus, string> = {
+const INDICATOR_STYLES_LIGHT: Record<ProgressStepStatus, string> = {
   completed: 'bg-emerald-700 text-white ring-1 ring-emerald-700',
   current: 'bg-emerald-50 text-emerald-900 ring-2 ring-emerald-700',
   upcoming: 'bg-white text-slate-500 ring-1 ring-slate-300',
   error: 'bg-rose-50 text-rose-700 ring-2 ring-rose-600',
 };
 
-const LABEL_STYLES: Record<ProgressStepStatus, string> = {
+const INDICATOR_STYLES_DARK: Record<ProgressStepStatus, string> = {
+  completed: 'bg-emerald-600 text-white ring-1 ring-emerald-500',
+  current: 'bg-emerald-950 text-emerald-200 ring-2 ring-emerald-400',
+  upcoming: 'bg-slate-900 text-slate-400 ring-1 ring-slate-700',
+  error: 'bg-rose-950 text-rose-200 ring-2 ring-rose-500',
+};
+
+const LABEL_STYLES_LIGHT: Record<ProgressStepStatus, string> = {
   completed: 'font-medium text-slate-900',
   current: 'font-semibold text-slate-950',
   upcoming: 'font-normal text-slate-600',
   error: 'font-semibold text-rose-800',
 };
 
-function getConnectorTone(status: ProgressStepStatus): string {
-  if (status === 'completed') return 'bg-emerald-600';
-  if (status === 'error') return 'bg-rose-300';
-  return 'bg-slate-200';
+const LABEL_STYLES_DARK: Record<ProgressStepStatus, string> = {
+  completed: 'font-medium text-slate-100',
+  current: 'font-semibold text-white',
+  upcoming: 'font-normal text-slate-400',
+  error: 'font-semibold text-rose-300',
+};
+
+function getConnectorTone(status: ProgressStepStatus, isDark: boolean): string {
+  if (status === 'completed') return isDark ? 'bg-emerald-500' : 'bg-emerald-600';
+  if (status === 'error') return isDark ? 'bg-rose-500/60' : 'bg-rose-300';
+  return isDark ? 'bg-slate-700/80' : 'bg-slate-200';
 }
 
 export function ProgressStepper({
@@ -72,10 +88,14 @@ export function ProgressStepper({
   ariaLabel = 'Tiến trình thực hiện',
   orientation = 'responsive',
   size = 'md',
+  tone = 'light',
   onStepSelect,
   className,
 }: ProgressStepperProps) {
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const isDark = tone === 'dark';
+  const indicatorStyles = isDark ? INDICATOR_STYLES_DARK : INDICATOR_STYLES_LIGHT;
+  const labelStyles = isDark ? LABEL_STYLES_DARK : LABEL_STYLES_LIGHT;
 
   if (steps.length === 0) return null;
 
@@ -144,7 +164,7 @@ export function ProgressStepper({
           const isCurrent = step.status === 'current';
           const errorId =
             step.status === 'error' && step.errorText ? `stepper-err-${step.id}` : undefined;
-          const connectorTone = getConnectorTone(step.status);
+          const connectorTone = getConnectorTone(step.status, isDark);
 
           const indicator = (
             <span
@@ -152,7 +172,7 @@ export function ProgressStepper({
               className={cn(
                 'relative z-10 inline-flex shrink-0 items-center justify-center rounded-full font-medium tabular-nums transition-colors',
                 circleSize,
-                INDICATOR_STYLES[step.status],
+                indicatorStyles[step.status],
               )}
             >
               {step.status === 'completed' ? (
@@ -171,21 +191,29 @@ export function ProgressStepper({
                 className={cn(
                   'block leading-snug',
                   size === 'sm' ? 'text-xs' : 'text-sm',
-                  LABEL_STYLES[step.status],
+                  labelStyles[step.status],
                 )}
               >
                 {step.label}
                 <span className="sr-only"> — {STATUS_SR_LABELS[step.status]}</span>
               </span>
               {step.description && (
-                <span className="mt-0.5 block text-xs leading-relaxed text-slate-600">
+                <span
+                  className={cn(
+                    'mt-0.5 block text-xs leading-relaxed',
+                    isDark ? 'text-slate-300' : 'text-slate-600',
+                  )}
+                >
                   {step.description}
                 </span>
               )}
               {step.status === 'error' && step.errorText && (
                 <span
                   id={errorId}
-                  className="mt-1 block text-xs font-medium leading-snug text-rose-700"
+                  className={cn(
+                    'mt-1 block text-xs font-medium leading-snug',
+                    isDark ? 'text-rose-300' : 'text-rose-700',
+                  )}
                 >
                   {step.errorText}
                 </span>
@@ -246,7 +274,10 @@ export function ProgressStepper({
                   className={cn(
                     'group flex w-full items-start gap-3 rounded-lg p-1 -m-1 text-left transition-colors',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700',
-                    !step.disabled && 'cursor-pointer hover:bg-slate-100/80',
+                    !step.disabled &&
+                      (isDark
+                        ? 'cursor-pointer hover:bg-white/6'
+                        : 'cursor-pointer hover:bg-slate-100/80'),
                     step.disabled && 'cursor-not-allowed opacity-60',
                     isHorizontalOnly && 'flex-col gap-2.5 pr-4',
                     isResponsive && 'md:flex-col md:gap-2.5 md:pr-4',

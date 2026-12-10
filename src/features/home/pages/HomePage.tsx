@@ -8,8 +8,12 @@ import {
   Dumbbell,
   Headphones,
   RefreshCw,
-  ShieldCheck,
+  TreePine,
 } from 'lucide-react';
+import disciplineConditioningPhoto from '@/assets/discipline-conditioning.webp';
+import disciplineStrengthPhoto from '@/assets/discipline-strength.webp';
+import disciplineYogaPhoto from '@/assets/discipline-yoga.webp';
+import heroChristmasPhoto from '@/assets/sportcore-hero-christmas.webp';
 import heroStudioPhoto from '@/assets/sportcore-studio-hall.webp';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { UserRole } from '@/shared/constants/enums';
@@ -18,66 +22,65 @@ import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND } from '@/shared/utils/format';
 import { ProgressStepper, type ProgressStepItem } from '@/shared/components/ProgressStepper';
 import { useAuthStore } from '@/features/auth/store/authStore';
-import { PublicHeader } from '@/features/home/components/PublicHeader';
+import { HOME_NAV_SECTIONS, PublicHeader } from '@/features/home/components/PublicHeader';
+import { useHomePreferences } from '@/features/home/hooks/useHomePreferences';
 import { usePublicMembershipPackages } from '@/features/home/hooks/usePublicHome';
+import { useScrollSpy } from '@/features/home/hooks/useScrollSpy';
 
-const FACILITY_SPECS = [
-  { label: 'Giờ mở cửa', value: '05:30 – 21:30 hằng ngày' },
-  { label: 'Thanh toán', value: 'PayOS VietQR & tại quầy' },
-  { label: 'Quản lý lịch', value: 'Đặt lớp & gia hạn trực tuyến' },
+const SECTION_IDS = HOME_NAV_SECTIONS.map((s) => s.id);
+
+const PLATFORM_FACTS = [
+  { label: 'Gói thành viên', value: 'Bảng giá đồng bộ từ hệ thống' },
+  { label: 'Thanh toán', value: 'PayOS VietQR & quầy lễ tân' },
+  { label: 'Lịch tập', value: 'Đặt lớp theo buổi & phòng tập' },
 ] as const;
 
 const CENTER_SERVICES = [
   {
     icon: Dumbbell,
-    title: 'Khu tập gym và thể lực tự do',
+    title: 'Quản lý gói thành viên minh bạch',
     detail:
-      'Khu tạ rời, khung squat, khu cardio và khoảng tập chức năng được bố trí thoáng sáng cho lịch tập cá nhân mỗi ngày.',
+      'Xem rõ thời hạn, giới hạn buổi tập, trạng thái kích hoạt và gia hạn trực tiếp trong tài khoản.',
   },
   {
     icon: CalendarDays,
-    title: 'Phòng studio lớp nhóm theo khung giờ',
+    title: 'Lớp học theo bộ môn và khung giờ',
     detail:
-      'Mỗi buổi học giới hạn sức chứa theo từng phòng tập để huấn luyện viên quan sát kỹ thuật và điều chỉnh cường độ sát từng học viên.',
+      'Theo dõi lịch mở lớp theo từng phòng tập, đặt chỗ trước buổi học và hủy lịch chủ động khi thay đổi kế hoạch.',
   },
   {
     icon: CreditCard,
-    title: 'Theo dõi gói tập và lộ trình cá nhân',
+    title: 'Thanh toán trực tuyến và hóa đơn PDF',
     detail:
-      'Thời hạn sử dụng, số buổi còn lại, lịch sử thanh toán và hóa đơn PDF đều đồng bộ trong tài khoản học viên của bạn.',
+      'Xác nhận giao dịch qua PayOS VietQR theo phản hồi máy chủ và tải hóa đơn PDF ngay sau khi hoàn tất.',
   },
   {
     icon: Headphones,
     title: 'Hỗ trợ tại quầy lễ tân xuyên suốt',
     detail:
-      'Đội ngũ lễ tân tiếp nhận check-in, hỗ trợ đăng ký hộ tại quầy và giải đáp mọi yêu cầu liên quan đến lịch tập hay gói thành viên.',
+      'Tiếp nhận check-in, hỗ trợ đăng ký gói hộ tại quầy và xử lý yêu cầu hỗ trợ trong quá trình tập luyện.',
   },
 ] as const;
 
-const DISCIPLINE_PROGRAMS = [
-  {
-    name: 'Yoga & Mobility',
-    meta: '60 phút · Studio yên tĩnh',
-    summary:
-      'Tập trung kiểm soát hơi thở, mở khớp và phục hồi biên độ vận động sau ngày làm việc hoặc giữa các buổi tập cường độ cao.',
-  },
-  {
-    name: 'HIIT Conditioning',
-    meta: '45 phút · Phòng đa năng',
-    summary:
-      'Chuỗi bài tập ngắt quãng nâng nhịp tim và sức bền tim mạch với giáo án phân cấp rõ cho người mới lẫn học viên tập lâu năm.',
-  },
+const FEATURED_DISCIPLINE = {
+  name: 'Yoga & Mobility',
+  summary: 'Kiểm soát hơi thở, mở khớp và phục hồi biên độ vận động trong không gian yên tĩnh',
+  image: disciplineYogaPhoto,
+  alt: 'Phòng tập Yoga và Mobility với sàn gỗ tự nhiên, thảm tập sắp hàng gọn gàng dưới ánh sáng ban mai',
+} as const;
+
+const SECONDARY_DISCIPLINES = [
   {
     name: 'Strength & Functional',
-    meta: '60 phút · Khu tạ & sân tập',
-    summary:
-      'Phát triển sức mạnh nền tảng, sự ổn định thân người và kỹ thuật nâng tạ an toàn dưới hướng dẫn trực tiếp của huấn luyện viên.',
+    summary: 'Phát triển sức mạnh nền tảng và kỹ thuật vận động bài bản',
+    image: disciplineStrengthPhoto,
+    alt: 'Khu tập Strength và Functional với khung tạ, tạ đơn và tường điểm nhấn xanh lục',
   },
   {
-    name: 'Bơi lội & Sức bền',
-    meta: '60 phút · Hồ bơi tiêu chuẩn',
-    summary:
-      'Cải thiện kỹ thuật bơi, nhịp thở và sức bền toàn thân với khung giờ buổi sáng và buổi tối tách bạch theo trình độ.',
+    name: 'Conditioning & Thể lực',
+    summary: 'Rèn sức bền tim mạch và tốc độ theo cường độ phân cấp',
+    image: disciplineConditioningPhoto,
+    alt: 'Đường chạy Conditioning thảm xanh với hộp nhảy gỗ và dây thừng thể lực',
   },
 ] as const;
 
@@ -114,6 +117,9 @@ function buildOnboardingSteps(isAuthenticated: boolean): ProgressStepItem[] {
 
 export function HomePage() {
   const user = useAuthStore((s) => s.user);
+  const { themeMode, resolvedTheme, setThemeMode, christmasEnabled, toggleChristmas } =
+    useHomePreferences();
+  const { activeId, scrollToSection } = useScrollSpy(SECTION_IDS, 88);
   const packagesQuery = usePublicMembershipPackages();
   const packages = packagesQuery.data ?? [];
 
@@ -135,41 +141,76 @@ export function HomePage() {
         : 'Chọn gói trong tài khoản';
 
   const onboardingSteps = buildOnboardingSteps(Boolean(user));
+  const heroImage = christmasEnabled ? heroChristmasPhoto : heroStudioPhoto;
+  const heroAlt = christmasEnabled
+    ? 'Không gian sảnh tập thể thao SportCore mùa lễ hội tháng 12 với sàn gỗ kẻ vạch sân, vòng lá thông và dải ruy-băng vàng champagne trang nhã'
+    : 'Không gian sảnh tập thể thao SportCore với sàn gỗ tự nhiên kẻ vạch sân, tường xanh lục và ánh sáng ban mai qua khung cửa kính lớn';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <PublicHeader />
+    <div className="home-shell min-h-screen transition-colors duration-200">
+      <PublicHeader
+        activeSectionId={activeId}
+        onNavigateSection={scrollToSection}
+        themeMode={themeMode}
+        onThemeModeChange={setThemeMode}
+        christmasEnabled={christmasEnabled}
+        onToggleChristmas={toggleChristmas}
+      />
 
       <main>
         {/* 1. Asymmetric Editorial Split Hero */}
-        <section aria-labelledby="hero-heading" className="bg-white">
-          <div className="mx-auto grid max-w-[1320px] items-center gap-10 px-6 py-12 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-20">
+        <section
+          aria-labelledby="hero-heading"
+          className="border-b transition-colors duration-200"
+          style={{
+            backgroundColor: 'var(--home-surface)',
+            borderColor: 'var(--home-border)',
+          }}
+        >
+          <div className="mx-auto grid max-w-[1320px] items-center gap-8 px-6 pt-24 pb-12 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:pt-28 lg:pb-16">
             <div className="lg:col-span-6">
               <h1
                 id="hero-heading"
-                className="font-[family-name:var(--font-display)] text-4xl font-semibold leading-[1.12] tracking-[-0.03em] text-slate-950 sm:text-5xl lg:text-[52px]"
+                className="font-[family-name:var(--font-display)] text-4xl font-semibold leading-[1.12] tracking-[-0.03em] sm:text-5xl lg:text-[50px]"
+                style={{ color: 'var(--home-fg)' }}
               >
                 Rèn luyện bài bản trong một không gian thể thao đồng bộ
               </h1>
-              <p className="mt-6 max-w-[54ch] text-base leading-relaxed text-slate-600 sm:text-lg">
-                SportCore kết hợp khu tập gym, phòng studio đa bộ môn và hệ thống đặt lịch theo buổi
-                trong cùng một nền tảng. Xem bảng giá gói thành viên minh bạch, đăng ký tài khoản
-                học viên và chủ động sắp xếp lịch tập của riêng bạn.
+              <p
+                className="mt-5 max-w-[54ch] text-base leading-relaxed sm:text-lg"
+                style={{ color: 'var(--home-fg-muted)' }}
+              >
+                SportCore kết nối gói thành viên, lịch mở lớp theo buổi và quy trình thanh toán
+                trong cùng một nền tảng. Xem bảng giá công khai, tạo tài khoản học viên và chủ động
+                quản lý lịch tập của riêng bạn.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 {user ? (
                   <>
                     <Link
                       to={ROUTES.DASHBOARD}
-                      className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                      className="inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                      style={{
+                        backgroundColor: 'var(--home-accent)',
+                        color: 'var(--home-accent-fg)',
+                      }}
                     >
                       <span>Vào bảng điều khiển</span>
                       <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </Link>
                     <a
                       href="#goi-thanh-vien"
-                      className="inline-flex h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        scrollToSection('goi-thanh-vien');
+                      }}
+                      className="inline-flex h-11 items-center rounded-xl border px-5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                      style={{
+                        borderColor: 'var(--home-border-strong)',
+                        color: 'var(--home-fg)',
+                        backgroundColor: 'var(--home-surface)',
+                      }}
                     >
                       Xem gói thành viên
                     </a>
@@ -178,14 +219,27 @@ export function HomePage() {
                   <>
                     <Link
                       to={ROUTES.REGISTER}
-                      className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                      className="inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                      style={{
+                        backgroundColor: 'var(--home-accent)',
+                        color: 'var(--home-accent-fg)',
+                      }}
                     >
                       <span>Đăng ký thành viên</span>
                       <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </Link>
                     <a
                       href="#goi-thanh-vien"
-                      className="inline-flex h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        scrollToSection('goi-thanh-vien');
+                      }}
+                      className="inline-flex h-11 items-center rounded-xl border px-5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                      style={{
+                        borderColor: 'var(--home-border-strong)',
+                        color: 'var(--home-fg)',
+                        backgroundColor: 'var(--home-surface)',
+                      }}
                     >
                       Xem gói thành viên
                     </a>
@@ -193,25 +247,57 @@ export function HomePage() {
                 )}
               </div>
 
-              <dl className="mt-10 grid gap-5 border-t border-slate-200 pt-6 sm:grid-cols-3">
-                {FACILITY_SPECS.map((spec) => (
+              <dl
+                className="mt-8 grid gap-4 border-t pt-5 sm:grid-cols-3"
+                style={{ borderColor: 'var(--home-border)' }}
+              >
+                {PLATFORM_FACTS.map((spec) => (
                   <div key={spec.label}>
-                    <dt className="text-xs font-medium text-slate-500">{spec.label}</dt>
-                    <dd className="mt-1 text-sm font-medium text-slate-900 tabular-nums">
+                    <dt className="text-xs font-medium" style={{ color: 'var(--home-fg-subtle)' }}>
+                      {spec.label}
+                    </dt>
+                    <dd
+                      className="mt-1 text-sm font-medium tabular-nums"
+                      style={{ color: 'var(--home-fg)' }}
+                    >
                       {spec.value}
                     </dd>
                   </div>
                 ))}
               </dl>
+
+              {christmasEnabled && (
+                <div
+                  className="mt-5 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium"
+                  style={{
+                    borderColor: 'var(--home-holiday-gold)',
+                    backgroundColor: 'var(--home-holiday-burgundy-soft)',
+                    color: resolvedTheme === 'dark' ? '#f7e7c1' : '#7f1d1d',
+                  }}
+                >
+                  <TreePine
+                    className="h-3.5 w-3.5 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>Không gian mùa lễ hội tháng 12 tại SportCore</span>
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-6">
-              <figure className="overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100">
+              <figure
+                className="overflow-hidden rounded-2xl border transition-colors"
+                style={{
+                  borderColor: christmasEnabled ? 'var(--home-holiday-gold)' : 'var(--home-border)',
+                  backgroundColor: 'var(--home-surface-subtle)',
+                }}
+              >
                 <img
-                  src={heroStudioPhoto}
-                  alt="Không gian sảnh tập thể thao SportCore với sàn gỗ tự nhiên kẻ vạch sân, tường xanh lục và ánh sáng ban mai qua khung cửa kính lớn"
-                  width={672}
-                  height={696}
+                  src={heroImage}
+                  alt={heroAlt}
+                  width={960}
+                  height={720}
                   fetchPriority="high"
                   className="aspect-[16/11] w-full object-cover object-center lg:aspect-[5/4]"
                 />
@@ -220,41 +306,61 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 2. Không gian & Dịch vụ — Architectural Spec Rows */}
+        {/* 2. Không gian & Dịch vụ — Tight Architectural Spec List */}
         <section
           id="khong-gian"
           aria-labelledby="services-heading"
-          className="border-t border-slate-200 bg-slate-50"
+          className="scroll-mt-24 transition-colors duration-200"
+          style={{ backgroundColor: 'var(--home-bg)' }}
         >
-          <div className="mx-auto grid max-w-[1320px] gap-10 px-6 py-16 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-24">
+          <div className="mx-auto grid max-w-[1320px] gap-8 px-6 py-12 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-16">
             <div className="lg:col-span-4">
               <h2
                 id="services-heading"
-                className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] text-slate-950 sm:text-3xl"
+                className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+                style={{ color: 'var(--home-fg)' }}
               >
                 Không gian tập luyện và dịch vụ cốt lõi
               </h2>
-              <p className="mt-4 max-w-[42ch] text-sm leading-relaxed text-slate-600 sm:text-base">
-                Thiết kế hướng đến sự gọn gàng và tính nhất quán: từ trang thiết bị thực tế trên sàn
-                tập đến công cụ đặt lịch và theo dõi gói thành viên của bạn.
+              <p
+                className="mt-3 max-w-[42ch] text-sm leading-relaxed sm:text-base"
+                style={{ color: 'var(--home-fg-muted)' }}
+              >
+                Mọi thao tác từ chọn gói tập, thanh toán đến đặt lịch lớp đều đồng bộ trên một hệ
+                thống nhất quán.
               </p>
             </div>
 
-            <ul className="divide-y divide-slate-200 border-y border-slate-200 lg:col-span-8">
+            <ul
+              className="divide-y border-y lg:col-span-8"
+              style={{
+                borderColor: 'var(--home-border)',
+              }}
+            >
               {CENTER_SERVICES.map((service) => {
                 const Icon = service.icon;
                 return (
                   <li
                     key={service.title}
-                    className="grid gap-2.5 py-6 sm:grid-cols-12 sm:items-start sm:gap-6"
+                    className="grid gap-2 py-5 sm:grid-cols-12 sm:items-start sm:gap-6"
+                    style={{ borderColor: 'var(--home-border)' }}
                   >
-                    <span className="mt-0.5 text-emerald-700 sm:col-span-1">
+                    <span
+                      className="mt-0.5 sm:col-span-1"
+                      style={{ color: 'var(--home-accent-ink)' }}
+                    >
                       <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
                     </span>
-                    <h3 className="text-base font-medium text-slate-950 sm:col-span-4">
+                    <h3
+                      className="text-base font-medium sm:col-span-4"
+                      style={{ color: 'var(--home-fg)' }}
+                    >
                       {service.title}
                     </h3>
-                    <p className="text-sm leading-relaxed text-slate-600 sm:col-span-7">
+                    <p
+                      className="text-sm leading-relaxed sm:col-span-7"
+                      style={{ color: 'var(--home-fg-muted)' }}
+                    >
                       {service.detail}
                     </p>
                   </li>
@@ -264,62 +370,107 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 3. Bộ môn & Chương trình lớp học — Deep Court-Green Band */}
+        {/* 3. Bộ môn & Lớp học — Redesigned Editorial Photo Showcase */}
         <section
           id="lop-hoc"
           aria-labelledby="classes-heading"
-          className="bg-emerald-950 text-white"
+          className="scroll-mt-24 border-y transition-colors duration-200"
+          style={{
+            backgroundColor: 'var(--home-surface)',
+            borderColor: 'var(--home-border)',
+          }}
         >
-          <div className="mx-auto max-w-[1320px] px-6 py-16 lg:px-8 lg:py-24">
-            <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
-              <div className="lg:col-span-7">
+          <div className="mx-auto max-w-[1320px] px-6 py-12 lg:px-8 lg:py-16">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-xl">
                 <h2
                   id="classes-heading"
-                  className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl"
+                  className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+                  style={{ color: 'var(--home-fg)' }}
                 >
-                  Bộ môn đào tạo và lớp học theo buổi
+                  Bộ môn & lớp học
                 </h2>
-              </div>
-              <div className="lg:col-span-5">
-                <p className="text-sm leading-relaxed text-emerald-100/85">
-                  Lịch học từng tuần, huấn luyện viên phụ trách và số chỗ trống thực tế được mở trực
-                  tiếp trong tài khoản sau khi đăng nhập.
+                <p
+                  className="mt-2 text-sm leading-relaxed"
+                  style={{ color: 'var(--home-fg-muted)' }}
+                >
+                  Lịch mở lớp theo tuần và số chỗ trống thực tế hiển thị khi bạn đăng nhập tài khoản
+                  học viên.
                 </p>
               </div>
-            </div>
 
-            <div className="mt-10 grid divide-y divide-white/12 border-y border-white/12 md:grid-cols-2 md:divide-y-0">
-              {DISCIPLINE_PROGRAMS.map((program, idx) => (
-                <article
-                  key={program.name}
-                  className={`py-7 md:px-7 ${
-                    idx % 2 === 0 ? 'md:border-r md:border-white/12 md:pl-0' : 'md:pr-0'
-                  } ${idx < 2 ? 'md:border-b md:border-white/12' : ''}`}
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-lg font-medium text-white">{program.name}</h3>
-                    <span className="text-xs font-medium text-emerald-200 tabular-nums">
-                      {program.meta}
-                    </span>
-                  </div>
-                  <p className="mt-3 max-w-[52ch] text-sm leading-relaxed text-emerald-100/80">
-                    {program.summary}
-                  </p>
-                </article>
-              ))}
-            </div>
-
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-              <p className="text-xs text-emerald-200/85">
-                Lịch mở lớp theo ngày và thao tác đặt hoặc hủy chỗ yêu cầu tài khoản thành viên.
-              </p>
               <Link
                 to={user ? ROUTES.SCHEDULE : ROUTES.LOGIN}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-medium text-emerald-950 transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                style={{
+                  borderColor: 'var(--home-border-strong)',
+                  color: 'var(--home-fg)',
+                  backgroundColor: 'var(--home-surface-subtle)',
+                }}
               >
-                <span>{user ? 'Xem lịch lớp của tôi' : 'Đăng nhập để xem lịch lớp'}</span>
+                <span>{user ? 'Xem lịch lớp của tôi' : 'Đăng nhập xem lịch lớp'}</span>
                 <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </Link>
+            </div>
+
+            {/* Asymmetric Editorial Magazine Grid: 7-col featured + 5-col stacked pair */}
+            <div className="mt-8 grid gap-5 lg:grid-cols-12">
+              <article
+                className="group relative overflow-hidden rounded-2xl border lg:col-span-7"
+                style={{ borderColor: 'var(--home-border)' }}
+              >
+                <img
+                  src={FEATURED_DISCIPLINE.image}
+                  alt={FEATURED_DISCIPLINE.alt}
+                  width={960}
+                  height={540}
+                  loading="lazy"
+                  className="aspect-[16/10] h-full w-full object-cover object-center lg:aspect-auto lg:min-h-[420px]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-slate-950/92 via-slate-950/55 to-transparent"
+                />
+                <div className="absolute inset-x-0 bottom-0 p-6">
+                  <h3 className="font-[family-name:var(--font-display)] text-xl font-semibold tracking-[-0.02em] text-white sm:text-2xl">
+                    {FEATURED_DISCIPLINE.name}
+                  </h3>
+                  <p className="mt-1.5 max-w-[46ch] text-sm text-slate-200">
+                    {FEATURED_DISCIPLINE.summary}
+                  </p>
+                </div>
+              </article>
+
+              <div className="grid gap-5 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
+                {SECONDARY_DISCIPLINES.map((item) => (
+                  <article
+                    key={item.name}
+                    className="relative overflow-hidden rounded-2xl border"
+                    style={{ borderColor: 'var(--home-border)' }}
+                  >
+                    <img
+                      src={item.image}
+                      alt={item.alt}
+                      width={800}
+                      height={600}
+                      loading="lazy"
+                      className="aspect-[16/10] w-full object-cover object-center lg:aspect-[16/9]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-slate-950/92 via-slate-950/55 to-transparent"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 p-5">
+                      <h3 className="font-[family-name:var(--font-display)] text-lg font-semibold tracking-[-0.01em] text-white">
+                        {item.name}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-200 sm:text-sm">
+                        {item.summary}
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -328,43 +479,55 @@ export function HomePage() {
         <section
           id="goi-thanh-vien"
           aria-labelledby="packages-heading"
-          className="border-b border-slate-200 bg-white"
+          className="scroll-mt-24 transition-colors duration-200"
+          style={{ backgroundColor: 'var(--home-bg)' }}
         >
-          <div className="mx-auto max-w-[1320px] px-6 py-16 lg:px-8 lg:py-24">
+          <div className="mx-auto max-w-[1320px] px-6 py-12 lg:px-8 lg:py-16">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-2xl">
                 <h2
                   id="packages-heading"
-                  className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] text-slate-950 sm:text-3xl"
+                  className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+                  style={{ color: 'var(--home-fg)' }}
                 >
                   Gói thành viên đang mở bán
                 </h2>
-                <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+                <p
+                  className="mt-2 text-sm leading-relaxed sm:text-base"
+                  style={{ color: 'var(--home-fg-muted)' }}
+                >
                   {USE_MOCK_API
                     ? 'Danh mục gói mẫu đang hiển thị ở chế độ xem trước (Mock). Khi kết nối API thật, dữ liệu được đọc trực tiếp từ máy chủ.'
-                    : 'Bảng giá được tải trực tiếp từ hệ thống SportCore. Giá và thời hạn được chốt rõ ràng tại thời điểm bạn tạo đơn đăng ký.'}
+                    : 'Bảng giá được tải trực tiếp từ hệ thống SportCore. Giá và thời hạn được chốt rõ ràng tại thời điểm đăng ký.'}
                 </p>
               </div>
               {packagesQuery.isSuccess && packages.length > 0 && (
-                <p className="text-sm font-medium text-slate-500 tabular-nums">
+                <p
+                  className="text-sm font-medium tabular-nums"
+                  style={{ color: 'var(--home-fg-subtle)' }}
+                >
                   {packages.length} gói đang mở bán
                 </p>
               )}
             </div>
 
-            <div className="mt-10">
+            <div className="mt-8">
               {packagesQuery.isPending && (
                 <div
                   role="status"
                   aria-live="polite"
-                  className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
+                  className="grid gap-5 md:grid-cols-2 lg:grid-cols-3"
                 >
                   <span className="sr-only">Đang tải danh sách gói thành viên</span>
                   {[1, 2, 3].map((slot) => (
                     <div
                       key={slot}
                       aria-hidden="true"
-                      className="h-72 rounded-2xl border border-slate-200 bg-slate-50 p-6"
+                      className="h-68 rounded-2xl border p-6"
+                      style={{
+                        borderColor: 'var(--home-border)',
+                        backgroundColor: 'var(--home-surface)',
+                      }}
                     />
                   ))}
                 </div>
@@ -373,10 +536,10 @@ export function HomePage() {
               {packagesQuery.isError && (
                 <div
                   role="alert"
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-5 py-4"
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-rose-300/60 bg-rose-50 px-5 py-4 text-rose-900"
                 >
                   <div>
-                    <p className="text-sm font-medium text-rose-900">
+                    <p className="text-sm font-medium">
                       Không thể tải danh sách gói thành viên từ hệ thống
                     </p>
                     <p className="mt-1 text-xs text-rose-700">
@@ -397,11 +560,17 @@ export function HomePage() {
               )}
 
               {packagesQuery.isSuccess && packages.length === 0 && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 px-6 py-10 text-center">
-                  <p className="text-base font-medium text-slate-900">
+                <div
+                  className="rounded-2xl border px-6 py-10 text-center"
+                  style={{
+                    borderColor: 'var(--home-border)',
+                    backgroundColor: 'var(--home-surface)',
+                  }}
+                >
+                  <p className="text-base font-medium" style={{ color: 'var(--home-fg)' }}>
                     Hiện chưa có gói thành viên nào đang mở bán
                   </p>
-                  <p className="mt-2 text-sm text-slate-600">
+                  <p className="mt-2 text-sm" style={{ color: 'var(--home-fg-muted)' }}>
                     Bạn vẫn có thể tạo tài khoản học viên trước hoặc liên hệ quầy lễ tân để được tư
                     vấn gói tập sắp mở.
                   </p>
@@ -409,40 +578,67 @@ export function HomePage() {
               )}
 
               {packagesQuery.isSuccess && packages.length > 0 && (
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                   {packages.map((pkg) => {
                     const isFeatured = pkg.id === highlightedPackageId && packages.length >= 2;
                     return (
                       <article
                         key={pkg.id}
-                        className={`flex flex-col justify-between rounded-2xl p-6 ${
-                          isFeatured
-                            ? 'bg-white ring-2 ring-emerald-700'
-                            : 'border border-slate-200 bg-slate-50/60'
-                        }`}
+                        className="flex flex-col justify-between rounded-2xl p-6 transition-colors"
+                        style={{
+                          backgroundColor: 'var(--home-surface)',
+                          borderWidth: isFeatured ? '2px' : '1px',
+                          borderStyle: 'solid',
+                          borderColor: isFeatured
+                            ? christmasEnabled
+                              ? 'var(--home-holiday-gold)'
+                              : 'var(--home-accent)'
+                            : 'var(--home-border)',
+                        }}
                       >
                         <div>
                           <div className="flex items-start justify-between gap-3">
-                            <h3 className="text-lg font-medium text-slate-950">{pkg.name}</h3>
-                            <span className="shrink-0 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 tabular-nums">
+                            <h3 className="text-lg font-medium" style={{ color: 'var(--home-fg)' }}>
+                              {pkg.name}
+                            </h3>
+                            <span
+                              className="shrink-0 rounded-md px-2.5 py-1 text-xs font-medium tabular-nums"
+                              style={{
+                                backgroundColor: 'var(--home-accent-soft)',
+                                color: 'var(--home-accent-soft-fg)',
+                              }}
+                            >
                               {pkg.durationDays} ngày
                             </span>
                           </div>
 
-                          <p className="mt-4 font-[family-name:var(--font-display)] text-3xl font-semibold tracking-[-0.02em] text-slate-950 tabular-nums">
+                          <p
+                            className="mt-4 font-[family-name:var(--font-display)] text-3xl font-semibold tracking-[-0.02em] tabular-nums"
+                            style={{ color: 'var(--home-fg)' }}
+                          >
                             {formatCurrencyVND(pkg.price)}
                           </p>
 
                           {pkg.description && (
-                            <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                            <p
+                              className="mt-2.5 text-sm leading-relaxed"
+                              style={{ color: 'var(--home-fg-muted)' }}
+                            >
                               {pkg.description}
                             </p>
                           )}
 
-                          <ul className="mt-6 space-y-2.5 border-t border-slate-200/80 pt-5 text-sm text-slate-700">
+                          <ul
+                            className="mt-5 space-y-2 border-t pt-4 text-sm"
+                            style={{
+                              borderColor: 'var(--home-border)',
+                              color: 'var(--home-fg-muted)',
+                            }}
+                          >
                             <li className="flex items-center gap-2.5">
                               <CalendarDays
-                                className="h-4 w-4 shrink-0 text-emerald-700"
+                                className="h-4 w-4 shrink-0"
+                                style={{ color: 'var(--home-accent-ink)' }}
                                 strokeWidth={1.75}
                                 aria-hidden="true"
                               />
@@ -452,7 +648,8 @@ export function HomePage() {
                             </li>
                             <li className="flex items-center gap-2.5">
                               <Check
-                                className="h-4 w-4 shrink-0 text-emerald-700"
+                                className="h-4 w-4 shrink-0"
+                                style={{ color: 'var(--home-accent-ink)' }}
                                 strokeWidth={1.75}
                                 aria-hidden="true"
                               />
@@ -464,7 +661,8 @@ export function HomePage() {
                             </li>
                             <li className="flex items-center gap-2.5">
                               <Clock
-                                className="h-4 w-4 shrink-0 text-emerald-700"
+                                className="h-4 w-4 shrink-0"
+                                style={{ color: 'var(--home-accent-ink)' }}
                                 strokeWidth={1.75}
                                 aria-hidden="true"
                               />
@@ -473,14 +671,24 @@ export function HomePage() {
                           </ul>
                         </div>
 
-                        <div className="mt-8">
+                        <div className="mt-6">
                           <Link
                             to={packageActionRoute}
-                            className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+                            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                            style={
                               isFeatured
-                                ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                                : 'border border-slate-300 bg-white text-slate-900 hover:bg-slate-50'
-                            }`}
+                                ? {
+                                    backgroundColor: 'var(--home-accent)',
+                                    color: 'var(--home-accent-fg)',
+                                  }
+                                : {
+                                    borderWidth: '1px',
+                                    borderStyle: 'solid',
+                                    borderColor: 'var(--home-border-strong)',
+                                    backgroundColor: 'var(--home-surface-subtle)',
+                                    color: 'var(--home-fg)',
+                                  }
+                            }
                           >
                             <span>{packageActionLabel}</span>
                             <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -495,117 +703,113 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 5. Quy trình tham gia — Showcasing Shared ProgressStepper */}
-        <section id="quy-trinh" aria-labelledby="journey-heading" className="bg-slate-50">
-          <div className="mx-auto max-w-[1320px] px-6 py-16 lg:px-8 lg:py-24">
+        {/* 5. Quy trình tham gia — Showcasing Shared ProgressStepper (No redundant closing CTA) */}
+        <section
+          id="quy-trinh"
+          aria-labelledby="journey-heading"
+          className="scroll-mt-24 border-t transition-colors duration-200"
+          style={{
+            backgroundColor: 'var(--home-surface)',
+            borderColor: 'var(--home-border)',
+          }}
+        >
+          <div className="mx-auto max-w-[1320px] px-6 py-12 lg:px-8 lg:py-16">
             <div className="max-w-2xl">
               <h2
                 id="journey-heading"
-                className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] text-slate-950 sm:text-3xl"
+                className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+                style={{ color: 'var(--home-fg)' }}
               >
                 Bốn bước bắt đầu tập luyện
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-                Tiến trình đăng ký, thanh toán và đặt lớp được ghi nhận theo từng bước rõ ràng trong
-                tài khoản học viên.
+              <p
+                className="mt-2 text-sm leading-relaxed sm:text-base"
+                style={{ color: 'var(--home-fg-muted)' }}
+              >
+                Tiến trình đăng ký, thanh toán và đặt lớp được ghi nhận đồng bộ theo trạng thái thật
+                trong tài khoản học viên.
               </p>
             </div>
 
-            <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+            <div
+              className="mt-8 rounded-2xl border p-6 sm:p-8"
+              style={{
+                borderColor: 'var(--home-border)',
+                backgroundColor: 'var(--home-bg)',
+              }}
+            >
               <ProgressStepper
                 ariaLabel="Quy trình tham gia tại SportCore"
                 steps={onboardingSteps}
                 orientation="responsive"
+                tone={resolvedTheme}
               />
-            </div>
-
-            {/* Closing CTA */}
-            <div className="mt-12 flex flex-col justify-between gap-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 lg:flex-row lg:items-center">
-              <div className="max-w-xl">
-                <h3 className="font-[family-name:var(--font-display)] text-xl font-semibold tracking-[-0.02em] text-slate-950 sm:text-2xl">
-                  {user
-                    ? 'Tiếp tục quản lý lịch tập trong bảng điều khiển'
-                    : 'Tạo tài khoản học viên để bắt đầu tập luyện tại SportCore'}
-                </h3>
-                <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
-                  <ShieldCheck
-                    className="h-4 w-4 shrink-0 text-emerald-700"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Thông tin gói tập, lịch lớp và hóa đơn cá nhân chỉ hiển thị sau khi đăng nhập.
-                  </span>
-                </p>
-              </div>
-
-              <div className="flex shrink-0 flex-wrap items-center gap-3">
-                {user ? (
-                  <Link
-                    to={ROUTES.DASHBOARD}
-                    className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-                  >
-                    <span>Vào bảng điều khiển</span>
-                    <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      to={ROUTES.REGISTER}
-                      className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-                    >
-                      <span>Tạo tài khoản học viên</span>
-                      <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    </Link>
-                    <Link
-                      to={ROUTES.LOGIN}
-                      className="inline-flex h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-                    >
-                      Đăng nhập
-                    </Link>
-                  </>
-                )}
-              </div>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-[1320px] flex-col justify-between gap-4 px-6 py-8 text-sm text-slate-600 sm:flex-row sm:items-center lg:px-8">
+      <footer
+        className="border-t transition-colors duration-200"
+        style={{
+          backgroundColor: 'var(--home-bg)',
+          borderColor: 'var(--home-border)',
+        }}
+      >
+        <div
+          className="mx-auto flex max-w-[1320px] flex-col justify-between gap-4 px-6 py-7 text-sm sm:flex-row sm:items-center lg:px-8"
+          style={{ color: 'var(--home-fg-muted)' }}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-700 text-white">
+            <span
+              className="flex h-7 w-7 items-center justify-center rounded-md text-white"
+              style={{ backgroundColor: 'var(--home-accent)' }}
+            >
               <Dumbbell className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <span className="font-[family-name:var(--font-display)] font-semibold text-slate-950">
+            <span
+              className="font-[family-name:var(--font-display)] font-semibold"
+              style={{ color: 'var(--home-fg)' }}
+            >
               SportCore
             </span>
-            <span className="text-slate-400">·</span>
-            <span className="text-xs text-slate-500">Hệ thống Quản lý Trung tâm Thể thao</span>
+            <span style={{ color: 'var(--home-fg-subtle)' }}>·</span>
+            <span className="text-xs" style={{ color: 'var(--home-fg-subtle)' }}>
+              Hệ thống Quản lý Trung tâm Thể thao
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-slate-600">
-            <a href="#goi-thanh-vien" className="hover:text-slate-950">
-              Gói thành viên
-            </a>
-            <a href="#lop-hoc" className="hover:text-slate-950">
-              Bộ môn & lớp học
-            </a>
+          <div className="flex flex-wrap items-center gap-5 text-xs font-medium">
+            {HOME_NAV_SECTIONS.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection(item.id);
+                }}
+                className="transition-colors hover:opacity-80"
+              >
+                {item.label}
+              </a>
+            ))}
             {user ? (
-              <Link to={ROUTES.DASHBOARD} className="hover:text-slate-950">
+              <Link to={ROUTES.DASHBOARD} className="transition-colors hover:opacity-80">
                 Bảng điều khiển
               </Link>
             ) : (
               <>
-                <Link to={ROUTES.LOGIN} className="hover:text-slate-950">
+                <Link to={ROUTES.LOGIN} className="transition-colors hover:opacity-80">
                   Đăng nhập
                 </Link>
-                <Link to={ROUTES.REGISTER} className="hover:text-slate-950">
+                <Link to={ROUTES.REGISTER} className="transition-colors hover:opacity-80">
                   Đăng ký
                 </Link>
               </>
             )}
-            <span className="text-slate-400 tabular-nums">© 2026 SportCore</span>
+            <span className="tabular-nums" style={{ color: 'var(--home-fg-subtle)' }}>
+              © 2026 SportCore
+            </span>
           </div>
         </div>
       </footer>

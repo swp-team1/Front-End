@@ -16,3 +16,164 @@
     color: #064e3b;
   }
 }
+
+/* ==========================================================================
+   Public Homepage Semantic Design Tokens (Light / Dark / Christmas)
+   Scoped to .home-shell so Dashboard & other modules stay completely unaffected.
+   ========================================================================== */
+
+:root {
+  --home-bg: #f8fafc;
+  --home-surface: #ffffff;
+  --home-surface-subtle: #f1f5f9;
+  --home-border: rgba(15, 23, 42, 0.1);
+  --home-border-strong: rgba(15, 23, 42, 0.18);
+  --home-fg: #0f172a;
+  --home-fg-muted: #475569;
+  --home-fg-subtle: #64748b;
+  --home-accent: #047857;
+  --home-accent-hover: #065f46;
+  --home-accent-fg: #ffffff;
+  --home-accent-ink: #047857;
+  --home-accent-soft: #ecfdf5;
+  --home-accent-soft-fg: #065f46;
+  --home-band-bg: #052e23;
+  --home-band-fg: #f8fafc;
+  --home-band-muted: rgba(226, 232, 240, 0.8);
+  --home-band-border: rgba(255, 255, 255, 0.14);
+
+  /* Selective dark frosted glass language for top nav & key controls */
+  --home-nav-bg: rgba(10, 18, 15, 0.86);
+  --home-nav-border: rgba(255, 255, 255, 0.12);
+  --home-nav-fg: rgba(226, 232, 240, 0.82);
+  --home-nav-fg-hover: #ffffff;
+  --home-nav-hover-bg: rgba(255, 255, 255, 0.08);
+  --home-nav-pill-bg: rgba(255, 255, 255, 0.14);
+  --home-nav-pill-border: rgba(255, 255, 255, 0.24);
+  --home-nav-underline: #34d399;
+
+  --home-holiday-burgundy: #7f1d1d;
+  --home-holiday-burgundy-soft: #fef2f2;
+  --home-holiday-gold: #b89146;
+}
+
+:root[data-home-theme='dark'] {
+  --home-bg: #0a0f0d;
+  --home-surface: #111916;
+  --home-surface-subtle: #18231f;
+  --home-border: rgba(241, 245, 249, 0.1);
+  --home-border-strong: rgba(241, 245, 249, 0.2);
+  --home-fg: #f1f5f9;
+  --home-fg-muted: #cbd5e1;
+  --home-fg-subtle: #94a3b8;
+  --home-accent: #059669;
+  --home-accent-hover: #047857;
+  --home-accent-fg: #ffffff;
+  --home-accent-ink: #34d399;
+  --home-accent-soft: rgba(16, 185, 129, 0.14);
+  --home-accent-soft-fg: #6ee7b7;
+  --home-band-bg: #07130f;
+  --home-band-fg: #f1f5f9;
+  --home-band-muted: rgba(203, 213, 225, 0.82);
+  --home-band-border: rgba(241, 245, 249, 0.12);
+
+  --home-nav-bg: rgba(13, 20, 18, 0.88);
+  --home-nav-border: rgba(255, 255, 255, 0.14);
+  --home-nav-pill-bg: rgba(255, 255, 255, 0.14);
+  --home-nav-pill-border: rgba(255, 255, 255, 0.24);
+  --home-nav-underline: #34d399;
+}
+
+/* Independent Christmas Theme (Pine Green · Burgundy · Champagne Gold) */
+:root[data-home-holiday='christmas'] {
+  --home-bg: #faf8f4;
+  --home-surface: #ffffff;
+  --home-surface-subtle: #f3efe7;
+  --home-border: rgba(11, 59, 44, 0.12);
+  --home-border-strong: rgba(184, 145, 70, 0.35);
+  --home-accent: #0f4c3a;
+  --home-accent-hover: #0a3629;
+  --home-accent-ink: #0f4c3a;
+  --home-accent-soft: #eef5f1;
+  --home-accent-soft-fg: #0f4c3a;
+  --home-band-bg: #0a2a20;
+  --home-band-border: rgba(212, 179, 106, 0.22);
+
+  --home-nav-bg: rgba(9, 30, 23, 0.9);
+  --home-nav-border: rgba(212, 179, 106, 0.28);
+  --home-nav-pill-bg: rgba(212, 179, 106, 0.17);
+  --home-nav-pill-border: rgba(230, 201, 136, 0.4);
+  --home-nav-underline: #e6c988;
+
+  --home-holiday-burgundy: #7f1d1d;
+  --home-holiday-burgundy-soft: #fdf2f2;
+  --home-holiday-gold: #b89146;
+}
+
+:root[data-home-theme='dark'][data-home-holiday='christmas'] {
+  --home-bg: #08120e;
+  --home-surface: #0f1d17;
+  --home-surface-subtle: #162921;
+  --home-border: rgba(230, 201, 136, 0.15);
+  --home-border-strong: rgba(230, 201, 136, 0.3);
+  --home-fg: #f5f3ee;
+  --home-fg-muted: #d5d8d3;
+  --home-fg-subtle: #9ca8a1;
+  --home-accent: #0f5a44;
+  --home-accent-hover: #146f54;
+  --home-accent-ink: #e6c988;
+  --home-accent-soft: rgba(212, 179, 106, 0.14);
+  --home-accent-soft-fg: #e6c988;
+  --home-band-bg: #06100c;
+  --home-band-border: rgba(230, 201, 136, 0.18);
+
+  --home-nav-bg: rgba(8, 22, 17, 0.92);
+  --home-nav-border: rgba(230, 201, 136, 0.28);
+  --home-nav-pill-bg: rgba(230, 201, 136, 0.16);
+  --home-nav-pill-border: rgba(230, 201, 136, 0.38);
+  --home-nav-underline: #e6c988;
+
+  --home-holiday-burgundy: #9f1239;
+  --home-holiday-burgundy-soft: rgba(159, 18, 57, 0.24);
+  --home-holiday-gold: #e6c988;
+}
+
+.home-shell {
+  background-color: var(--home-bg);
+  color: var(--home-fg);
+}
+
+.home-glass-nav {
+  background-color: var(--home-nav-bg);
+  border-color: var(--home-nav-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 10px 30px -12px rgba(2, 6, 23, 0.42);
+}
+
+.home-nav-item {
+  color: var(--home-nav-fg);
+}
+
+.home-nav-item:hover {
+  color: var(--home-nav-fg-hover);
+  background-color: var(--home-nav-hover-bg);
+}
+
+.home-nav-item[data-active='true'] {
+  color: #ffffff;
+  background-color: var(--home-nav-pill-bg);
+  border-color: var(--home-nav-pill-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-shell *,
+  .home-shell *::before,
+  .home-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
