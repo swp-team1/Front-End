@@ -61,10 +61,10 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
     await user.click(screen.getByRole('button', { name: 'Hủy buổi' }));
     await user.click(screen.getByRole('button', { name: 'Xác nhận hủy buổi' }));
     expect(await screen.findByText(/Đã hủy buổi học #101/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Chỉnh sửa buổi học/i })).toBeDisabled();
     expect(
-      screen.getByText(/Buổi học đã bị hủy, không thể chỉnh sửa hoặc mở lại/i),
+      await screen.findByText(/Buổi học đã bị hủy, không thể chỉnh sửa hoặc mở lại/i),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Chỉnh sửa buổi học/i })).toBeDisabled();
 
     // Chuyển sang tab Quy tắc lặp lịch học, sinh buổi học và kiểm tra cảnh báo khi xóa quy tắc
     await user.click(screen.getByRole('tab', { name: /Quy tắc lặp lịch học/i }));

@@ -343,8 +343,22 @@ export function WeeklyScheduleView({
           isCancelling={isCancellingSession}
           isDeleting={isDeletingSession}
           onBook={isMemberView ? handleBookSession : undefined}
-          onEdit={onEditSession}
-          onCancel={onCancelSession}
+          onEdit={
+            onEditSession
+              ? (session) => {
+                  setSelectedSessionId(session.id);
+                  onEditSession(session);
+                }
+              : undefined
+          }
+          onCancel={
+            onCancelSession
+              ? (session) => {
+                  setSelectedSessionId(session.id);
+                  onCancelSession(session);
+                }
+              : undefined
+          }
           onDelete={onDeleteSession}
         />
       </div>
