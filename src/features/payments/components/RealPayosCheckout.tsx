@@ -28,6 +28,7 @@ import {
   type PayosRecoveryMarker,
 } from '@/features/payments/payosCheckout';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
+import { PayosCancelDialog } from '@/features/payments/components/PayosCancelDialog';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
 import type { MemberPaymentRecord, SubscriptionResponseDto } from '@/features/payments/types';
 
@@ -791,6 +792,13 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                   Nếu bạn đã chuyển khoản trước đó, hãy nhấn <strong>Kiểm tra trạng thái</strong>;
                   hoặc liên hệ quầy lễ tân để đối soát và hỗ trợ thanh toán.
                 </p>
+                <button
+                  type="button"
+                  disabled
+                  className="min-h-10 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm font-medium text-amber-950 opacity-70"
+                >
+                  Tạo lượt thanh toán mới
+                </button>
               </div>
             ) : activePayment?.status === PaymentStatus.PENDING && isPastExpectedExpiry ? (
               <div
@@ -859,10 +867,13 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
-              <p className="text-xs text-slate-500">
-                Tạm khóa thao tác hủy trực tiếp trên UI để tránh thanh toán trùng khi liên kết PayOS
-                cũ vẫn có thể nhận webhook trễ.
-              </p>
+              {activePayment?.status === PaymentStatus.PENDING && isConfirmedPayosPayment && (
+                <PayosCancelDialog
+                  key={activePayment.id}
+                  payment={activePayment}
+                  disabled={createCheckout.isPending}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => void handleRefreshStatus()}

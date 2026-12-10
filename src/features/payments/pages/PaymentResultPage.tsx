@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
@@ -20,7 +20,12 @@ import {
 import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND, formatDateTimeVN } from '@/shared/utils/format';
 import { StatusBadge } from '@/shared/components/StatusBadge';
-import type { MemberPaymentRecord, PaymentItem } from '@/features/payments/types';
+import {
+  MockPaymentUiState,
+  type MemberPaymentRecord,
+  type PaymentItem,
+} from '@/features/payments/types';
+import { useRetryMockCheckout } from '@/features/payments/hooks/usePaymentWrites';
 import {
   PAYMENT_QUERY_KEYS,
   SUBSCRIPTION_QUERY_KEYS,
@@ -339,6 +344,9 @@ function MockPaymentResult({
   memberId,
 }: PaymentResultPageProps & { paymentId: number }) {
   const paymentQuery = usePayment(paymentId, memberId);
+  const retry = useRetryMockCheckout(memberId);
+  const navigate = useNavigate();
+  const retrying = useRef(false);
 
   if (paymentQuery.error) {
     return (
@@ -361,6 +369,20 @@ function MockPaymentResult({
 
   const payment = paymentQuery.data;
   const state = getPaymentDisplayState(payment);
+  const canRetry = state === MockPaymentUiState.CANCELLED || state === MockPaymentUiState.EXPIRED;
+
+  async function retryCheckout() {
+    if (!canRetry || retrying.current) return;
+    retrying.current = true;
+    try {
+      const next = await retry.mutateAsync(paymentId);
+      navigate(paymentCheckoutPath(next.id), { replace: true });
+    } catch {
+      // Hiển thị lỗi mutation trong panel.
+    } finally {
+      retrying.current = false;
+    }
+  }
 
   if (state === PaymentStatus.PAID) {
     return (
@@ -432,6 +454,17 @@ function MockPaymentResult({
       description="Giao dịch này kết thúc mà chưa có xác nhận thành công."
       payment={payment}
     >
+      {canRetry && (
+        <button
+          type="button"
+          disabled={retry.isPending}
+          onClick={() => void retryCheckout()}
+          className="block min-h-10 w-full rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+        >
+          Thử lại thanh toán mô phỏng
+        </button>
+      )}
+      {retry.error && <PaymentErrorState error={retry.error} />}
       <BackToPaymentsLink />
     </MockResultCard>
   );

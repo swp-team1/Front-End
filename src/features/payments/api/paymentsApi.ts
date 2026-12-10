@@ -1,12 +1,28 @@
 import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
+import {
+  AccountStatus,
+  PaymentMethod,
+  PaymentStatus,
+  SubscriptionStatus,
+  UserRole,
+} from '@/shared/constants/enums';
 import { ApiClientError, type ApiResponse, type PaginatedData } from '@/shared/types/api';
+import {
+  COUNTER_PAYMENT_LOCKED,
+  PAYOS_CANCEL_LOCKED,
+  realPaymentWrites,
+} from '@/features/payments/paymentWritePolicy';
 import {
   mapPaymentResponseDto,
   type CancelPaymentRequestDto,
+  type CounterMember,
+  type CounterPaymentInput,
+  type CounterUserDto,
   type CreateOnlineCheckoutRequestDto,
   type DownloadedInvoicePdf,
   type InvoiceResponseDto,
   type MemberPaymentRecord,
+  type OfflinePaymentRequestDto,
   type PaymentCheckoutInfo,
   type PaymentItem,
   type PaymentListQuery,
@@ -65,6 +81,100 @@ function assertValidPdfBlob(data: unknown, contentType: unknown): Blob {
 }
 
 export const paymentsApi = {
+  async searchCounterMembers(keyword: string, signal: AbortSignal): Promise<CounterMember[]> {
+    if (USE_MOCK_API) {
+      const { mockSearchMembers } = await loadMock();
+      return unwrapApiResponse(await mockSearchMembers(keyword)).filter(
+        (member) => member.accountStatus === AccountStatus.ACTIVE,
+      );
+    }
+    const { data } = await httpClient.get<ApiResponse<PaginatedData<CounterUserDto>>>(
+      '/api/v1/users',
+      {
+        params: { role: UserRole.MEMBER, status: AccountStatus.ACTIVE, keyword, size: 20 },
+        signal,
+      },
+    );
+    return unwrapApiResponse(data).items;
+  },
+
+  async getCounterMember(memberId: number, signal: AbortSignal): Promise<CounterMember> {
+    if (USE_MOCK_API) {
+      const options = await paymentsApi.searchCounterMembers('', signal);
+      const member = options.find((option) => option.id === memberId);
+      if (member) return member;
+    } else {
+      const { data } = await httpClient.get<ApiResponse<CounterUserDto>>(
+        '/api/v1/users/' + memberId,
+        {
+          signal,
+        },
+      );
+      const user = unwrapApiResponse(data);
+      if (user.role === UserRole.MEMBER && user.accountStatus === AccountStatus.ACTIVE) return user;
+    }
+    throw new ApiClientError(404, 'Không tìm thấy hội viên đang hoạt động.');
+  },
+
+  async listCounterSubscriptions(
+    memberId: number,
+    signal: AbortSignal,
+  ): Promise<SubscriptionResponseDto[]> {
+    if (USE_MOCK_API) {
+      const { mockListSubscriptionsForMember } = await loadMock();
+      return unwrapApiResponse(await mockListSubscriptionsForMember(memberId));
+    }
+    const { data } = await httpClient.get<ApiResponse<SubscriptionResponseDto[]>>(
+      '/api/v1/subscriptions/members/' + memberId,
+      { signal },
+    );
+    return unwrapApiResponse(data);
+  },
+
+  async recordCounterPayment(input: CounterPaymentInput): Promise<MemberPaymentRecord> {
+    if (!USE_MOCK_API && !realPaymentWrites.offline) {
+      throw new ApiClientError(503, COUNTER_PAYMENT_LOCKED);
+    }
+    const { viewerId, member, subscription, paymentMethod, confirmedAmount } = input;
+    if (paymentMethod !== PaymentMethod.CASH && paymentMethod !== PaymentMethod.BANK_TRANSFER) {
+      throw new ApiClientError(400, 'Chọn tiền mặt hoặc chuyển khoản.');
+    }
+    if (
+      subscription.status !== SubscriptionStatus.PENDING_PAYMENT ||
+      !Number.isSafeInteger(confirmedAmount) ||
+      confirmedAmount <= 0 ||
+      confirmedAmount !== subscription.price
+    ) {
+      throw new ApiClientError(409, 'Số tiền xác nhận phải khớp với gói đang chờ thanh toán.');
+    }
+    const payload: OfflinePaymentRequestDto = {
+      subscriptionId: subscription.id,
+      paymentMethod,
+      idempotencyKey: `counter-staff-${viewerId}-sub-${subscription.id}`,
+    };
+    let result: MemberPaymentRecord;
+    if (USE_MOCK_API) {
+      const { mockRecordCounterPayment } = await loadMock();
+      result = unwrapApiResponse(await mockRecordCounterPayment(payload, member, confirmedAmount));
+    } else {
+      const { data } = await httpClient.post<ApiResponse<PaymentResponseDto>>(
+        '/api/v1/payments/offline',
+        payload,
+      );
+      result = mapPaymentResponseDto(unwrapApiResponse(data));
+    }
+    if (
+      result.status !== PaymentStatus.PAID ||
+      result.subscriptionId !== subscription.id ||
+      result.memberId !== member.id ||
+      result.method !== paymentMethod ||
+      result.amount !== confirmedAmount
+    ) {
+      throw new ApiClientError(409, 'Kết quả giao dịch cần được đối soát trước khi ghi nhận thêm.');
+    }
+    return result;
+  },
+
   async listStaffPayments(
     filters: StaffPaymentFilters,
     page: number,
@@ -193,6 +303,7 @@ export const paymentsApi = {
     payload?: CancelPaymentRequestDto,
   ): Promise<MemberPaymentRecord> {
     assertRealApiMode();
+    if (!realPaymentWrites.cancelPayos) throw new ApiClientError(503, PAYOS_CANCEL_LOCKED);
     const { data } = await httpClient.post<ApiResponse<PaymentResponseDto>>(
       `/api/v1/payments/${paymentId}/cancel`,
       payload ?? {},
@@ -201,6 +312,11 @@ export const paymentsApi = {
   },
 
   // === Mock-only operations ===
+
+  async retryMockCheckout(paymentId: number, memberId: number): Promise<PaymentItem> {
+    const { mockRetryCheckout } = await loadMock();
+    return unwrapApiResponse(await mockRetryCheckout(paymentId, memberId));
+  },
 
   async list(query: PaymentListQuery): Promise<PaymentItem[]> {
     const { mockFetchPayments } = await loadMock();

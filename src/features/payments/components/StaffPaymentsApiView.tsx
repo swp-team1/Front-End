@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import { PaymentMethod, PaymentStatus } from '@/shared/constants/enums';
 import { formatCurrencyVND, formatDateTimeVN } from '@/shared/utils/format';
@@ -24,7 +24,13 @@ const buttonClass =
   focusRing;
 const columns = ['Mã', 'Thành viên', 'Số tiền', 'Phương thức', 'Trạng thái', 'Thời gian'];
 
-export function StaffPaymentsApiView({ viewerId }: { viewerId: number }) {
+export function StaffPaymentsApiView({
+  viewerId,
+  counterPanel,
+}: {
+  viewerId: number;
+  counterPanel?: ReactNode;
+}) {
   const [filters, setFilters] = useState<StaffPaymentFilters>({});
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -92,6 +98,7 @@ export function StaffPaymentsApiView({ viewerId }: { viewerId: number }) {
   return (
     <section className="min-w-0 space-y-4">
       <h1 className="text-2xl font-bold text-slate-900">Thanh toán &amp; Hóa đơn</h1>
+      {counterPanel}
       <form
         onSubmit={submitFilters}
         onReset={() => applyFilters({})}

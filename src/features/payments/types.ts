@@ -1,4 +1,10 @@
-import type { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import type {
+  AccountStatus,
+  PaymentMethod,
+  PaymentStatus,
+  SubscriptionStatus,
+  UserRole,
+} from '@/shared/constants/enums';
 
 export type PaymentProvider = 'PAYOS' | 'VNPAY';
 
@@ -24,6 +30,33 @@ export interface PaymentResponseDto {
 
 export interface CancelPaymentRequestDto {
   reason?: string;
+}
+
+export type OfflinePaymentMethod = typeof PaymentMethod.CASH | typeof PaymentMethod.BANK_TRANSFER;
+
+export interface OfflinePaymentRequestDto {
+  subscriptionId: number;
+  paymentMethod: OfflinePaymentMethod;
+  idempotencyKey: string;
+}
+
+export interface CounterMember {
+  id: number;
+  fullName: string;
+  email: string;
+  accountStatus: AccountStatus;
+}
+
+export interface CounterUserDto extends CounterMember {
+  role: UserRole;
+}
+
+export interface CounterPaymentInput {
+  viewerId: number;
+  member: CounterMember;
+  subscription: SubscriptionResponseDto;
+  paymentMethod: OfflinePaymentMethod;
+  confirmedAmount: number;
 }
 
 export interface DownloadedInvoicePdf {
