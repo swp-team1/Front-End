@@ -23,8 +23,8 @@ const sportClassFormSchema = z.object({
     .string()
     .trim()
     .min(1, 'Vui lòng nhập sĩ số tối đa của lớp.')
-    .refine((value) => /^\d+$/.test(value) && Number(value) >= 1, {
-      message: 'Sĩ số tối đa phải là số nguyên lớn hơn hoặc bằng 1.',
+    .refine((value) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 10000, {
+      message: 'Sĩ số tối đa phải là số nguyên từ 1 đến 10.000.',
     }),
   description: z.string().max(1000, 'Mô tả không được vượt quá 1000 ký tự.').optional(),
   isActive: z.boolean(),

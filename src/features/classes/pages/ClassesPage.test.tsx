@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -6,6 +6,10 @@ import { UserRole } from '@/shared/constants/enums';
 import { resetClassesMockStore } from '@/mocks/classesMock';
 import { ClassesPage } from '@/features/classes/pages/ClassesPage';
 import type { ClassesViewer } from '@/features/classes/types';
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_USE_MOCK', 'true');
+});
 
 function renderClassesPage(viewer: ClassesViewer) {
   const queryClient = new QueryClient({

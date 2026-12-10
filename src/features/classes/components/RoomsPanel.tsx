@@ -344,8 +344,9 @@ export function RoomsPanel({ canManage, activeOnlyCatalog = false }: RoomsPanelP
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(item)}
+                            disabled={togglingId === item.id || deleteMutation.isPending}
                             aria-label={`Chỉnh sửa phòng tập ${item.name}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                             Sửa
@@ -356,8 +357,9 @@ export function RoomsPanel({ canManage, activeOnlyCatalog = false }: RoomsPanelP
                               setDeleteError(null);
                               setDeletingRoom(item);
                             }}
+                            disabled={togglingId === item.id || deleteMutation.isPending}
                             aria-label={`Xóa phòng tập ${item.name}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             Xóa

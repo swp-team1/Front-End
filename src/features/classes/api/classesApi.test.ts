@@ -1,7 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/shared/types/api';
 import { classesApi } from '@/features/classes/api/classesApi';
 import { resetClassesMockStore } from '@/mocks/classesMock';
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_USE_MOCK', 'true');
+});
 
 describe('classesApi (mock mode)', () => {
   beforeEach(() => {

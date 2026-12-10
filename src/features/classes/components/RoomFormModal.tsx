@@ -17,8 +17,8 @@ const roomFormSchema = z.object({
     .string()
     .trim()
     .min(1, 'Vui lòng nhập sức chứa của phòng.')
-    .refine((value) => /^\d+$/.test(value) && Number(value) >= 1, {
-      message: 'Sức chứa phải là số nguyên lớn hơn hoặc bằng 1.',
+    .refine((value) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 10000, {
+      message: 'Sức chứa phải là số nguyên từ 1 đến 10.000.',
     }),
   isActive: z.boolean(),
 });
