@@ -58,6 +58,7 @@ export interface ClassOccupancyDto {
 export interface RevenueKpiSummary {
   totalActiveMembers: number;
   activeMembersGrowthPct: number | null;
+  newMembersInPeriod?: number;
   monthlyRevenueVnd: number;
   revenueGrowthPct: number | null;
   paidTransactions?: number;

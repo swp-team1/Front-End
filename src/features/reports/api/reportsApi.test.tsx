@@ -42,7 +42,8 @@ function mockAllReportEndpoints() {
           currency: 'VND',
           paidRevenue: 40000000,
           paidTransactions: 25,
-          activeMembers: 100,
+          // BE luôn trả snapshot tài khoản ACTIVE hiện tại cho mọi khoảng ngày
+          activeMembers: 120,
           confirmedBookings: 380,
         });
       }
@@ -68,7 +69,11 @@ function mockAllReportEndpoints() {
     }
 
     if (url === '/api/v1/reports/registrations/series') {
+      const isPrevMonth = params.startDate?.endsWith('-11-01') || params.startDate?.endsWith('-03-01');
       if (params.granularity === 'MONTH') {
+        if (isPrevMonth) {
+          return okResponse([{ period: '2026-03', newMembers: 15, newSubscriptions: 20 }]);
+        }
         return okResponse([{ period: '2026-04', newMembers: 18, newSubscriptions: 24 }]);
       }
       return okResponse([
@@ -157,6 +162,7 @@ describe('reports real API integration (VITE_USE_MOCK=false)', () => {
     expect(report.kpi.classOccupancyRatePct).toBe(80);
     expect(report.kpi.activeClassesToday).toBe(12);
     expect(report.kpi.revenueGrowthPct).toBe(12.5);
+    expect(report.kpi.newMembersInPeriod).toBe(18);
     expect(report.kpi.activeMembersGrowthPct).toBe(20);
 
     expect(report.revenueSeries.monthly).toEqual([

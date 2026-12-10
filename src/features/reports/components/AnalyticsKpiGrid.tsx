@@ -62,8 +62,19 @@ export function AnalyticsKpiGrid({ kpi, period }: AnalyticsKpiGridProps) {
           <p className="text-2xl font-bold tracking-tight text-slate-900">
             {new Intl.NumberFormat('vi-VN').format(kpi.totalActiveMembers)}
           </p>
-          <GrowthBadge value={kpi.activeMembersGrowthPct} />
+          {kpi.activeMembersGrowthPct !== null ? (
+            <GrowthBadge value={kpi.activeMembersGrowthPct} />
+          ) : kpi.newMembersInPeriod !== undefined ? (
+            <span className="text-xs font-medium text-emerald-700">
+              +{new Intl.NumberFormat('vi-VN').format(kpi.newMembersInPeriod)} mới
+            </span>
+          ) : null}
         </div>
+        {kpi.newMembersInPeriod !== undefined && kpi.activeMembersGrowthPct !== null && (
+          <p className="mt-1 text-[11px] text-slate-500">
+            +{new Intl.NumberFormat('vi-VN').format(kpi.newMembersInPeriod)} hội viên mới trong kỳ
+          </p>
+        )}
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">

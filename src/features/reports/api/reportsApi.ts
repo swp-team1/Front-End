@@ -330,6 +330,7 @@ export const reportsApi = {
       prevSummary,
       monthlyRevenueSeries,
       monthlyRegistrationsSeries,
+      prevMonthlyRegistrationsSeries,
       dailyRevenueSeries,
       dailyRegistrationsSeries,
       byPackage,
@@ -340,6 +341,7 @@ export const reportsApi = {
       reportsApi.getRevenueSummary(prevStartDate, prevEndDate, signal),
       reportsApi.getRevenueSeries(startDate, endDate, 'MONTH', signal),
       reportsApi.getRegistrationsSeries(startDate, endDate, 'MONTH', signal),
+      reportsApi.getRegistrationsSeries(prevStartDate, prevEndDate, 'MONTH', signal),
       reportsApi.getRevenueSeries(startDate, endDate, 'DAY', signal),
       reportsApi.getRegistrationsSeries(startDate, endDate, 'DAY', signal),
       reportsApi.getRevenueByPackage(startDate, endDate, signal),
@@ -348,10 +350,17 @@ export const reportsApi = {
     ]);
 
     const revenueGrowthPct = computeGrowthPct(summary.paidRevenue, prevSummary.paidRevenue);
-    const activeMembersGrowthPct = computeGrowthPct(
-      summary.activeMembers,
-      prevSummary.activeMembers,
+    // BE activeMembers là snapshot tài khoản ACTIVE hiện tại (không lọc theo startDate/endDate),
+    // nên tăng trưởng hội viên phải tính từ tổng hội viên mới (registrations/series) của kỳ hiện tại so với kỳ trước.
+    const currentNewMembers = monthlyRegistrationsSeries.reduce(
+      (sum, item) => sum + (Number(item.newMembers) || 0),
+      0,
     );
+    const prevNewMembers = prevMonthlyRegistrationsSeries.reduce(
+      (sum, item) => sum + (Number(item.newMembers) || 0),
+      0,
+    );
+    const activeMembersGrowthPct = computeGrowthPct(currentNewMembers, prevNewMembers);
     const { slices, totalTransactions } = mapPackageDistribution(byPackage);
     const { enrollments, overallOccupancyRatePct, totalSessions } =
       mapClassEnrollments(classOccupancy);
@@ -363,6 +372,7 @@ export const reportsApi = {
       kpi: {
         totalActiveMembers: summary.activeMembers,
         activeMembersGrowthPct,
+        newMembersInPeriod: currentNewMembers,
         monthlyRevenueVnd: summary.paidRevenue,
         revenueGrowthPct,
         paidTransactions: summary.paidTransactions,
