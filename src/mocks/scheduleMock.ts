@@ -381,6 +381,12 @@ export async function mockCreateClassSession(
   if (payload.startTime >= payload.endTime) {
     throw new ApiClientError(400, 'Giờ kết thúc phải sau giờ bắt đầu.');
   }
+  if (payload.capacity > room.capacity) {
+    throw new ApiClientError(
+      400,
+      `Sức chứa không được vượt quá sức chứa phòng tập (${room.capacity}).`,
+    );
+  }
 
   const now = new Date().toISOString();
   const created: ClassSession = {
@@ -432,6 +438,18 @@ export async function mockUpdateClassSession(
   if (payload.startTime >= payload.endTime) {
     throw new ApiClientError(400, 'Giờ kết thúc phải sau giờ bắt đầu.');
   }
+  if (payload.capacity < existing.currentBookings) {
+    throw new ApiClientError(
+      400,
+      `Sức chứa không được nhỏ hơn số học viên đã đăng ký (${existing.currentBookings}).`,
+    );
+  }
+  if (payload.capacity > room.capacity) {
+    throw new ApiClientError(
+      400,
+      `Sức chứa không được vượt quá sức chứa phòng tập (${room.capacity}).`,
+    );
+  }
 
   const updated: ClassSession = {
     ...existing,
@@ -459,9 +477,15 @@ export async function mockUpdateClassSession(
 }
 
 export async function mockDeleteClassSession(id: number): Promise<ApiResponse<null>> {
-  const exists = mockSessions.some((s) => s.id === id);
-  if (!exists) {
+  const existing = mockSessions.find((s) => s.id === id);
+  if (!existing) {
     throw new ApiClientError(404, 'Không tìm thấy buổi học.');
+  }
+  if (existing.currentBookings > 0) {
+    throw new ApiClientError(
+      409,
+      'Không thể xóa buổi học đã có học viên đăng ký. Vui lòng hủy buổi học thay thế.',
+    );
   }
   mockSessions = mockSessions.filter((s) => s.id !== id);
   return { code: 200, message: 'Class session deleted', data: null };

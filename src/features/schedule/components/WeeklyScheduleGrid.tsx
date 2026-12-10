@@ -1,4 +1,5 @@
-import { Clock, MapPin, User, Users } from 'lucide-react';
+import { ArrowUpRight, Clock, MapPin, User, Users } from 'lucide-react';
+import { ClassSessionStatus } from '@/shared/constants/enums';
 import { cn } from '@/shared/utils/cn';
 import { formatLocalDate, formatLocalTime, toDateKeyVN } from '@/shared/utils/format';
 import {
@@ -14,6 +15,7 @@ interface WeeklyScheduleGridProps {
   sessions: ClassSession[];
   selectedSessionId: number | null;
   isLoading: boolean;
+  isMemberView?: boolean;
   onSelectSession: (session: ClassSession) => void;
 }
 
@@ -22,6 +24,7 @@ export function WeeklyScheduleGrid({
   sessions,
   selectedSessionId,
   isLoading,
+  isMemberView = false,
   onSelectSession,
 }: WeeklyScheduleGridProps) {
   const weekDates = getWeekDateKeys(weekStart);
@@ -102,6 +105,9 @@ export function WeeklyScheduleGrid({
                 daySessions.map((session) => {
                   const isSelected = selectedSessionId === session.id;
                   const statusMeta = SESSION_STATUS_CONFIG[session.status];
+                  const isCancelled = session.status === ClassSessionStatus.CANCELLED;
+                  const isCompleted = session.status === ClassSessionStatus.COMPLETED;
+                  const isScheduled = session.status === ClassSessionStatus.SCHEDULED;
                   const isFull = session.availableSpots <= 0;
 
                   return (
@@ -112,13 +118,27 @@ export function WeeklyScheduleGrid({
                       aria-pressed={isSelected}
                       className={cn(
                         'w-full rounded-xl border p-2.5 text-left transition',
+                        isCancelled && 'opacity-75',
                         isSelected
                           ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20'
-                          : 'border-slate-200/80 bg-white hover:border-emerald-300 hover:bg-slate-50/70',
+                          : isCancelled
+                            ? 'border-rose-200/80 bg-rose-50/30 hover:border-rose-300'
+                            : isCompleted
+                              ? 'border-slate-200/80 bg-slate-50/60 hover:border-slate-300'
+                              : 'border-slate-200/80 bg-white hover:border-emerald-300 hover:bg-slate-50/70',
                       )}
                     >
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 tabular-nums">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums',
+                            isCancelled
+                              ? 'text-rose-600'
+                              : isCompleted
+                                ? 'text-slate-500'
+                                : 'text-emerald-700',
+                          )}
+                        >
                           <Clock className="h-3 w-3 shrink-0" />
                           {formatLocalTime(session.startTime)}–{formatLocalTime(session.endTime)}
                         </span>
@@ -128,7 +148,14 @@ export function WeeklyScheduleGrid({
                         />
                       </div>
 
-                      <p className="mt-1.5 line-clamp-2 text-xs font-bold text-slate-900">
+                      <p
+                        className={cn(
+                          'mt-1.5 line-clamp-2 text-xs font-bold',
+                          isCancelled
+                            ? 'text-slate-500 line-through decoration-rose-400/70'
+                            : 'text-slate-900',
+                        )}
+                      >
                         {session.sportClassName}
                       </p>
 
@@ -156,15 +183,28 @@ export function WeeklyScheduleGrid({
                           <Users className="h-3 w-3 text-slate-400" />
                           {session.currentBookings}/{session.capacity}
                         </span>
-                        <span
-                          className={cn(
-                            'font-semibold',
-                            isFull ? 'text-rose-600' : 'text-emerald-600',
-                          )}
-                        >
-                          {isFull ? 'Đã đầy' : `Còn ${session.availableSpots}`}
-                        </span>
+                        {isCancelled ? (
+                          <span className="font-semibold text-rose-600">Đã hủy</span>
+                        ) : isCompleted ? (
+                          <span className="font-semibold text-slate-500">Hoàn thành</span>
+                        ) : (
+                          <span
+                            className={cn(
+                              'font-semibold',
+                              isFull ? 'text-rose-600' : 'text-emerald-600',
+                            )}
+                          >
+                            {isFull ? 'Đã đầy' : `Còn ${session.availableSpots}`}
+                          </span>
+                        )}
                       </div>
+
+                      {isMemberView && isScheduled && (
+                        <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                          <span>{isFull ? 'Xem tình trạng đặt chỗ' : 'Đặt lịch ngay'}</span>
+                          <ArrowUpRight className="h-3 w-3" />
+                        </div>
+                      )}
                     </button>
                   );
                 })

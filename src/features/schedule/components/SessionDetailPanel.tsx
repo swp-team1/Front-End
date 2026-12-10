@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import {
+  ArrowUpRight,
+  Ban,
   Calendar,
   Clock,
   Edit3,
@@ -8,6 +11,7 @@ import {
   User,
   Users,
 } from 'lucide-react';
+import { ClassSessionStatus } from '@/shared/constants/enums';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTimeVN, formatLocalDate, formatLocalTime } from '@/shared/utils/format';
 import { SESSION_STATUS_CONFIG } from '@/features/schedule/constants';
@@ -17,8 +21,12 @@ interface SessionDetailPanelProps {
   session: ClassSession | null;
   isRefreshing?: boolean;
   canManage?: boolean;
+  isMemberView?: boolean;
+  isCancelling?: boolean;
   isDeleting?: boolean;
+  onBook?: (session: ClassSession) => void;
   onEdit?: (session: ClassSession) => void;
+  onCancel?: (session: ClassSession) => void;
   onDelete?: (session: ClassSession) => void;
 }
 
@@ -26,10 +34,20 @@ export function SessionDetailPanel({
   session,
   isRefreshing = false,
   canManage = false,
+  isMemberView = false,
+  isCancelling = false,
   isDeleting = false,
+  onBook,
   onEdit,
+  onCancel,
   onDelete,
 }: SessionDetailPanelProps) {
+  const [confirmAction, setConfirmAction] = useState<'cancel' | 'delete' | null>(null);
+
+  useEffect(() => {
+    setConfirmAction(null);
+  }, [session?.id, session?.status]);
+
   if (!session) {
     return (
       <aside
@@ -149,15 +167,25 @@ export function SessionDetailPanel({
           <div
             className={cn(
               'h-full rounded-full transition-all',
-              session.availableSpots <= 0 ? 'bg-rose-500' : 'bg-emerald-600',
+              session.status === ClassSessionStatus.CANCELLED
+                ? 'bg-rose-400'
+                : session.status === ClassSessionStatus.COMPLETED
+                  ? 'bg-slate-400'
+                  : session.availableSpots <= 0
+                    ? 'bg-rose-500'
+                    : 'bg-emerald-600',
             )}
             style={{ width: `${occupancyPct}%` }}
           />
         </div>
         <p className="mt-1.5 text-[11px] text-slate-500">
-          {session.availableSpots <= 0
-            ? 'Buổi học đã đủ sức chứa.'
-            : `Còn trống ${session.availableSpots} chỗ.`}
+          {session.status === ClassSessionStatus.CANCELLED
+            ? 'Buổi học đã bị hủy và không tiếp nhận đặt chỗ.'
+            : session.status === ClassSessionStatus.COMPLETED
+              ? 'Buổi học đã hoàn thành.'
+              : session.availableSpots <= 0
+                ? 'Buổi học đã đủ sức chứa.'
+                : `Còn trống ${session.availableSpots} chỗ.`}
         </p>
       </div>
 
@@ -166,28 +194,131 @@ export function SessionDetailPanel({
         <span>Cập nhật: {formatDateTimeVN(session.updatedAt)}</span>
       </div>
 
-      {canManage && (onEdit || onDelete) && (
-        <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4">
-          {onEdit && (
+      {isMemberView && onBook && (
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          {session.status === ClassSessionStatus.SCHEDULED ? (
             <button
               type="button"
-              onClick={() => onEdit(session)}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+              onClick={() => onBook(session)}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
             >
-              <Edit3 className="h-3.5 w-3.5" />
-              Chỉnh sửa buổi học
+              <span>
+                {session.availableSpots > 0 ? 'Đặt lịch buổi học này' : 'Xem / Quản lý đặt chỗ'}
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs font-semibold text-slate-400"
+            >
+              {session.status === ClassSessionStatus.CANCELLED
+                ? 'Buổi học đã bị hủy'
+                : 'Buổi học đã hoàn thành'}
             </button>
           )}
-          {onDelete && (
-            <button
-              type="button"
-              disabled={isDeleting}
-              onClick={() => onDelete(session)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              {isDeleting ? 'Đang xóa...' : 'Xóa'}
-            </button>
+        </div>
+      )}
+
+      {canManage && (onEdit || onCancel || onDelete) && (
+        <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-4">
+          {confirmAction ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs">
+              <p className="font-semibold text-amber-900">
+                {confirmAction === 'cancel'
+                  ? `Xác nhận hủy buổi học #${session.id}?`
+                  : `Xác nhận xóa vĩnh viễn buổi học #${session.id}?`}
+              </p>
+              <p className="mt-1 text-[11px] text-amber-800">
+                {confirmAction === 'cancel'
+                  ? 'Trạng thái buổi học sẽ chuyển sang Đã hủy (CANCELLED) theo API cập nhật buổi học.'
+                  : 'Hành động này sẽ xóa buổi học khỏi lịch trung tâm và không thể hoàn tác.'}
+              </p>
+              <div className="mt-2.5 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction(null)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Quay lại
+                </button>
+                <button
+                  type="button"
+                  disabled={confirmAction === 'cancel' ? isCancelling : isDeleting}
+                  onClick={() => {
+                    if (confirmAction === 'cancel') {
+                      onCancel?.(session);
+                    } else {
+                      onDelete?.(session);
+                    }
+                    setConfirmAction(null);
+                  }}
+                  className={cn(
+                    'rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition disabled:opacity-60',
+                    confirmAction === 'cancel'
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-rose-600 hover:bg-rose-700',
+                  )}
+                >
+                  {confirmAction === 'cancel'
+                    ? isCancelling
+                      ? 'Đang hủy...'
+                      : 'Xác nhận hủy buổi'
+                    : isDeleting
+                      ? 'Đang xóa...'
+                      : 'Xác nhận xóa'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                {onEdit && (
+                  <button
+                    type="button"
+                    onClick={() => onEdit(session)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Chỉnh sửa buổi học
+                  </button>
+                )}
+                {onCancel && session.status === ClassSessionStatus.SCHEDULED && (
+                  <button
+                    type="button"
+                    disabled={isCancelling}
+                    onClick={() => setConfirmAction('cancel')}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Ban className="h-3.5 w-3.5" />
+                    Hủy buổi
+                  </button>
+                )}
+                {onDelete && (
+                  <button
+                    type="button"
+                    disabled={isDeleting || session.currentBookings > 0}
+                    title={
+                      session.currentBookings > 0
+                        ? 'Không thể xóa buổi đã có học viên đăng ký. Hãy dùng Hủy buổi.'
+                        : 'Xóa buổi học'
+                    }
+                    onClick={() => setConfirmAction('delete')}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {isDeleting ? 'Đang xóa...' : 'Xóa'}
+                  </button>
+                )}
+              </div>
+              {onDelete && session.currentBookings > 0 && (
+                <p className="text-[11px] text-slate-500">
+                  Buổi học đã có {session.currentBookings} lượt đặt nên không thể xóa — hãy dùng{' '}
+                  <span className="font-semibold text-amber-700">Hủy buổi</span>.
+                </p>
+              )}
+            </>
           )}
         </div>
       )}

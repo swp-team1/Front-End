@@ -1,21 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserRole } from '@/shared/constants/enums';
+import { ROUTES } from '@/shared/constants/routes';
+import { toDateKeyVN } from '@/shared/utils/format';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { resetMockScheduleData } from '@/mocks/scheduleMock';
+import { getMondayOfDateKey } from '@/features/schedule/constants';
 import { SchedulePage } from '@/features/schedule/pages/SchedulePage';
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_USE_MOCK', 'true');
 });
 
-function renderSchedulePage() {
+function BookingTargetSpy() {
+  const location = useLocation();
+  return <div data-testid="booking-target">{`${location.pathname}${location.search}`}</div>;
+}
+
+function renderSchedulePage(initialEntry: string = ROUTES.SCHEDULE) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <SchedulePage />
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route path={ROUTES.SCHEDULE} element={<SchedulePage />} />
+          <Route path={ROUTES.BOOKINGS} element={<BookingTargetSpy />} />
+        </Routes>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -26,7 +40,7 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
     useAuthStore.getState().switchDemoRole(UserRole.MANAGER);
   });
 
-  it('MANAGER xem lịch tuần, mở modal tạo buổi học mới và chuyển sang tab Quy tắc lặp lịch học', async () => {
+  it('MANAGER xem lịch tuần, mở modal tạo buổi học mới, hủy buổi học và sinh buổi học từ quy tắc', async () => {
     const user = userEvent.setup();
     renderSchedulePage();
 
@@ -43,6 +57,11 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
 
     expect(await screen.findByText(/Đã tạo buổi học #/i)).toBeInTheDocument();
 
+    // Hủy buổi học đang chọn (PUT status=CANCELLED)
+    await user.click(screen.getByRole('button', { name: 'Hủy buổi' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận hủy buổi' }));
+    expect(await screen.findByText(/Đã hủy buổi học #101/i)).toBeInTheDocument();
+
     // Chuyển sang tab Quy tắc lặp lịch học và sinh buổi học
     await user.click(screen.getByRole('tab', { name: /Quy tắc lặp lịch học/i }));
     expect(await screen.findByText('Quy tắc #5')).toBeInTheDocument();
@@ -55,6 +74,23 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
     await user.click(screen.getByRole('button', { name: /Xác nhận sinh buổi học/i }));
 
     expect(await screen.findByText(/Đã sinh \d+ buổi học cho lớp/i)).toBeInTheDocument();
+  });
+
+  it('MEMBER chọn buổi học sẽ chuyển hướng sang /bookings?week=YYYY-MM-DD&sessionId=ID', async () => {
+    const user = userEvent.setup();
+    useAuthStore.getState().switchDemoRole(UserRole.MEMBER);
+    renderSchedulePage();
+
+    const monday = getMondayOfDateKey(toDateKeyVN());
+    expect(
+      await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Morning Vinyasa Yoga/i }));
+
+    expect(await screen.findByTestId('booking-target')).toHaveTextContent(
+      `${ROUTES.BOOKINGS}?week=${monday}&sessionId=101`,
+    );
   });
 
   it.each([UserRole.MEMBER, UserRole.COACH, UserRole.RECEPTIONIST])(
@@ -70,6 +106,7 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
       expect(screen.queryByRole('tab', { name: /Quy tắc lặp lịch học/i })).toBeNull();
       expect(screen.queryByRole('button', { name: /Tạo buổi học/i })).toBeNull();
       expect(screen.queryByRole('button', { name: /Chỉnh sửa buổi học/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Hủy buổi' })).toBeNull();
     },
   );
 });

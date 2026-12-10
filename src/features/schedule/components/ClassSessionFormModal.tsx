@@ -164,6 +164,22 @@ export function ClassSessionFormModal({
   const onSubmit = async (values: SessionFormValues) => {
     setServerError(null);
 
+    const capacityNum = Number(values.capacity);
+    if (editingSession && capacityNum < editingSession.currentBookings) {
+      setError('capacity', {
+        message: `Sức chứa không được nhỏ hơn số học viên đã đăng ký (${editingSession.currentBookings})`,
+      });
+      return;
+    }
+
+    const selectedRoom = rooms.find((room) => String(room.id) === values.roomId);
+    if (selectedRoom && capacityNum > selectedRoom.capacity) {
+      setError('capacity', {
+        message: `Sức chứa không được vượt quá sức chứa phòng tập (${selectedRoom.capacity})`,
+      });
+      return;
+    }
+
     const payload: ClassSessionRequest = {
       sportClassId: Number(values.sportClassId),
       coachId: Number(values.coachId),
@@ -172,7 +188,7 @@ export function ClassSessionFormModal({
       sessionDate: values.sessionDate,
       startTime: ensureTimeWithSeconds(values.startTime),
       endTime: ensureTimeWithSeconds(values.endTime),
-      capacity: Number(values.capacity),
+      capacity: capacityNum,
       status: values.status,
     };
 
@@ -393,7 +409,7 @@ export function ClassSessionFormModal({
               <input
                 id="session-capacity"
                 type="number"
-                min={1}
+                min={editingSession ? Math.max(1, editingSession.currentBookings) : 1}
                 {...register('capacity')}
                 className={inputClass}
               />

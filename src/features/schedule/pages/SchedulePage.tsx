@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { AlertCircle, CalendarDays, CheckCircle2, Repeat } from 'lucide-react';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
-import { UserRole } from '@/shared/constants/enums';
+import { ClassSessionStatus, UserRole } from '@/shared/constants/enums';
 import { cn } from '@/shared/utils/cn';
 import { useAuthStore } from '@/features/auth/store/authStore';
-import { useDeleteClassSession } from '@/features/schedule/hooks/useSchedule';
+import {
+  useDeleteClassSession,
+  useUpdateClassSession,
+} from '@/features/schedule/hooks/useSchedule';
 import { WeeklyScheduleView } from '@/features/schedule/components/WeeklyScheduleView';
 import { ClassSessionFormModal } from '@/features/schedule/components/ClassSessionFormModal';
 import { ScheduleRulesPanel } from '@/features/schedule/components/ScheduleRulesPanel';
@@ -20,6 +23,7 @@ export function SchedulePage() {
   const [pageNotice, setPageNotice] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
+  const updateSession = useUpdateClassSession();
   const deleteSession = useDeleteClassSession();
 
   if (!user) return null;
@@ -38,6 +42,32 @@ export function SchedulePage() {
     setPageError(null);
     setEditingSession(session);
     setSessionModalOpen(true);
+  };
+
+  const handleCancelSession = async (session: ClassSession) => {
+    setPageNotice(null);
+    setPageError(null);
+    try {
+      await updateSession.mutateAsync({
+        id: session.id,
+        payload: {
+          sportClassId: session.sportClassId,
+          coachId: session.coachId,
+          substituteCoachId: session.substituteCoachId,
+          roomId: session.roomId,
+          sessionDate: session.sessionDate,
+          startTime: session.startTime,
+          endTime: session.endTime,
+          capacity: session.capacity,
+          status: ClassSessionStatus.CANCELLED,
+        },
+      });
+      setPageNotice(`Đã hủy buổi học #${session.id} (${session.sportClassName}).`);
+    } catch (err) {
+      setPageError(
+        err instanceof Error ? err.message : 'Không thể hủy buổi học. Vui lòng thử lại.',
+      );
+    }
   };
 
   const handleDeleteSession = async (session: ClassSession) => {
@@ -166,9 +196,11 @@ export function SchedulePage() {
       ) : (
         <WeeklyScheduleView
           viewerRole={user.role}
+          isCancellingSession={updateSession.isPending}
           isDeletingSession={deleteSession.isPending}
           onCreateSession={isManager ? handleOpenCreateSession : undefined}
           onEditSession={isManager ? handleOpenEditSession : undefined}
+          onCancelSession={isManager ? (s) => void handleCancelSession(s) : undefined}
           onDeleteSession={isManager ? (s) => void handleDeleteSession(s) : undefined}
         />
       )}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   CalendarDays,
@@ -7,7 +8,8 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react';
-import { type ClassSessionStatus, UserRole } from '@/shared/constants/enums';
+import { ClassSessionStatus, UserRole } from '@/shared/constants/enums';
+import { bookingSessionPath } from '@/shared/constants/routes';
 import { toDateKeyVN } from '@/shared/utils/format';
 import {
   addDaysToDateKey,
@@ -29,24 +31,37 @@ import type { ClassSession } from '@/features/schedule/types';
 
 interface WeeklyScheduleViewProps {
   viewerRole: UserRole;
+  isCancellingSession?: boolean;
   isDeletingSession?: boolean;
   onCreateSession?: () => void;
   onEditSession?: (session: ClassSession) => void;
+  onCancelSession?: (session: ClassSession) => void;
   onDeleteSession?: (session: ClassSession) => void;
 }
 
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
 const selectBaseClass =
-  'rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15';
+  'w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15 sm:w-auto';
 
 export function WeeklyScheduleView({
   viewerRole,
+  isCancellingSession = false,
   isDeletingSession = false,
   onCreateSession,
   onEditSession,
+  onCancelSession,
   onDeleteSession,
 }: WeeklyScheduleViewProps) {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const todayMonday = useMemo(() => getMondayOfDateKey(toDateKeyVN()), []);
-  const [weekStart, setWeekStart] = useState<string>(todayMonday);
+  const initialWeekParam = searchParams.get('week');
+  const [weekStart, setWeekStart] = useState<string>(() =>
+    initialWeekParam && ISO_DATE_PATTERN.test(initialWeekParam)
+      ? getMondayOfDateKey(initialWeekParam)
+      : todayMonday,
+  );
   const [disciplineId, setDisciplineId] = useState<string>('');
   const [sportClassId, setSportClassId] = useState<string>('');
   const [roomId, setRoomId] = useState<string>('');
@@ -56,6 +71,28 @@ export function WeeklyScheduleView({
 
   const canQueryUsers = viewerRole === UserRole.MANAGER || viewerRole === UserRole.RECEPTIONIST;
   const canManage = viewerRole === UserRole.MANAGER;
+  const isMemberView = viewerRole === UserRole.MEMBER;
+
+  const updateWeekStart = (nextWeekStart: string) => {
+    setWeekStart(nextWeekStart);
+    setSelectedSessionId(null);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('week', nextWeekStart);
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleBookSession = (session: ClassSession) => {
+    const sessionWeekStart = getMondayOfDateKey(session.sessionDate);
+    navigate(bookingSessionPath(sessionWeekStart, session.id));
+  };
+
+  const handleSelectSession = (session: ClassSession) => {
+    if (isMemberView && session.status === ClassSessionStatus.SCHEDULED) {
+      handleBookSession(session);
+      return;
+    }
+    setSelectedSessionId(session.id);
+  };
 
   const { data: disciplines = [] } = useScheduleDisciplines();
   const { data: rooms = [] } = useScheduleRooms();
@@ -112,20 +149,14 @@ export function WeeklyScheduleView({
               <button
                 type="button"
                 aria-label="Tuần trước"
-                onClick={() => {
-                  setWeekStart((prev) => addDaysToDateKey(prev, -7));
-                  setSelectedSessionId(null);
-                }}
+                onClick={() => updateWeekStart(addDaysToDateKey(weekStart, -7))}
                 className="rounded-lg p-1.5 text-slate-600 transition hover:bg-white hover:text-slate-900"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setWeekStart(todayMonday);
-                  setSelectedSessionId(null);
-                }}
+                onClick={() => updateWeekStart(todayMonday)}
                 className="rounded-lg px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-white hover:text-emerald-700"
               >
                 Tuần này
@@ -133,10 +164,7 @@ export function WeeklyScheduleView({
               <button
                 type="button"
                 aria-label="Tuần sau"
-                onClick={() => {
-                  setWeekStart((prev) => addDaysToDateKey(prev, 7));
-                  setSelectedSessionId(null);
-                }}
+                onClick={() => updateWeekStart(addDaysToDateKey(weekStart, 7))}
                 className="rounded-lg p-1.5 text-slate-600 transition hover:bg-white hover:text-slate-900"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -301,15 +329,20 @@ export function WeeklyScheduleView({
           sessions={filteredSessions}
           selectedSessionId={selectedSession?.id ?? null}
           isLoading={weeklyQuery.isLoading}
-          onSelectSession={(session) => setSelectedSessionId(session.id)}
+          isMemberView={isMemberView}
+          onSelectSession={handleSelectSession}
         />
 
         <SessionDetailPanel
           session={selectedSession}
           isRefreshing={detailQuery.isFetching}
           canManage={canManage}
+          isMemberView={isMemberView}
+          isCancelling={isCancellingSession}
           isDeleting={isDeletingSession}
+          onBook={isMemberView ? handleBookSession : undefined}
           onEdit={onEditSession}
+          onCancel={onCancelSession}
           onDelete={onDeleteSession}
         />
       </div>

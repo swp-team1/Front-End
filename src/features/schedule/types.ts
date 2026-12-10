@@ -48,8 +48,8 @@ export interface GenerateSessionsParams {
   toDate: string; // YYYY-MM-DD
 }
 
-/** GET / POST / PUT /api/v1/class-sessions */
-export interface ClassSession {
+/** GET / POST / PUT /api/v1/class-sessions (khớp contract ClassSessionResponse của BE & Booking) */
+export interface ClassSessionResponse {
   id: number;
   sportClassId: number;
   sportClassName: string;
@@ -72,6 +72,8 @@ export interface ClassSession {
   createdAt: string; // UTC ISO TIMESTAMPTZ
   updatedAt: string; // UTC ISO TIMESTAMPTZ
 }
+
+export type ClassSession = ClassSessionResponse;
 
 /** Query params for GET /api/v1/class-sessions */
 export interface ClassSessionListQuery {
