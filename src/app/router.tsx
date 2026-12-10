@@ -14,6 +14,7 @@ import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
 import { ClassesRoute } from '@/app/ClassRoutes';
 import { MembershipsRoute } from '@/app/MembershipRoutes';
+import { BookingRoute } from '@/app/BookingRoute';
 import { MemberPaymentRoute, PaymentsRoute } from '@/app/PaymentRoutes';
 import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsPage';
 import { SchedulePage } from '@/features/schedule/pages/SchedulePage';
@@ -103,6 +104,14 @@ export const router = createBrowserRouter([
             element: (
               <RoleGuard allowedRoles={[UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER]}>
                 <PaymentsRoute />
+              </RoleGuard>
+            ),
+          },
+          {
+            path: ROUTES.BOOKINGS,
+            element: (
+              <RoleGuard allowedRoles={[UserRole.MEMBER, UserRole.RECEPTIONIST]}>
+                <BookingRoute />
               </RoleGuard>
             ),
           },
