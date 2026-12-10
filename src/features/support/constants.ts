@@ -126,6 +126,22 @@ export function isAllowedSupportStatusTransition(
   return next === current || NEXT_SUPPORT_STATUS[current] === next;
 }
 
+/** BR30 strict BE API transition: PATCH /status chỉ cho chuyển đúng 1 bước tiếp theo (không giữ nguyên trạng thái). */
+export function isStrictNextSupportStatus(
+  current: SupportRequestStatus,
+  next: SupportRequestStatus,
+): boolean {
+  return NEXT_SUPPORT_STATUS[current] === next;
+}
+
+/** Theo BE SupportRequestService.updateStatus: chỉ ghi nhận resolution khi chuyển IN_PROGRESS -> RESOLVED. */
+export function canEditResolutionNote(
+  current: SupportRequestStatus,
+  next: SupportRequestStatus,
+): boolean {
+  return current === SupportRequestStatus.IN_PROGRESS && next === SupportRequestStatus.RESOLVED;
+}
+
 /** BR30 / AC-62: phải có nội dung kết quả xử lý trước khi chuyển sang RESOLVED (hoặc CLOSED). */
 export function requiresResolutionNote(status: SupportRequestStatus): boolean {
   return status === SupportRequestStatus.RESOLVED || status === SupportRequestStatus.CLOSED;

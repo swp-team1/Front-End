@@ -14,11 +14,12 @@ import { ApiClientError } from '@/shared/types/api';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTimeVN } from '@/shared/utils/format';
 import {
+  canEditResolutionNote,
   EDITABLE_SUPPORT_STATUSES,
   getSupportCategoryMeta,
   getSupportPriorityMeta,
   isAllowedSupportStatusTransition,
-  requiresResolutionNote,
+  isStrictNextSupportStatus,
   SUPPORT_API_CATEGORY_OPTIONS,
   SUPPORT_API_PRIORITY_OPTIONS,
   SUPPORT_FILTER_TABS,
@@ -344,6 +345,12 @@ function StaffTicketProcessPanel({
   const priorityMeta = getSupportPriorityMeta(ticket.priority);
   const displayedError = validationError ?? mutationError;
 
+  const nextStaffId = assignedStaffId ? Number(assignedStaffId) : null;
+  const statusChanged = status !== ticket.status;
+  const staffChanged = nextStaffId !== null && nextStaffId !== ticket.assignedStaffId;
+  const canEditResolution = canEditResolutionNote(ticket.status, status);
+  const hasActionableChange = statusChanged || staffChanged;
+
   const combinedStaffOptions = useMemo(() => {
     const map = new Map<number, string>();
     for (const user of staffOptions) {
@@ -362,18 +369,28 @@ function StaffTicketProcessPanel({
     event.preventDefault();
     if (isClosed) return;
 
-    const nextStaffId = assignedStaffId ? Number(assignedStaffId) : null;
-    const trimmedResolution = resolution.trim();
-    const prevResolution = (ticket.resolution ?? '').trim();
+    // Không đổi trạng thái → chỉ được phép phân công nhân viên qua PATCH /assign (tránh 409 từ PATCH /status).
+    if (!statusChanged) {
+      if (staffChanged && nextStaffId !== null) {
+        setValidationError(null);
+        onAssignOnly(ticket.id, nextStaffId);
+        return;
+      }
+      setValidationError(
+        'Vui lòng chọn trạng thái kế tiếp hoặc đổi nhân viên phụ trách trước khi lưu.',
+      );
+      return;
+    }
 
-    if (!isAllowedSupportStatusTransition(ticket.status, status)) {
+    if (!isStrictNextSupportStatus(ticket.status, status)) {
       setValidationError(
         'Chuyển trạng thái không đúng thứ tự (Mới → Đang xử lý → Đã giải quyết → Đã đóng).',
       );
       return;
     }
 
-    if (requiresResolutionNote(status) && !trimmedResolution) {
+    const trimmedResolution = resolution.trim();
+    if (status === SupportRequestStatus.RESOLVED && !trimmedResolution) {
       setValidationError(
         'Vui lòng nhập kết quả xử lý trước khi chuyển sang trạng thái Đã giải quyết.',
       );
@@ -381,20 +398,10 @@ function StaffTicketProcessPanel({
     }
 
     setValidationError(null);
-
-    // Nếu chỉ thay đổi nhân viên phụ trách (không đổi trạng thái & kết quả xử lý) -> dùng endpoint /assign
-    const statusUnchanged = status === ticket.status;
-    const resolutionUnchanged = trimmedResolution === prevResolution;
-    const staffChanged = nextStaffId !== ticket.assignedStaffId;
-
-    if (statusUnchanged && resolutionUnchanged && staffChanged && nextStaffId !== null) {
-      onAssignOnly(ticket.id, nextStaffId);
-      return;
-    }
-
     onUpdateStatus(ticket.id, {
       status,
-      resolution: trimmedResolution || null,
+      // BE chỉ lưu resolution khi chuyển IN_PROGRESS -> RESOLVED; các bước khác không gửi resolution mới.
+      resolution: status === SupportRequestStatus.RESOLVED ? trimmedResolution : null,
       assignedStaffId: nextStaffId,
     });
   };
@@ -488,10 +495,13 @@ function StaffTicketProcessPanel({
             id="staff-assigned-select"
             value={assignedStaffId}
             disabled={isClosed}
-            onChange={(e) => setAssignedStaffId(e.target.value)}
+            onChange={(e) => {
+              setAssignedStaffId(e.target.value);
+              if (validationError) setValidationError(null);
+            }}
             className={inputBaseClass}
           >
-            <option value="">Chưa phân công</option>
+            {ticket.assignedStaffId === null && <option value="">Chưa phân công</option>}
             {combinedStaffOptions.map((staff) => (
               <option key={staff.id} value={String(staff.id)}>
                 {staff.label}
@@ -511,26 +521,42 @@ function StaffTicketProcessPanel({
             <span
               className={cn(
                 'text-[11px]',
-                requiresResolutionNote(status)
-                  ? 'font-semibold text-emerald-700'
-                  : 'text-slate-400',
+                canEditResolution ? 'font-semibold text-emerald-700' : 'text-slate-400',
               )}
             >
-              Bắt buộc khi chuyển Đã giải quyết
+              {canEditResolution
+                ? 'Bắt buộc nhập khi chuyển Đã giải quyết'
+                : ticket.status === SupportRequestStatus.RESOLVED || isClosed
+                  ? 'Đã chốt ở bước Đã giải quyết'
+                  : 'Chỉ nhập khi chuyển sang Đã giải quyết'}
             </span>
           </div>
           <textarea
             id="staff-resolution-note"
             rows={3}
-            value={resolution}
-            disabled={isClosed}
+            value={canEditResolution ? resolution : (ticket.resolution ?? '')}
+            disabled={!canEditResolution}
             onChange={(e) => {
               setResolution(e.target.value);
               if (validationError) setValidationError(null);
             }}
-            placeholder="Nhập kết quả xử lý hoặc phản hồi gửi tới thành viên..."
+            placeholder={
+              canEditResolution
+                ? 'Nhập kết quả xử lý hoặc phản hồi gửi tới thành viên...'
+                : ticket.status === SupportRequestStatus.IN_PROGRESS
+                  ? 'Chọn trạng thái "Đã giải quyết" bên dưới để nhập kết quả xử lý...'
+                  : ticket.status === SupportRequestStatus.OPEN
+                    ? 'Cần chuyển sang "Đang xử lý" trước, sau đó nhập kết quả ở bước "Đã giải quyết".'
+                    : 'Chưa có ghi chú kết quả xử lý.'
+            }
             className={cn(inputBaseClass, 'resize-none leading-relaxed')}
           />
+          {ticket.status === SupportRequestStatus.RESOLVED &&
+            status === SupportRequestStatus.CLOSED && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                Khi đóng phiếu, hệ thống giữ nguyên kết quả xử lý đã ghi nhận trước đó.
+              </p>
+            )}
         </div>
 
         <div>
@@ -598,7 +624,7 @@ function StaffTicketProcessPanel({
 
         <button
           type="submit"
-          disabled={isSubmitting || isClosed}
+          disabled={isSubmitting || isClosed || !hasActionableChange}
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isClosed ? (
