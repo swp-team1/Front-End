@@ -1,17 +1,20 @@
-import { PaymentStatus } from '@/shared/constants/enums';
+import { PaymentMethod, PaymentStatus, UserRole } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND, formatDateTimeVN } from '@/shared/utils/format';
 import { DownloadInvoicePdfButton } from '@/features/payments/components/DownloadInvoicePdfButton';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
 import { usePaymentInvoice, useRealPaymentDetail } from '@/features/payments/hooks/usePayments';
+import { getReconciliationGuidance } from '@/features/payments/paymentStatus';
 import { getRealPaymentMethodLabel } from '@/features/payments/payosCheckout';
 
 export function StaffPaymentDetails({
   viewerId,
+  viewerRole = UserRole.MANAGER,
   paymentId,
 }: {
   viewerId: number;
+  viewerRole?: UserRole;
   paymentId: number;
 }) {
   const query = useRealPaymentDetail(viewerId, paymentId, { scope: 'staff' });
@@ -52,10 +55,27 @@ export function StaffPaymentDetails({
   if (payment.expiresAt) metadata.push(['Hạn thanh toán', formatDateTimeVN(payment.expiresAt)]);
   if (payment.cancelledAt) metadata.push(['Hủy lúc', formatDateTimeVN(payment.cancelledAt)]);
   if (payment.failureReason) metadata.push(['Lý do', payment.failureReason]);
+  if (payment.method === PaymentMethod.ONLINE && typeof payment.canRetryOnline === 'boolean') {
+    metadata.push(['Thử lại trực tuyến', payment.canRetryOnline ? 'Được phép' : 'Đang khóa']);
+  }
+  if (payment.method === PaymentMethod.ONLINE && typeof payment.canPayOffline === 'boolean') {
+    metadata.push(['Thu tại quầy thay thế', payment.canPayOffline ? 'Được phép' : 'Đang khóa']);
+  }
+  const isReconciliation = payment.status === PaymentStatus.RECONCILIATION_REQUIRED;
+  const reconciliationGuide = isReconciliation ? getReconciliationGuidance(viewerRole) : null;
 
   return (
     <>
       <PaymentStatusBadge payment={payment} />
+      {reconciliationGuide && (
+        <div
+          role="alert"
+          className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"
+        >
+          <p className="font-semibold">{reconciliationGuide.title}</p>
+          <p className="leading-relaxed text-amber-900">{reconciliationGuide.body}</p>
+        </div>
+      )}
       <dl className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
         {metadata.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-3">

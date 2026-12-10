@@ -1,0 +1,359 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { USE_MOCK_API } from '@/shared/api/httpClient';
+import { PaymentMethod, SubscriptionStatus, UserRole } from '@/shared/constants/enums';
+import { ApiClientError } from '@/shared/types/api';
+import { formatCurrencyVND } from '@/shared/utils/format';
+import { DownloadInvoicePdfButton } from '@/features/payments/components/DownloadInvoicePdfButton';
+import type { CounterHandoff } from '@/features/payments/counterHandoff';
+import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
+import { useCounterMembers, useCounterPayment } from '@/features/payments/hooks/usePaymentWrites';
+import { getReconciliationGuidance } from '@/features/payments/paymentStatus';
+import { evaluateOfflinePaymentEligibility } from '@/features/payments/payosCheckout';
+import { COUNTER_PAYMENT_LOCKED, realPaymentWrites } from '@/features/payments/paymentWritePolicy';
+import type { OfflinePaymentMethod } from '@/features/payments/types';
+
+const ring =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700';
+const field =
+  'mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm ' + ring;
+const button =
+  'min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 ' +
+  ring;
+
+export function CounterPaymentPanel({
+  viewerId,
+  handoff,
+}: {
+  viewerId: number;
+  handoff: CounterHandoff | null;
+}) {
+  const [keyword, setKeyword] = useState<string | null>(null);
+  const [memberId, setMemberId] = useState(handoff?.memberId ?? null);
+  const [subscriptionId, setSubscriptionId] = useState(handoff?.subscriptionId ?? null);
+  const [method, setMethod] = useState<OfflinePaymentMethod>(PaymentMethod.CASH);
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState<Error | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const mounted = useRef(false);
+  const { lookup, member, subscriptions, memberPayments } = useCounterMembers(
+    viewerId,
+    keyword,
+    memberId,
+  );
+  const payment = useCounterPayment();
+  const locked = !USE_MOCK_API && !realPaymentWrites.offline;
+  const pending =
+    subscriptions.data?.filter((item) => item.status === SubscriptionStatus.PENDING_PAYMENT) ?? [];
+  const selected = pending.find((item) => item.id === subscriptionId);
+  const selectedSubPayments =
+    selected && !USE_MOCK_API
+      ? (memberPayments.data ?? []).filter((item) => item.subscriptionId === selected.id)
+      : [];
+  const offlineEligibility = evaluateOfflinePaymentEligibility(selectedSubPayments);
+  const isBlockedByOnlinePayment = !USE_MOCK_API && !offlineEligibility.allowed;
+  const result = payment.data;
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  function selectMember(id: number) {
+    setMemberId(id);
+    setSubscriptionId(null);
+    setAmount('');
+    setMethod(PaymentMethod.CASH);
+    setError(null);
+    payment.reset();
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (locked || isBlockedByOnlinePayment || submitting.current || !member.data || !selected) {
+      return;
+    }
+    const confirmedAmount = Number(amount);
+    if (
+      !Number.isSafeInteger(confirmedAmount) ||
+      confirmedAmount <= 0 ||
+      confirmedAmount !== selected.price
+    ) {
+      setError(new Error('Số tiền xác nhận phải đúng với số tiền của gói.'));
+      return;
+    }
+
+    submitting.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const [latest, latestPayments] = await Promise.all([
+        subscriptions.refetch(),
+        USE_MOCK_API ? Promise.resolve(null) : memberPayments.refetch(),
+      ]);
+      if (!mounted.current) return;
+      const current = latest.data?.find((item) => item.id === selected.id);
+      if (latest.error) throw latest.error;
+      if (
+        !current ||
+        current.status !== SubscriptionStatus.PENDING_PAYMENT ||
+        current.price !== confirmedAmount
+      ) {
+        throw new ApiClientError(
+          409,
+          'Gói đã thay đổi. Kiểm tra danh sách giao dịch trước khi thu tiền.',
+        );
+      }
+      if (!USE_MOCK_API && latestPayments?.data) {
+        const freshCheck = evaluateOfflinePaymentEligibility(
+          latestPayments.data.filter((item) => item.subscriptionId === current.id),
+        );
+        if (!freshCheck.allowed) {
+          throw new ApiClientError(
+            409,
+            freshCheck.reason === 'RECONCILIATION_REQUIRED'
+              ? `Giao dịch #${freshCheck.paymentId} đang ở trạng thái Cần đối soát. Không được thu tại quầy.`
+              : `Giao dịch #${freshCheck.paymentId} đang xử lý trực tuyến hoặc chưa được phép thu tại quầy.`,
+          );
+        }
+      }
+      await payment.mutateAsync({
+        viewerId,
+        member: member.data,
+        subscription: current,
+        paymentMethod: method,
+        confirmedAmount,
+      });
+    } catch (failure) {
+      if (failure instanceof ApiClientError && (failure.code === 409 || failure.code >= 500)) {
+        setError(
+          new Error(
+            'Chưa xác nhận được lần ghi nhận này. Đối soát danh sách giao dịch trước khi thử lại.',
+          ),
+        );
+      } else {
+        setError(failure instanceof Error ? failure : new Error('Không thể ghi nhận thanh toán.'));
+      }
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="counter-payment-heading"
+      className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-5"
+    >
+      <h2 id="counter-payment-heading" className="text-lg font-semibold">
+        Thu tại quầy
+      </h2>
+      {locked && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          {COUNTER_PAYMENT_LOCKED}
+        </p>
+      )}
+      {USE_MOCK_API && (
+        <p className="text-sm text-slate-600">Chế độ mô phỏng. Không nhận tiền thật.</p>
+      )}
+
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setKeyword(String(new FormData(event.currentTarget).get('keyword') ?? '').trim());
+        }}
+      >
+        <label className="min-w-0 flex-1 text-sm font-medium">
+          Tên hoặc email hội viên
+          <input name="keyword" className={field} type="search" maxLength={120} />
+        </label>
+        <button type="submit" className={button} disabled={busy}>
+          Tìm hội viên
+        </button>
+      </form>
+      {keyword !== null && lookup.isPending && (
+        <p role="status" className="text-sm">
+          Đang tìm hội viên…
+        </p>
+      )}
+      {lookup.error && <PaymentErrorState error={lookup.error} />}
+      {lookup.data?.length === 0 && (
+        <p role="status" className="text-sm text-slate-600">
+          Không tìm thấy hội viên phù hợp.
+        </p>
+      )}
+      {Boolean(lookup.data?.length) && (
+        <ul
+          aria-label="Hội viên tìm thấy"
+          className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200"
+        >
+          {lookup.data?.map((option) => (
+            <li key={option.id}>
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={memberId === option.id}
+                onClick={() => selectMember(option.id)}
+                className={
+                  'block w-full min-w-0 px-3 py-2 text-left text-sm hover:bg-emerald-50 ' + ring
+                }
+              >
+                <span className="font-medium">{option.fullName}</span>
+                <span className="block break-all text-slate-600">{option.email}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {memberId !== null && (member.isPending || (member.isSuccess && subscriptions.isPending)) && (
+        <p role="status" className="text-sm">
+          Đang tải gói đăng ký…
+        </p>
+      )}
+      {member.error && <PaymentErrorState error={member.error} />}
+      {subscriptions.error && <PaymentErrorState error={subscriptions.error} />}
+      {member.data && (
+        <form
+          aria-label="Ghi nhận tại quầy"
+          onSubmit={(event) => void submit(event)}
+          className="space-y-3 border-t border-slate-100 pt-4"
+        >
+          <p className="text-sm">
+            Hội viên <strong>{member.data.fullName}</strong>
+          </p>
+          {subscriptions.isSuccess && subscriptionId !== null && !selected && !result && (
+            <p role="status" className="text-sm text-amber-900">
+              Gói được chọn không nằm trong danh sách chờ thanh toán của hội viên này.
+            </p>
+          )}
+          {subscriptions.isSuccess && pending.length === 0 && !result && (
+            <p className="text-sm text-slate-600">Hội viên không có gói chờ thanh toán.</p>
+          )}
+          {pending.length > 0 && !result && (
+            <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="min-w-0 text-sm font-medium">
+                Gói chờ thanh toán
+                <select
+                  className={field}
+                  value={selected?.id ?? ''}
+                  onChange={(event) => {
+                    setSubscriptionId(Number(event.target.value) || null);
+                    setAmount('');
+                    setError(null);
+                  }}
+                >
+                  <option value="">Chọn gói</option>
+                  {pending.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.membershipPackageName} (#{item.id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {selected && (
+                <>
+                  <label className="text-sm font-medium">
+                    Phương thức thu
+                    <select
+                      className={field}
+                      value={method}
+                      onChange={(event) =>
+                        setMethod(
+                          event.target.value === PaymentMethod.BANK_TRANSFER
+                            ? PaymentMethod.BANK_TRANSFER
+                            : PaymentMethod.CASH,
+                        )
+                      }
+                    >
+                      <option value={PaymentMethod.CASH}>Tiền mặt</option>
+                      <option value={PaymentMethod.BANK_TRANSFER}>Chuyển khoản</option>
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium">
+                    Xác nhận số tiền (VND)
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]+"
+                      maxLength={16}
+                      required
+                      value={amount}
+                      className={field + ' tabular-nums'}
+                      onChange={(event) => setAmount(event.target.value)}
+                    />
+                  </label>
+                  <p className="self-center text-sm text-slate-700">
+                    Số tiền phải thu{' '}
+                    <strong className="tabular-nums">{formatCurrencyVND(selected.price)}</strong>
+                  </p>
+                  {isBlockedByOnlinePayment && !offlineEligibility.allowed && (
+                    <div
+                      role="alert"
+                      className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 sm:col-span-2 lg:col-span-3"
+                    >
+                      {offlineEligibility.reason === 'RECONCILIATION_REQUIRED' ? (
+                        <>
+                          <p className="font-semibold">
+                            {getReconciliationGuidance(UserRole.RECEPTIONIST).title} (#
+                            {offlineEligibility.paymentId})
+                          </p>
+                          <p className="leading-relaxed text-amber-900">
+                            {getReconciliationGuidance(UserRole.RECEPTIONIST).body}
+                          </p>
+                        </>
+                      ) : offlineEligibility.reason === 'PENDING_PAYMENT' ? (
+                        <>
+                          <p className="font-semibold">
+                            Đang có giao dịch chờ thanh toán (#{offlineEligibility.paymentId})
+                          </p>
+                          <p className="leading-relaxed text-amber-900">
+                            Cần hủy hoặc đợi xác minh đóng liên kết trực tuyến trước khi thu tiền
+                            tại quầy để tránh thu trùng.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-semibold">
+                            Chưa được phép thu tại quầy thay thế cho giao dịch #
+                            {offlineEligibility.paymentId}
+                          </p>
+                          <p className="leading-relaxed text-amber-900">
+                            Hệ thống chưa xác nhận liên kết trực tuyến đã đóng hoàn toàn
+                            (canPayOffline = false). Báo Quản lý đối soát trước khi thu tiền.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={locked || isBlockedByOnlinePayment || subscriptions.isFetching}
+                    className={
+                      'min-h-10 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 ' +
+                      ring
+                    }
+                  >
+                    {busy ? 'Đang xác minh…' : 'Xác nhận đã thu tiền'}
+                  </button>
+                </>
+              )}
+            </fieldset>
+          )}
+        </form>
+      )}
+      {error && <PaymentErrorState error={error} />}
+      {result && (
+        <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">
+          <p role="status">
+            Đã ghi nhận giao dịch #{result.id} · {formatCurrencyVND(result.amount)}
+            {USE_MOCK_API ? ' (mô phỏng)' : ''}
+          </p>
+          {!USE_MOCK_API && <DownloadInvoicePdfButton key={result.id} paymentId={result.id} />}
+        </div>
+      )}
+    </section>
+  );
+}

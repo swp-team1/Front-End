@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Clock, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
-import { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import {
+  PaymentMethod,
+  PaymentStatus,
+  SubscriptionStatus,
+  UserRole,
+} from '@/shared/constants/enums';
 import { paymentResultPath, ROUTES } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND, formatDateTimeVN, formatLocalDate } from '@/shared/utils/format';
@@ -12,12 +17,16 @@ import {
   useMySubscriptions,
   useRealPaymentDetail,
 } from '@/features/payments/hooks/usePayments';
-import { SUBSCRIPTION_STATUS_META } from '@/features/payments/paymentStatus';
+import {
+  getReconciliationGuidance,
+  SUBSCRIPTION_STATUS_META,
+} from '@/features/payments/paymentStatus';
 import {
   buildPayosIdempotencyKey,
   clearPayosRecoveryMarker,
   detectOnlineGateway,
   findBlockingFailedOnlinePayment,
+  findReconciliationPayment,
   formatCountdownSeconds,
   getRealPaymentMethodLabel,
   isOwnedPayos502RecoveryPayment,
@@ -27,7 +36,9 @@ import {
   writePayosRecoveryMarker,
   type PayosRecoveryMarker,
 } from '@/features/payments/payosCheckout';
+import { PaymentFlowStepper } from '@/features/payments/components/PaymentFlowStepper';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
+import { PayosCancelDialog } from '@/features/payments/components/PayosCancelDialog';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
 import type { MemberPaymentRecord, SubscriptionResponseDto } from '@/features/payments/types';
 
@@ -176,8 +187,24 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
     [paymentsForSubscription],
   );
 
+  const reconciliationPayment = useMemo(
+    () => findReconciliationPayment(paymentsForSubscription),
+    [paymentsForSubscription],
+  );
+
   const blockingFailedOnline = useMemo(
     () => findBlockingFailedOnlinePayment(paymentsForSubscription),
+    [paymentsForSubscription],
+  );
+
+  const retryableFailedOnline = useMemo(
+    () =>
+      paymentsForSubscription.find(
+        (p) =>
+          p.method === PaymentMethod.ONLINE &&
+          p.status === PaymentStatus.FAILED &&
+          p.canRetryOnline === true,
+      ) ?? null,
     [paymentsForSubscription],
   );
 
@@ -205,7 +232,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       const serverMatch = paymentsForSubscription.find((p) => p.id === createdBridge.payment.id);
       if (serverMatch) {
         if (serverMatch.status !== PaymentStatus.PENDING) {
-          // BE đã chuyển sang FAILED/PAID/REFUNDED: bỏ snapshot PENDING cũ ngay lập tức.
+          // BE đã chuyển sang FAILED/PAID/REFUNDED/RECONCILIATION_REQUIRED: bỏ snapshot PENDING cũ ngay lập tức.
           return serverMatch.status === PaymentStatus.FAILED ? undefined : serverMatch;
         }
         if (paymentsQuery.dataUpdatedAt > createdBridge.paymentsUpdatedAt) {
@@ -214,14 +241,14 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       }
       if (
         paymentsQuery.dataUpdatedAt > createdBridge.paymentsUpdatedAt &&
-        (existingPaidPayment || blockingFailedOnline)
+        (existingPaidPayment || reconciliationPayment || blockingFailedOnline)
       ) {
-        return existingPaidPayment ?? undefined;
+        return existingPaidPayment ?? reconciliationPayment ?? undefined;
       }
       return createdBridge.payment;
     }
 
-    return existingPendingOnline;
+    return existingPendingOnline ?? reconciliationPayment ?? undefined;
   }, [
     blockingFailedOnline,
     createdBridge,
@@ -233,6 +260,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
     paymentsForSubscription,
     paymentsQuery.dataUpdatedAt,
     props.entry,
+    reconciliationPayment,
   ]);
 
   // Chỉ chạy đếm ngược khi BE trả expiresAt hợp lệ cho giao dịch đang PENDING (không tạo timer giả).
@@ -414,6 +442,14 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
   const rawCheckoutUrl = activePayment?.checkoutUrl ?? null;
   const hasSafeCheckoutUrl = isSafeCheckoutUrl(rawCheckoutUrl);
   const hasUnsafeCheckoutUrl = Boolean(rawCheckoutUrl) && !hasSafeCheckoutUrl;
+  const effectiveReconciliation =
+    activePayment?.status === PaymentStatus.RECONCILIATION_REQUIRED
+      ? activePayment
+      : reconciliationPayment;
+  const isAcceptedUnresolvedPending =
+    activePayment?.status === PaymentStatus.PENDING &&
+    activePayment.checkoutUrl === null &&
+    (activePayment.provider === 'PAYOS' || verifiedPayosIds.has(activePayment.id));
   const isUnknownUnverifiedProvider =
     activePayment !== undefined &&
     activePayment.status === PaymentStatus.PENDING &&
@@ -443,6 +479,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       hasUnsafeCheckoutUrl ||
       isUnknownUnverifiedProvider ||
       isPastExpectedExpiry ||
+      effectiveReconciliation !== null ||
       (!activePayment && blockingFailedOnline !== null)
     ) {
       return;
@@ -556,326 +593,398 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
     }
   }
 
+  const memberReconciliationGuide = getReconciliationGuidance(UserRole.MEMBER);
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      {/* Cột trái: Tóm tắt đơn hàng từ dữ liệu BE thật (giữ bố cục Figma) */}
-      <section className="h-fit space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
-              Đơn thanh toán
-            </p>
-            <h1 className="mt-1 text-lg font-semibold text-slate-900">
-              {matchedSubscription?.membershipPackageName ??
-                (targetSubscriptionId !== undefined
-                  ? `Đăng ký #${targetSubscriptionId}`
-                  : 'Thanh toán gói tập')}
-            </h1>
+    <div className="space-y-4">
+      <PaymentFlowStepper
+        payment={activePayment ?? effectiveReconciliation ?? blockingFailedOnline}
+        subscriptionStatus={matchedSubscription?.status ?? null}
+        hasSafeCheckoutUrl={hasSafeCheckoutUrl}
+        hasReconciliationBlock={effectiveReconciliation !== null}
+        hasBlockingFailure={!activePayment && blockingFailedOnline !== null}
+      />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        {/* Cột trái: Tóm tắt đơn hàng từ dữ liệu BE thật (giữ bố cục Figma) */}
+        <section className="h-fit space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
+                Đơn thanh toán
+              </p>
+              <h1 className="mt-1 text-lg font-semibold text-slate-900">
+                {matchedSubscription?.membershipPackageName ??
+                  (targetSubscriptionId !== undefined
+                    ? `Đăng ký #${targetSubscriptionId}`
+                    : 'Thanh toán gói tập')}
+              </h1>
+            </div>
+            {matchedSubscription && (
+              <StatusBadge
+                label={SUBSCRIPTION_STATUS_META[matchedSubscription.status].label}
+                tone={SUBSCRIPTION_STATUS_META[matchedSubscription.status].tone}
+                className="whitespace-nowrap"
+              />
+            )}
           </div>
-          {matchedSubscription && (
-            <StatusBadge
-              label={SUBSCRIPTION_STATUS_META[matchedSubscription.status].label}
-              tone={SUBSCRIPTION_STATUS_META[matchedSubscription.status].tone}
-              className="whitespace-nowrap"
+
+          <dl className="space-y-2 border-t border-slate-100 pt-4 text-sm tabular-nums">
+            {targetSubscriptionId !== undefined && (
+              <SummaryRow label="Mã đăng ký" value={`#${targetSubscriptionId}`} />
+            )}
+            {matchedSubscription && (
+              <>
+                <SummaryRow
+                  label="Ngày bắt đầu"
+                  value={formatLocalDate(matchedSubscription.startDate)}
+                />
+                <SummaryRow
+                  label="Ngày kết thúc"
+                  value={formatLocalDate(matchedSubscription.endDate)}
+                  highlight
+                />
+                <SummaryRow
+                  label="Số buổi"
+                  value={
+                    matchedSubscription.remainingSessions !== null
+                      ? `${matchedSubscription.remainingSessions} buổi`
+                      : 'Không giới hạn'
+                  }
+                />
+              </>
+            )}
+            {activePayment && (
+              <>
+                <SummaryRow label="Mã giao dịch" value={`#${activePayment.id}`} />
+                <SummaryRow label="Phương thức" value={getRealPaymentMethodLabel(activePayment)} />
+                {activePayment.transactionReference && (
+                  <SummaryRow label="Mã tham chiếu" value={activePayment.transactionReference} />
+                )}
+                <SummaryRow label="Tạo lúc" value={formatDateTimeVN(activePayment.createdAt)} />
+                {activePayment.expiresAt && (
+                  <SummaryRow
+                    label="Hạn thanh toán"
+                    value={formatDateTimeVN(activePayment.expiresAt)}
+                  />
+                )}
+              </>
+            )}
+          </dl>
+
+          <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+            <span className="font-semibold text-slate-900">Tổng tiền</span>
+            <span className="text-2xl font-bold text-emerald-700 tabular-nums">
+              {formatCurrencyVND(activePayment?.amount ?? matchedSubscription?.price ?? 0)}
+            </span>
+          </div>
+        </section>
+
+        {/* Cột phải: Thao tác PayOS thật (countdown theo expiresAt thật từ BE, chưa mở hủy/retry để tránh duplicate payment) */}
+        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Thanh toán trực tuyến PayOS
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Mã QR và thông tin chuyển khoản thật được cung cấp trực tiếp trên trang PayOS.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {countdownSeconds !== null && (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 tabular-nums"
+                >
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {countdownSeconds > 0
+                    ? `Hết hạn sau ${formatCountdownSeconds(countdownSeconds)}`
+                    : 'Đã quá hạn dự kiến — đang đồng bộ hệ thống'}
+                </span>
+              )}
+              {activePayment ? (
+                <PaymentStatusBadge payment={activePayment} />
+              ) : (
+                <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+                  Sẵn sàng tạo phiên PayOS
+                </span>
+              )}
+            </div>
+          </div>
+
+          {paymentsQuery.error && (
+            <PaymentErrorState
+              error={
+                new Error(`Không thể đồng bộ danh sách giao dịch: ${paymentsQuery.error.message}`)
+              }
             />
           )}
-        </div>
 
-        <dl className="space-y-2 border-t border-slate-100 pt-4 text-sm tabular-nums">
-          {targetSubscriptionId !== undefined && (
-            <SummaryRow label="Mã đăng ký" value={`#${targetSubscriptionId}`} />
+          {checkoutError && <PaymentErrorState error={new Error(checkoutError.message)} />}
+
+          {hasUnsafeCheckoutUrl && (
+            <PaymentErrorState
+              error={
+                new Error(
+                  'Liên kết thanh toán từ máy chủ không hợp lệ hoặc không an toàn. Đã chặn chuyển hướng.',
+                )
+              }
+            />
           )}
-          {matchedSubscription && (
-            <>
-              <SummaryRow
-                label="Ngày bắt đầu"
-                value={formatLocalDate(matchedSubscription.startDate)}
-              />
-              <SummaryRow
-                label="Ngày kết thúc"
-                value={formatLocalDate(matchedSubscription.endDate)}
-                highlight
-              />
-              <SummaryRow
-                label="Số buổi"
-                value={
-                  matchedSubscription.remainingSessions !== null
-                    ? `${matchedSubscription.remainingSessions} buổi`
-                    : 'Không giới hạn'
-                }
-              />
-            </>
-          )}
-          {activePayment && (
-            <>
-              <SummaryRow label="Mã giao dịch" value={`#${activePayment.id}`} />
-              <SummaryRow label="Phương thức" value={getRealPaymentMethodLabel(activePayment)} />
-              {activePayment.transactionReference && (
-                <SummaryRow label="Mã tham chiếu" value={activePayment.transactionReference} />
-              )}
-              <SummaryRow label="Tạo lúc" value={formatDateTimeVN(activePayment.createdAt)} />
-              {activePayment.expiresAt && (
-                <SummaryRow
-                  label="Hạn thanh toán"
-                  value={formatDateTimeVN(activePayment.expiresAt)}
-                />
-              )}
-            </>
-          )}
-        </dl>
 
-        <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-          <span className="font-semibold text-slate-900">Tổng tiền</span>
-          <span className="text-2xl font-bold text-emerald-700 tabular-nums">
-            {formatCurrencyVND(activePayment?.amount ?? matchedSubscription?.price ?? 0)}
-          </span>
-        </div>
-      </section>
-
-      {/* Cột phải: Thao tác PayOS thật (countdown theo expiresAt thật từ BE, chưa mở hủy/retry để tránh duplicate payment) */}
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">Thanh toán trực tuyến PayOS</h2>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Mã QR và thông tin chuyển khoản thật được cung cấp trực tiếp trên trang PayOS.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {countdownSeconds !== null && (
-              <span
-                role="status"
-                aria-live="polite"
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 tabular-nums"
-              >
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                {countdownSeconds > 0
-                  ? `Hết hạn sau ${formatCountdownSeconds(countdownSeconds)}`
-                  : 'Đã quá hạn dự kiến — đang đồng bộ hệ thống'}
-              </span>
-            )}
-            {activePayment ? (
-              <PaymentStatusBadge payment={activePayment} />
-            ) : (
-              <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
-                Sẵn sàng tạo phiên PayOS
-              </span>
-            )}
-          </div>
-        </div>
-
-        {paymentsQuery.error && (
-          <PaymentErrorState
-            error={
-              new Error(`Không thể đồng bộ danh sách giao dịch: ${paymentsQuery.error.message}`)
-            }
-          />
-        )}
-
-        {checkoutError && <PaymentErrorState error={new Error(checkoutError.message)} />}
-
-        {hasUnsafeCheckoutUrl && (
-          <PaymentErrorState
-            error={
-              new Error(
-                'Liên kết thanh toán từ máy chủ không hợp lệ hoặc không an toàn. Đã chặn chuyển hướng.',
-              )
-            }
-          />
-        )}
-
-        {isVnpayPayment ? (
-          <div
-            role="alert"
-            className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-          >
-            Giao dịch #{activePayment?.id} đang chờ thanh toán qua <strong>VNPAY</strong>. Giai đoạn
-            hiện tại chỉ hỗ trợ khởi tạo và tiếp tục thanh toán qua <strong>PayOS</strong> (chưa
-            tích hợp VNPAY).
-          </div>
-        ) : isUnknownUnverifiedProvider ? (
-          <div className="space-y-3">
+          {isVnpayPayment ? (
             <div
               role="alert"
-              className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
             >
-              <p className="font-semibold">
-                Chưa xác định được cổng thanh toán cho giao dịch #{activePayment?.id}
+              Giao dịch #{activePayment?.id} đang chờ thanh toán qua <strong>VNPAY</strong>. Giai
+              đoạn hiện tại chỉ hỗ trợ khởi tạo và tiếp tục thanh toán qua <strong>PayOS</strong>{' '}
+              (chưa tích hợp VNPAY).
+            </div>
+          ) : isUnknownUnverifiedProvider ? (
+            <div className="space-y-3">
+              <div
+                role="alert"
+                className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+              >
+                <p className="font-semibold">
+                  Chưa xác định được cổng thanh toán cho giao dịch #{activePayment?.id}
+                </p>
+                <p className="text-xs leading-relaxed text-amber-900">
+                  Liên kết thanh toán đang khóa để tránh chuyển tiền nhầm cổng hoặc thu tiền trùng.
+                  Kiểm tra lại trạng thái hoặc liên hệ quầy lễ tân.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Link
+                  to={ROUTES.PAYMENTS}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Về trang thanh toán
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleRefreshStatus()}
+                  disabled={paymentsQuery.isFetching || subscriptionsQuery.isFetching}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Kiểm tra trạng thái
+                </button>
+              </div>
+            </div>
+          ) : !isSubscriptionPending && matchedSubscription ? (
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+              <p>
+                Gói đăng ký #{matchedSubscription.id} hiện ở trạng thái{' '}
+                <strong>{SUBSCRIPTION_STATUS_META[matchedSubscription.status].label}</strong>, không
+                còn chờ thanh toán.
               </p>
-              <p className="text-xs leading-relaxed text-amber-900">
-                Liên kết thanh toán đang khóa để tránh chuyển tiền nhầm cổng hoặc thu tiền trùng.
-                Kiểm tra lại trạng thái hoặc liên hệ quầy lễ tân.
-              </p>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  to={ROUTES.MEMBERSHIPS}
+                  className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                >
+                  Xem gói tập của tôi
+                </Link>
+                <Link
+                  to={ROUTES.PAYMENTS}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Về trang thanh toán
+                </Link>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Link
-                to={ROUTES.PAYMENTS}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Về trang thanh toán
-              </Link>
-              <button
-                type="button"
-                onClick={() => void handleRefreshStatus()}
-                disabled={paymentsQuery.isFetching || subscriptionsQuery.isFetching}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Kiểm tra trạng thái
-              </button>
-            </div>
-          </div>
-        ) : !isSubscriptionPending && matchedSubscription ? (
-          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-            <p>
-              Gói đăng ký #{matchedSubscription.id} hiện ở trạng thái{' '}
-              <strong>{SUBSCRIPTION_STATUS_META[matchedSubscription.status].label}</strong>, không
-              còn chờ thanh toán.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to={ROUTES.MEMBERSHIPS}
-                className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
-              >
-                Xem gói tập của tôi
-              </Link>
-              <Link
-                to={ROUTES.PAYMENTS}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Về trang thanh toán
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4 text-sm text-slate-700">
-              <div className="flex items-start gap-2.5">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-                <div className="space-y-1">
-                  <p className="font-medium text-slate-900">
-                    Xác minh kết quả trực tiếp từ máy chủ (BR14)
-                  </p>
-                  <p className="text-xs leading-relaxed text-slate-600">
-                    Sau khi thanh toán trên PayOS, trình duyệt sẽ chuyển về hệ thống để kiểm tra
-                    trạng thái thực tế từ máy chủ. Trạng thái gói tập chỉ chuyển sang kích hoạt sau
-                    khi PayOS gửi webhook hợp lệ.
-                  </p>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4 text-sm text-slate-700">
+                <div className="flex items-start gap-2.5">
+                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+                  <div className="space-y-1">
+                    <p className="font-medium text-slate-900">
+                      Xác minh kết quả trực tiếp từ máy chủ (BR14)
+                    </p>
+                    <p className="text-xs leading-relaxed text-slate-600">
+                      Sau khi thanh toán trên PayOS, trình duyệt sẽ chuyển về hệ thống để kiểm tra
+                      trạng thái thực tế từ máy chủ. Trạng thái gói tập chỉ chuyển sang kích hoạt
+                      sau khi PayOS gửi webhook hợp lệ.
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {!activePayment && blockingFailedOnline ? (
-              <div
-                role="alert"
-                className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-              >
-                <p className="font-semibold">
-                  Tạm khóa tạo liên kết PayOS mới để tránh thanh toán trùng
-                </p>
-                <p className="text-xs leading-relaxed text-amber-900">
-                  Gói đăng ký này đã có giao dịch trực tuyến{' '}
-                  <strong>#{blockingFailedOnline.id}</strong> ở trạng thái <strong>Thất bại</strong>
-                  {blockingFailedOnline.failureReason
-                    ? ` (${blockingFailedOnline.failureReason})`
-                    : ''}
-                  . Vì liên kết PayOS cũ chưa được hủy trên cổng thanh toán và vẫn có thể nhận
-                  webhook trễ, hệ thống không cho phép tạo thêm link PayOS thứ hai cho cùng gói.
-                </p>
-                {blockingFailedOnline.cancelledAt && (
-                  <p className="text-xs text-amber-900 tabular-nums">
-                    Ghi nhận hủy lúc: {formatDateTimeVN(blockingFailedOnline.cancelledAt)}
-                  </p>
-                )}
-                <p className="text-xs text-amber-900">
-                  Nếu bạn đã chuyển khoản trước đó, hãy nhấn <strong>Kiểm tra trạng thái</strong>;
-                  hoặc liên hệ quầy lễ tân để đối soát và hỗ trợ thanh toán.
-                </p>
-              </div>
-            ) : activePayment?.status === PaymentStatus.PENDING && isPastExpectedExpiry ? (
-              <div
-                role="alert"
-                className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-              >
-                <p className="font-semibold">
-                  Phiên thanh toán #{activePayment.id} đã chạm mốc hết hạn dự kiến
-                </p>
-                <p className="text-xs leading-relaxed text-amber-900">
-                  Tạm ẩn nút chuyển sang PayOS để tránh chuyển tiền vào liên kết sắp/đã hết hạn.
-                  Trạng thái cuối sẽ do máy chủ cập nhật (cron định kỳ hoặc webhook nếu bạn đã
-                  chuyển khoản). Vui lòng nhấn <strong>Kiểm tra trạng thái</strong>.
-                </p>
-              </div>
-            ) : activePayment?.status === PaymentStatus.PENDING && hasUnsafeCheckoutUrl ? (
-              <p className="text-xs text-slate-600">
-                Vui lòng nhấn <strong>Kiểm tra trạng thái</strong> hoặc liên hệ quản trị viên để
-                kiểm tra liên kết thanh toán của giao dịch #{activePayment.id}.
-              </p>
-            ) : activePayment?.status === PaymentStatus.PENDING &&
-              isConfirmedPayosPayment &&
-              hasSafeCheckoutUrl &&
-              rawCheckoutUrl ? (
-              <div className="space-y-3">
-                <a
-                  href={rawCheckoutUrl}
-                  rel="noopener noreferrer"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              {effectiveReconciliation ? (
+                <div
+                  role="alert"
+                  className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
                 >
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  Mở trang thanh toán PayOS
-                </a>
-                <p className="text-xs text-slate-600">
-                  Liên kết thanh toán đã sẵn sàng cho giao dịch #{activePayment.id}. Nhấn nút trên
-                  để chuyển sang cổng PayOS và hoàn tất chuyển khoản VietQR.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {activePayment?.status === PaymentStatus.PENDING && !rawCheckoutUrl && (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                    Giao dịch #{activePayment.id} đã được tạo nhưng chưa nhận được liên kết PayOS.
-                    Nhấn nút bên dưới để khôi phục bằng cùng mã chống trùng lặp.
+                  <p className="font-semibold">
+                    {memberReconciliationGuide.title} (#{effectiveReconciliation.id})
                   </p>
+                  <p className="text-xs leading-relaxed text-amber-900">
+                    {memberReconciliationGuide.body}
+                  </p>
+                  {effectiveReconciliation.failureReason && (
+                    <p className="text-xs text-amber-900">
+                      Chi tiết hệ thống: {effectiveReconciliation.failureReason}
+                    </p>
+                  )}
+                </div>
+              ) : !activePayment && blockingFailedOnline ? (
+                <div
+                  role="alert"
+                  className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                >
+                  <p className="font-semibold">
+                    Tạm khóa tạo liên kết PayOS mới để tránh thanh toán trùng
+                  </p>
+                  <p className="text-xs leading-relaxed text-amber-900">
+                    Gói đăng ký này đã có giao dịch trực tuyến{' '}
+                    <strong>#{blockingFailedOnline.id}</strong> ở trạng thái{' '}
+                    <strong>Thất bại</strong>
+                    {blockingFailedOnline.failureReason
+                      ? ` (${blockingFailedOnline.failureReason})`
+                      : ''}
+                    . Vì liên kết PayOS cũ chưa được hủy trên cổng thanh toán và vẫn có thể nhận
+                    webhook trễ, hệ thống không cho phép tạo thêm link PayOS thứ hai cho cùng gói.
+                  </p>
+                  {blockingFailedOnline.cancelledAt && (
+                    <p className="text-xs text-amber-900 tabular-nums">
+                      Ghi nhận hủy lúc: {formatDateTimeVN(blockingFailedOnline.cancelledAt)}
+                    </p>
+                  )}
+                  <p className="text-xs text-amber-900">
+                    Nếu bạn đã chuyển khoản trước đó, hãy nhấn <strong>Kiểm tra trạng thái</strong>;
+                    hoặc liên hệ quầy lễ tân để đối soát và hỗ trợ thanh toán.
+                  </p>
+                  <button
+                    type="button"
+                    disabled
+                    className="min-h-10 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm font-medium text-amber-950 opacity-70"
+                  >
+                    Tạo lượt thanh toán mới
+                  </button>
+                </div>
+              ) : activePayment?.status === PaymentStatus.PENDING && isPastExpectedExpiry ? (
+                <div
+                  role="alert"
+                  className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                >
+                  <p className="font-semibold">
+                    Phiên thanh toán #{activePayment.id} đã chạm mốc hết hạn dự kiến
+                  </p>
+                  <p className="text-xs leading-relaxed text-amber-900">
+                    Tạm ẩn nút chuyển sang PayOS để tránh chuyển tiền vào liên kết sắp/đã hết hạn.
+                    Trạng thái cuối sẽ do máy chủ cập nhật (cron định kỳ hoặc webhook nếu bạn đã
+                    chuyển khoản). Vui lòng nhấn <strong>Kiểm tra trạng thái</strong>.
+                  </p>
+                </div>
+              ) : activePayment?.status === PaymentStatus.PENDING && hasUnsafeCheckoutUrl ? (
+                <p className="text-xs text-slate-600">
+                  Vui lòng nhấn <strong>Kiểm tra trạng thái</strong> hoặc liên hệ quản trị viên để
+                  kiểm tra liên kết thanh toán của giao dịch #{activePayment.id}.
+                </p>
+              ) : activePayment?.status === PaymentStatus.PENDING &&
+                isConfirmedPayosPayment &&
+                hasSafeCheckoutUrl &&
+                rawCheckoutUrl ? (
+                <div className="space-y-3">
+                  <a
+                    href={rawCheckoutUrl}
+                    rel="noopener noreferrer"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                  >
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                    Mở trang thanh toán PayOS
+                  </a>
+                  <p className="text-xs text-slate-600">
+                    Liên kết thanh toán đã sẵn sàng cho giao dịch #{activePayment.id}. Nhấn nút trên
+                    để chuyển sang cổng PayOS và hoàn tất chuyển khoản VietQR.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {activePayment?.status === PaymentStatus.PENDING && !rawCheckoutUrl && (
+                    <div
+                      role="status"
+                      className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950"
+                    >
+                      <p className="font-semibold">
+                        Phiên thanh toán #{activePayment.id} chưa nhận được liên kết từ cổng (202
+                        Accepted)
+                      </p>
+                      <p className="leading-relaxed text-amber-900">
+                        {isAcceptedUnresolvedPending
+                          ? 'Trạng thái phiên thanh toán chưa được xác nhận hoàn tất. Vui lòng không thanh toán lại hoặc nộp tiền tại quầy cho đến khi đối soát xong; bạn có thể nhấn Kiểm tra trạng thái hoặc khôi phục bằng cùng mã chống trùng lặp.'
+                          : 'Giao dịch đã được tạo nhưng chưa nhận được liên kết PayOS. Nhấn nút bên dưới để khôi phục bằng cùng mã chống trùng lặp.'}
+                      </p>
+                    </div>
+                  )}
+                  {!activePayment && retryableFailedOnline && (
+                    <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                      Liên kết PayOS trước (#{retryableFailedOnline.id}) đã được cổng xác nhận đóng.
+                      Bạn có thể tạo liên kết thanh toán PayOS mới cho gói đăng ký này.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={
+                      createCheckout.isPending ||
+                      paymentsQuery.isPending ||
+                      Boolean(paymentsQuery.error) ||
+                      targetSubscriptionId === undefined ||
+                      activePayment?.canRetryOnline === false
+                    }
+                    onClick={() => void handleStartOrRecoverPayosCheckout()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {createCheckout.isPending
+                      ? 'Đang kết nối PayOS…'
+                      : checkoutError?.canRetrySameKey ||
+                          (activePayment?.status === PaymentStatus.PENDING && !rawCheckoutUrl)
+                        ? 'Thử lại tạo link thanh toán PayOS'
+                        : retryableFailedOnline
+                          ? 'Tạo link thanh toán PayOS mới'
+                          : 'Tạo link thanh toán PayOS'}
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                {activePayment?.status === PaymentStatus.PENDING && isConfirmedPayosPayment && (
+                  <PayosCancelDialog
+                    key={activePayment.id}
+                    payment={activePayment}
+                    disabled={createCheckout.isPending}
+                    onCancelled={(updated) => {
+                      if (updated.status === PaymentStatus.RECONCILIATION_REQUIRED) {
+                        setCreatedBridge({
+                          payment: updated,
+                          paymentsUpdatedAt: paymentsQuery.dataUpdatedAt,
+                          detailUpdatedAt: paymentDetailQuery.dataUpdatedAt,
+                        });
+                      } else {
+                        setCreatedBridge(null);
+                      }
+                      void handleRefreshStatus();
+                    }}
+                  />
                 )}
                 <button
                   type="button"
-                  disabled={
-                    createCheckout.isPending ||
-                    paymentsQuery.isPending ||
-                    Boolean(paymentsQuery.error) ||
-                    targetSubscriptionId === undefined
-                  }
-                  onClick={() => void handleStartOrRecoverPayosCheckout()}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => void handleRefreshStatus()}
+                  disabled={paymentsQuery.isFetching || subscriptionsQuery.isFetching}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
                 >
-                  {createCheckout.isPending
-                    ? 'Đang kết nối PayOS…'
-                    : checkoutError?.canRetrySameKey ||
-                        (activePayment?.status === PaymentStatus.PENDING && !rawCheckoutUrl)
-                      ? 'Thử lại tạo link thanh toán PayOS'
-                      : 'Tạo link thanh toán PayOS'}
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Kiểm tra trạng thái
                 </button>
               </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
-              <p className="text-xs text-slate-500">
-                Tạm khóa thao tác hủy trực tiếp trên UI để tránh thanh toán trùng khi liên kết PayOS
-                cũ vẫn có thể nhận webhook trễ.
-              </p>
-              <button
-                type="button"
-                onClick={() => void handleRefreshStatus()}
-                disabled={paymentsQuery.isFetching || subscriptionsQuery.isFetching}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Kiểm tra trạng thái
-              </button>
             </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

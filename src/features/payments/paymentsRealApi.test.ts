@@ -1,9 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import {
+  AccountStatus,
+  PaymentMethod,
+  PaymentStatus,
+  SubscriptionStatus,
+} from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
+import type { CounterPaymentInput } from '@/features/payments/types';
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
+const enabled = vi.hoisted(() => ({ offline: false, cancelPayos: false }));
+
+vi.mock('@/features/payments/paymentWritePolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/payments/paymentWritePolicy')>()),
+  realPaymentWrites: enabled,
+}));
 
 // Giả lập chạy với BE thật (VITE_USE_MOCK=false)
 vi.mock('@/shared/api/httpClient', () => ({
@@ -22,22 +34,93 @@ const { getPaymentDisplayState, FILTERABLE_PAYMENT_STATES } =
   await import('@/features/payments/paymentStatus');
 const { MockPaymentUiState } = await import('@/features/payments/types');
 
+const counterInput = {
+  viewerId: 8,
+  member: {
+    id: 4,
+    fullName: 'Hội viên A',
+    email: 'member@example.test',
+    accountStatus: AccountStatus.ACTIVE,
+  },
+  subscription: {
+    id: 31,
+    membershipPackageId: 1,
+    membershipPackageName: 'Gói tháng',
+    status: SubscriptionStatus.PENDING_PAYMENT,
+    price: 50_000,
+    startDate: '2026-12-10',
+    endDate: '2027-01-08',
+    remainingSessions: 10,
+  },
+  paymentMethod: PaymentMethod.CASH,
+  confirmedAmount: 50_000,
+} satisfies CounterPaymentInput;
+
 describe('payments khi chạy API thật', () => {
   afterEach(() => {
     mockGet.mockReset();
     mockPost.mockReset();
+    enabled.offline = false;
+    enabled.cancelPayos = false;
+  });
+
+  it('khóa thu tại quầy, hủy PayOS và mock retry ở chế độ API', async () => {
+    await expect(paymentsApi.recordCounterPayment(counterInput)).rejects.toMatchObject({
+      code: 503,
+    });
+    await expect(paymentsApi.cancelRealPayment(7)).rejects.toMatchObject({ code: 503 });
+    await expect(paymentsApi.retryMockCheckout(7, 4)).rejects.toMatchObject({ code: 501 });
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('khi contract offline được phép, gửi đúng DTO và giữ cùng key sau timeout hoặc 409', async () => {
+    enabled.offline = true;
+    const paid = {
+      id: 7,
+      memberId: 4,
+      subscriptionId: 31,
+      paymentMethod: PaymentMethod.CASH,
+      status: PaymentStatus.PAID,
+      amount: 50_000,
+    };
+    mockPost
+      .mockRejectedValueOnce(new ApiClientError(504, 'timeout'))
+      .mockRejectedValueOnce(new ApiClientError(409, 'conflict'))
+      .mockResolvedValueOnce({ data: { data: paid } });
+    await expect(paymentsApi.recordCounterPayment(counterInput)).rejects.toMatchObject({
+      code: 504,
+    });
+    await expect(paymentsApi.recordCounterPayment(counterInput)).rejects.toMatchObject({
+      code: 409,
+    });
+    await expect(paymentsApi.recordCounterPayment(counterInput)).resolves.toMatchObject({ id: 7 });
+    expect(mockPost.mock.calls).toEqual(
+      Array.from({ length: 3 }, () => [
+        '/api/v1/payments/offline',
+        { subscriptionId: 31, paymentMethod: 'CASH', idempotencyKey: 'counter-staff-8-sub-31' },
+      ]),
+    );
+    mockPost.mockResolvedValueOnce({ data: { data: { ...paid, amount: 60_000 } } });
+    await expect(paymentsApi.recordCounterPayment(counterInput)).rejects.toMatchObject({
+      code: 409,
+    });
   });
 
   it('dùng trang zero-based và cùng bộ lọc ngày Việt Nam cho danh sách và Excel', async () => {
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const file = new Blob(['test workbook'], { type: mime });
     const signal = new AbortController().signal;
-    const filters = { date: '2026-12-09', memberId: 4, status: PaymentStatus.PAID };
+    const filters = {
+      fromDate: '2026-12-09',
+      toDate: '2026-12-10',
+      memberId: 4,
+      status: PaymentStatus.PAID,
+    };
     const params = {
       memberId: 4,
       status: PaymentStatus.PAID,
       from: '2026-12-08T17:00:00.000Z',
-      through: '2026-12-09T17:00:00.000Z',
+      through: '2026-12-10T17:00:00.000Z',
     };
     const page = { items: [], page: 1, size: 20, totalElements: 20, totalPages: 1, last: true };
     mockGet.mockResolvedValueOnce({ data: { data: page } }).mockResolvedValueOnce({ data: file });
@@ -281,7 +364,8 @@ describe('payments khi chạy API thật', () => {
     });
   });
 
-  it('chuẩn bị sẵn API cancelRealPayment đúng contract BE d2f6a39 (POST /api/v1/payments/{id}/cancel)', async () => {
+  it('khi contract hủy được phép, gửi reason và map trạng thái BE trả về', async () => {
+    enabled.cancelPayos = true;
     mockPost.mockResolvedValueOnce({
       data: {
         code: 200,
@@ -346,6 +430,7 @@ describe('payments khi chạy API thật', () => {
   it('ô lọc trạng thái không có trạng thái mock', () => {
     expect(FILTERABLE_PAYMENT_STATES).toEqual([
       PaymentStatus.PENDING,
+      PaymentStatus.RECONCILIATION_REQUIRED,
       PaymentStatus.PAID,
       PaymentStatus.FAILED,
       PaymentStatus.REFUNDED,
