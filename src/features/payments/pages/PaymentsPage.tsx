@@ -20,9 +20,10 @@ export function PaymentsPage({ viewer }: { viewer: { role: UserRole; id: number 
 
   if (viewer.role !== UserRole.MANAGER && viewer.role !== UserRole.RECEPTIONIST) return null;
 
-  const handoff = readCounterHandoff(location.state);
+  // BR29: Chỉ RECEPTIONIST mới được ghi nhận thu tiền tại quầy. MANAGER chỉ xem, lọc, đối soát và xuất báo cáo.
+  const handoff = viewer.role === UserRole.RECEPTIONIST ? readCounterHandoff(location.state) : null;
   const counterPanel =
-    viewer.role === UserRole.RECEPTIONIST || handoff !== null ? (
+    viewer.role === UserRole.RECEPTIONIST ? (
       <CounterPaymentPanel
         key={viewer.id + ':' + location.key}
         viewerId={viewer.id}
@@ -36,6 +37,7 @@ export function PaymentsPage({ viewer }: { viewer: { role: UserRole; id: number 
     <StaffPaymentsApiView
       key={viewer.role + ':' + viewer.id}
       viewerId={viewer.id}
+      viewerRole={viewer.role}
       counterPanel={counterPanel}
     />
   );

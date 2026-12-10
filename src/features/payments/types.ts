@@ -8,7 +8,7 @@ import type {
 
 export type PaymentProvider = 'PAYOS' | 'VNPAY';
 
-// === BE API DTOs (dev 379f548) ===
+// === BE API DTOs (dev 9dbbe9a / 2885b04) ===
 
 export interface PaymentResponseDto {
   id: number;
@@ -26,6 +26,8 @@ export interface PaymentResponseDto {
   expiresAt: string | null; // Instant (UTC ISO-8601)
   cancelledAt: string | null; // Instant (UTC ISO-8601)
   failureReason: string | null;
+  canRetryOnline?: boolean;
+  canPayOffline?: boolean;
 }
 
 export interface CancelPaymentRequestDto {
@@ -69,6 +71,8 @@ export interface StaffPaymentFilters {
   status?: PaymentStatus;
   method?: PaymentMethod;
   date?: string;
+  fromDate?: string;
+  toDate?: string;
 }
 
 export interface SubscriptionResponseDto {
@@ -123,10 +127,12 @@ export interface MemberPaymentRecord {
   expiresAt: string | null;
   cancelledAt: string | null;
   failureReason: string | null;
+  canRetryOnline?: boolean;
+  canPayOffline?: boolean;
 }
 
 export function mapPaymentResponseDto(dto: PaymentResponseDto): MemberPaymentRecord {
-  return {
+  const mapped: MemberPaymentRecord = {
     id: dto.id,
     subscriptionId: dto.subscriptionId,
     memberId: dto.memberId ?? null,
@@ -143,6 +149,9 @@ export function mapPaymentResponseDto(dto: PaymentResponseDto): MemberPaymentRec
     cancelledAt: dto.cancelledAt ?? null,
     failureReason: dto.failureReason ?? null,
   };
+  if (typeof dto.canRetryOnline === 'boolean') mapped.canRetryOnline = dto.canRetryOnline;
+  if (typeof dto.canPayOffline === 'boolean') mapped.canPayOffline = dto.canPayOffline;
+  return mapped;
 }
 
 // === Mock View Models (chỉ dùng khi VITE_USE_MOCK=true) ===

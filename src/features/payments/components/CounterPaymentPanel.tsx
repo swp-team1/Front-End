@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
-import { PaymentMethod, SubscriptionStatus } from '@/shared/constants/enums';
+import { PaymentMethod, SubscriptionStatus, UserRole } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND } from '@/shared/utils/format';
 import { DownloadInvoicePdfButton } from '@/features/payments/components/DownloadInvoicePdfButton';
 import type { CounterHandoff } from '@/features/payments/counterHandoff';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
 import { useCounterMembers, useCounterPayment } from '@/features/payments/hooks/usePaymentWrites';
+import { getReconciliationGuidance } from '@/features/payments/paymentStatus';
+import { evaluateOfflinePaymentEligibility } from '@/features/payments/payosCheckout';
 import { COUNTER_PAYMENT_LOCKED, realPaymentWrites } from '@/features/payments/paymentWritePolicy';
 import type { OfflinePaymentMethod } from '@/features/payments/types';
 
@@ -34,12 +36,22 @@ export function CounterPaymentPanel({
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const mounted = useRef(false);
-  const { lookup, member, subscriptions } = useCounterMembers(viewerId, keyword, memberId);
+  const { lookup, member, subscriptions, memberPayments } = useCounterMembers(
+    viewerId,
+    keyword,
+    memberId,
+  );
   const payment = useCounterPayment();
   const locked = !USE_MOCK_API && !realPaymentWrites.offline;
   const pending =
     subscriptions.data?.filter((item) => item.status === SubscriptionStatus.PENDING_PAYMENT) ?? [];
   const selected = pending.find((item) => item.id === subscriptionId);
+  const selectedSubPayments =
+    selected && !USE_MOCK_API
+      ? (memberPayments.data ?? []).filter((item) => item.subscriptionId === selected.id)
+      : [];
+  const offlineEligibility = evaluateOfflinePaymentEligibility(selectedSubPayments);
+  const isBlockedByOnlinePayment = !USE_MOCK_API && !offlineEligibility.allowed;
   const result = payment.data;
 
   useEffect(() => {
@@ -60,7 +72,9 @@ export function CounterPaymentPanel({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locked || submitting.current || !member.data || !selected) return;
+    if (locked || isBlockedByOnlinePayment || submitting.current || !member.data || !selected) {
+      return;
+    }
     const confirmedAmount = Number(amount);
     if (
       !Number.isSafeInteger(confirmedAmount) ||
@@ -75,7 +89,10 @@ export function CounterPaymentPanel({
     setBusy(true);
     setError(null);
     try {
-      const latest = await subscriptions.refetch();
+      const [latest, latestPayments] = await Promise.all([
+        subscriptions.refetch(),
+        USE_MOCK_API ? Promise.resolve(null) : memberPayments.refetch(),
+      ]);
       if (!mounted.current) return;
       const current = latest.data?.find((item) => item.id === selected.id);
       if (latest.error) throw latest.error;
@@ -88,6 +105,19 @@ export function CounterPaymentPanel({
           409,
           'Gói đã thay đổi. Kiểm tra danh sách giao dịch trước khi thu tiền.',
         );
+      }
+      if (!USE_MOCK_API && latestPayments?.data) {
+        const freshCheck = evaluateOfflinePaymentEligibility(
+          latestPayments.data.filter((item) => item.subscriptionId === current.id),
+        );
+        if (!freshCheck.allowed) {
+          throw new ApiClientError(
+            409,
+            freshCheck.reason === 'RECONCILIATION_REQUIRED'
+              ? `Giao dịch #${freshCheck.paymentId} đang ở trạng thái Cần đối soát. Không được thu tại quầy.`
+              : `Giao dịch #${freshCheck.paymentId} đang xử lý trực tuyến hoặc chưa được phép thu tại quầy.`,
+          );
+        }
       }
       await payment.mutateAsync({
         viewerId,
@@ -259,9 +289,48 @@ export function CounterPaymentPanel({
                     Số tiền phải thu{' '}
                     <strong className="tabular-nums">{formatCurrencyVND(selected.price)}</strong>
                   </p>
+                  {isBlockedByOnlinePayment && !offlineEligibility.allowed && (
+                    <div
+                      role="alert"
+                      className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 sm:col-span-2 lg:col-span-3"
+                    >
+                      {offlineEligibility.reason === 'RECONCILIATION_REQUIRED' ? (
+                        <>
+                          <p className="font-semibold">
+                            {getReconciliationGuidance(UserRole.RECEPTIONIST).title} (#
+                            {offlineEligibility.paymentId})
+                          </p>
+                          <p className="leading-relaxed text-amber-900">
+                            {getReconciliationGuidance(UserRole.RECEPTIONIST).body}
+                          </p>
+                        </>
+                      ) : offlineEligibility.reason === 'PENDING_PAYMENT' ? (
+                        <>
+                          <p className="font-semibold">
+                            Đang có giao dịch chờ thanh toán (#{offlineEligibility.paymentId})
+                          </p>
+                          <p className="leading-relaxed text-amber-900">
+                            Cần hủy hoặc đợi xác minh đóng liên kết trực tuyến trước khi thu tiền
+                            tại quầy để tránh thu trùng.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-semibold">
+                            Chưa được phép thu tại quầy thay thế cho giao dịch #
+                            {offlineEligibility.paymentId}
+                          </p>
+                          <p className="leading-relaxed text-amber-900">
+                            Hệ thống chưa xác nhận liên kết trực tuyến đã đóng hoàn toàn
+                            (canPayOffline = false). Báo Quản lý đối soát trước khi thu tiền.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
                   <button
                     type="submit"
-                    disabled={locked || subscriptions.isFetching}
+                    disabled={locked || isBlockedByOnlinePayment || subscriptions.isFetching}
                     className={
                       'min-h-10 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 ' +
                       ring

@@ -34,11 +34,18 @@ import {
 export const PAYMENTS_NOT_SUPPORTED_CODE = 501;
 const EXCEL_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-function getStaffPaymentParams({ date, ...filters }: StaffPaymentFilters) {
-  if (!date) return filters;
-  const midnightVN = new Date(date + 'T00:00:00+07:00');
-  const nextMidnightVN = new Date(midnightVN.getTime() + 24 * 60 * 60 * 1000);
-  return { ...filters, from: midnightVN.toISOString(), through: nextMidnightVN.toISOString() };
+function getStaffPaymentParams({ date, fromDate, toDate, ...filters }: StaffPaymentFilters) {
+  const effectiveFrom = fromDate || date;
+  const effectiveTo = toDate || date;
+  const params: Record<string, string | number | undefined> = { ...filters };
+  if (effectiveFrom) {
+    params.from = new Date(effectiveFrom + 'T00:00:00+07:00').toISOString();
+  }
+  if (effectiveTo) {
+    const endMidnightVN = new Date(effectiveTo + 'T00:00:00+07:00');
+    params.through = new Date(endMidnightVN.getTime() + 24 * 60 * 60 * 1000).toISOString();
+  }
+  return params;
 }
 
 async function loadMock() {
@@ -129,6 +136,18 @@ export const paymentsApi = {
       { signal },
     );
     return unwrapApiResponse(data);
+  },
+
+  async listCounterMemberPayments(
+    memberId: number,
+    signal: AbortSignal,
+  ): Promise<MemberPaymentRecord[]> {
+    if (USE_MOCK_API) return [];
+    const { data } = await httpClient.get<ApiResponse<PaginatedData<PaymentResponseDto>>>(
+      '/api/v1/payments',
+      { params: { memberId, page: 0, size: 50 }, signal },
+    );
+    return unwrapApiResponse(data).items.map(mapPaymentResponseDto);
   },
 
   async recordCounterPayment(input: CounterPaymentInput): Promise<MemberPaymentRecord> {
@@ -295,8 +314,9 @@ export const paymentsApi = {
   },
 
   /**
-   * Giữ hợp đồng hủy PENDING theo BE 379f548. UI chưa mở thao tác này vì
-   * trạng thái FAILED chưa chứng minh liên kết thanh toán đã đóng trên cổng.
+   * Hủy phiên thanh toán PayOS PENDING theo BE 9dbbe9a / 2885b04.
+   * BE chỉ đánh dấu FAILED khi PayOS xác nhận liên kết đã đóng (CANCELLED/EXPIRED);
+   * nếu PayOS báo đã thanh toán, BE trả về RECONCILIATION_REQUIRED để đối soát.
    */
   async cancelRealPayment(
     paymentId: number,

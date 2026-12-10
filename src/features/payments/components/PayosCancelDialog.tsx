@@ -14,9 +14,11 @@ const button =
 export function PayosCancelDialog({
   payment,
   disabled,
+  onCancelled,
 }: {
   payment: MemberPaymentRecord;
   disabled: boolean;
+  onCancelled?: (updated: MemberPaymentRecord) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -35,8 +37,9 @@ export function PayosCancelDialog({
     const reason =
       String(new FormData(event.currentTarget).get('reason') ?? '').trim() || undefined;
     try {
-      await cancel.mutateAsync({ id: payment.id, reason });
+      const updated = await cancel.mutateAsync({ id: payment.id, reason });
       dialog.current?.close();
+      onCancelled?.(updated);
     } catch (failure) {
       const uncertain =
         !(failure instanceof ApiClientError) || failure.code === 409 || failure.code >= 500;
@@ -62,7 +65,7 @@ export function PayosCancelDialog({
           back.current?.focus();
         }}
       >
-        Xem điều kiện hủy
+        {locked ? 'Xem điều kiện hủy' : 'Hủy phiên PayOS'}
       </button>
       <dialog
         ref={dialog}

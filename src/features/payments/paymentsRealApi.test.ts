@@ -110,12 +110,17 @@ describe('payments khi chạy API thật', () => {
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const file = new Blob(['test workbook'], { type: mime });
     const signal = new AbortController().signal;
-    const filters = { date: '2026-12-09', memberId: 4, status: PaymentStatus.PAID };
+    const filters = {
+      fromDate: '2026-12-09',
+      toDate: '2026-12-10',
+      memberId: 4,
+      status: PaymentStatus.PAID,
+    };
     const params = {
       memberId: 4,
       status: PaymentStatus.PAID,
       from: '2026-12-08T17:00:00.000Z',
-      through: '2026-12-09T17:00:00.000Z',
+      through: '2026-12-10T17:00:00.000Z',
     };
     const page = { items: [], page: 1, size: 20, totalElements: 20, totalPages: 1, last: true };
     mockGet.mockResolvedValueOnce({ data: { data: page } }).mockResolvedValueOnce({ data: file });
@@ -425,6 +430,7 @@ describe('payments khi chạy API thật', () => {
   it('ô lọc trạng thái không có trạng thái mock', () => {
     expect(FILTERABLE_PAYMENT_STATES).toEqual([
       PaymentStatus.PENDING,
+      PaymentStatus.RECONCILIATION_REQUIRED,
       PaymentStatus.PAID,
       PaymentStatus.FAILED,
       PaymentStatus.REFUNDED,

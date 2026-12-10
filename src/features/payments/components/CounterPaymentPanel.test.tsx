@@ -42,6 +42,7 @@ function openPanel(target = handoff) {
     email: 'member@example.test',
     accountStatus: AccountStatus.ACTIVE,
   });
+  vi.spyOn(paymentsApi, 'listCounterMemberPayments').mockResolvedValue([]);
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
@@ -141,4 +142,114 @@ it.each([409, 504])('khóa double-submit và hiển thị hướng đối soát 
   );
   expect(send).toHaveBeenCalledTimes(1);
   expect(list.mock.calls.length).toBeGreaterThanOrEqual(2);
+});
+
+it('chặn thu tiền tại quầy khi gói có giao dịch RECONCILIATION_REQUIRED hoặc canPayOffline=false', async () => {
+  enabled.offline = true;
+  vi.spyOn(paymentsApi, 'listCounterSubscriptions').mockResolvedValue([awaitingPayment]);
+  const send = vi.spyOn(paymentsApi, 'recordCounterPayment');
+  vi.spyOn(paymentsApi, 'getCounterMember').mockResolvedValue({
+    id: 4,
+    fullName: 'Hội viên A',
+    email: 'member@example.test',
+    accountStatus: AccountStatus.ACTIVE,
+  });
+  vi.spyOn(paymentsApi, 'listCounterMemberPayments').mockResolvedValue([
+    {
+      id: 91,
+      subscriptionId: 31,
+      memberId: 4,
+      memberName: 'Hội viên A',
+      amount: 50_000,
+      method: PaymentMethod.ONLINE,
+      status: PaymentStatus.RECONCILIATION_REQUIRED,
+      provider: 'PAYOS',
+      transactionReference: 'PAYOS-91',
+      checkoutUrl: null,
+      paidAt: null,
+      createdAt: '2026-12-10T01:00:00Z',
+      expiresAt: null,
+      cancelledAt: '2026-12-10T01:02:00Z',
+      failureReason: 'Late webhook received after cancel',
+      canRetryOnline: false,
+      canPayOffline: false,
+    },
+  ]);
+
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <CounterPaymentPanel viewerId={8} handoff={handoff} />
+    </QueryClientProvider>,
+  );
+
+  expect(
+    await screen.findByText(/Không thu tiền tại quầy — cần chuyển Quản lý đối soát \(#91\)/),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/Tuyệt đối không thu thêm tiền mặt\/chuyển khoản/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Xác nhận đã thu tiền' })).toBeDisabled();
+  fireEvent.submit(screen.getByRole('form', { name: 'Ghi nhận tại quầy' }));
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('cho phép thu tiền tại quầy khi giao dịch online FAILED có canPayOffline=true', async () => {
+  enabled.offline = true;
+  vi.spyOn(paymentsApi, 'listCounterSubscriptions').mockResolvedValue([awaitingPayment]);
+  vi.spyOn(paymentsApi, 'getCounterMember').mockResolvedValue({
+    id: 4,
+    fullName: 'Hội viên A',
+    email: 'member@example.test',
+    accountStatus: AccountStatus.ACTIVE,
+  });
+  vi.spyOn(paymentsApi, 'listCounterMemberPayments').mockResolvedValue([
+    {
+      id: 92,
+      subscriptionId: 31,
+      memberId: 4,
+      memberName: 'Hội viên A',
+      amount: 50_000,
+      method: PaymentMethod.ONLINE,
+      status: PaymentStatus.FAILED,
+      provider: 'PAYOS',
+      transactionReference: 'PAYOS-92',
+      checkoutUrl: null,
+      paidAt: null,
+      createdAt: '2026-12-10T01:00:00Z',
+      expiresAt: null,
+      cancelledAt: '2026-12-10T01:02:00Z',
+      failureReason: 'Cancelled on PayOS',
+      canRetryOnline: true,
+      canPayOffline: true,
+    },
+  ]);
+  const send = vi.spyOn(paymentsApi, 'recordCounterPayment').mockResolvedValue({
+    id: 93,
+    subscriptionId: 31,
+    memberId: 4,
+    memberName: 'Hội viên A',
+    amount: 50_000,
+    method: PaymentMethod.CASH,
+    status: PaymentStatus.PAID,
+    provider: null,
+    transactionReference: null,
+    checkoutUrl: null,
+    paidAt: '2026-12-10T01:05:00Z',
+    createdAt: '2026-12-10T01:05:00Z',
+    expiresAt: null,
+    cancelledAt: null,
+    failureReason: null,
+  });
+
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <CounterPaymentPanel viewerId={8} handoff={handoff} />
+    </QueryClientProvider>,
+  );
+
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Xác nhận số tiền (VND)'), '50000');
+  await user.click(screen.getByRole('button', { name: 'Xác nhận đã thu tiền' }));
+  expect(await screen.findByText(/Đã ghi nhận giao dịch #93/)).toBeInTheDocument();
+  expect(send).toHaveBeenCalledTimes(1);
 });

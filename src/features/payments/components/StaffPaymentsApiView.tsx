@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
-import { PaymentMethod, PaymentStatus } from '@/shared/constants/enums';
+import { PaymentMethod, PaymentStatus, UserRole } from '@/shared/constants/enums';
 import { formatCurrencyVND, formatDateTimeVN } from '@/shared/utils/format';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
@@ -26,12 +26,15 @@ const columns = ['Mã', 'Thành viên', 'Số tiền', 'Phương thức', 'Trạ
 
 export function StaffPaymentsApiView({
   viewerId,
+  viewerRole = UserRole.MANAGER,
   counterPanel,
 }: {
   viewerId: number;
+  viewerRole?: UserRole;
   counterPanel?: ReactNode;
 }) {
   const [filters, setFilters] = useState<StaffPaymentFilters>({});
+  const [filterError, setFilterError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -49,6 +52,7 @@ export function StaffPaymentsApiView({
 
   function applyFilters(nextFilters: StaffPaymentFilters) {
     setFilters(nextFilters);
+    setFilterError(null);
     changePage(0);
     setExportError(null);
   }
@@ -67,8 +71,19 @@ export function StaffPaymentsApiView({
     const parsedMemberId = rawMemberId ? Number(rawMemberId) : NaN;
     const memberId =
       Number.isSafeInteger(parsedMemberId) && parsedMemberId > 0 ? parsedMemberId : undefined;
-    const date = String(values.get('date') ?? '');
-    applyFilters({ status, method, date: date || undefined, memberId });
+    const fromDate = String(values.get('fromDate') ?? '').trim();
+    const toDate = String(values.get('toDate') ?? '').trim();
+    if (fromDate && toDate && fromDate > toDate) {
+      setFilterError('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+      return;
+    }
+    applyFilters({
+      status,
+      method,
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+      memberId,
+    });
   }
 
   function selectPayment(id: number) {
@@ -105,8 +120,12 @@ export function StaffPaymentsApiView({
         className="grid grid-cols-2 items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex sm:flex-wrap"
       >
         <label className="text-xs font-medium text-slate-700">
-          Ngày tạo
-          <input type="date" name="date" max="9999-12-31" className={fieldClass} />
+          Từ ngày
+          <input type="date" name="fromDate" max="9999-12-31" className={fieldClass} />
+        </label>
+        <label className="text-xs font-medium text-slate-700">
+          Đến ngày
+          <input type="date" name="toDate" max="9999-12-31" className={fieldClass} />
         </label>
         <label className="text-xs font-medium text-slate-700">
           Trạng thái
@@ -157,6 +176,14 @@ export function StaffPaymentsApiView({
           {isExporting ? 'Đang xuất Excel…' : 'Xuất Excel'}
         </button>
       </form>
+      {filterError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+        >
+          {filterError}
+        </p>
+      )}
       {exportError && <PaymentErrorState error={exportError} />}
 
       <div className="grid min-w-0 items-start gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_320px]">
@@ -297,7 +324,12 @@ export function StaffPaymentsApiView({
           {selectedId === null ? (
             <p className="text-sm text-slate-600">Chọn một mã giao dịch trong bảng.</p>
           ) : (
-            <StaffPaymentDetails key={selectedId} viewerId={viewerId} paymentId={selectedId} />
+            <StaffPaymentDetails
+              key={selectedId}
+              viewerId={viewerId}
+              viewerRole={viewerRole}
+              paymentId={selectedId}
+            />
           )}
         </aside>
       </div>

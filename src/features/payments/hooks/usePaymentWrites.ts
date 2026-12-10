@@ -26,7 +26,13 @@ export function useCounterMembers(
     enabled: member.isSuccess,
     retry: false,
   });
-  return { lookup, member, subscriptions };
+  const memberPayments = useQuery({
+    queryKey: ['payments', 'counter', viewerId, 'member-payments', memberId],
+    queryFn: ({ signal }) => paymentsApi.listCounterMemberPayments(memberId ?? 0, signal),
+    enabled: member.isSuccess,
+    retry: false,
+  });
+  return { lookup, member, subscriptions, memberPayments };
 }
 
 export function useCounterPayment() {

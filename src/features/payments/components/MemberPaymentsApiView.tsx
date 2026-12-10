@@ -1,6 +1,11 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import {
+  PaymentMethod,
+  PaymentStatus,
+  SubscriptionStatus,
+  UserRole,
+} from '@/shared/constants/enums';
 import { paymentCheckoutPath, paymentSubscriptionCheckoutPath } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { cn } from '@/shared/utils/cn';
@@ -13,10 +18,14 @@ import {
   usePaymentInvoice,
   useRealPaymentDetail,
 } from '@/features/payments/hooks/usePayments';
-import { SUBSCRIPTION_STATUS_META } from '@/features/payments/paymentStatus';
+import {
+  getReconciliationGuidance,
+  SUBSCRIPTION_STATUS_META,
+} from '@/features/payments/paymentStatus';
 import {
   detectOnlineGateway,
   findBlockingFailedOnlinePayment,
+  findReconciliationPayment,
   getRealPaymentMethodLabel,
 } from '@/features/payments/payosCheckout';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
@@ -60,6 +69,15 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
               p.method === PaymentMethod.ONLINE,
           )
         : undefined,
+    [payments, pendingSubscription],
+  );
+  const pendingSubReconciliation = useMemo(
+    () =>
+      pendingSubscription
+        ? findReconciliationPayment(
+            payments.filter((p) => p.subscriptionId === pendingSubscription.id),
+          )
+        : null,
     [payments, pendingSubscription],
   );
   const pendingSubBlockingFailedOnline = useMemo(
@@ -160,6 +178,19 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
                 className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               >
                 Xem giao dịch #{pendingSubOnlinePayment.id}
+              </button>
+            </div>
+          ) : pendingSubReconciliation ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
+                Cần đối soát giao dịch #{pendingSubReconciliation.id} — không thanh toán lại
+              </span>
+              <button
+                type="button"
+                onClick={() => selectPayment(pendingSubReconciliation.id)}
+                className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                Xem giao dịch #{pendingSubReconciliation.id}
               </button>
             </div>
           ) : pendingSubBlockingFailedOnline ? (
@@ -473,6 +504,31 @@ function MemberPaymentDetailPanel({
             )}
             {detail.failureReason && <DetailRow label="Lý do" value={detail.failureReason} />}
           </dl>
+
+          {detail.status === PaymentStatus.RECONCILIATION_REQUIRED && (
+            <div
+              role="alert"
+              className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"
+            >
+              <p className="font-semibold">{getReconciliationGuidance(UserRole.MEMBER).title}</p>
+              <p className="leading-relaxed text-amber-900">
+                {getReconciliationGuidance(UserRole.MEMBER).body}
+              </p>
+            </div>
+          )}
+
+          {detail.status === PaymentStatus.FAILED &&
+            detail.method === PaymentMethod.ONLINE &&
+            detail.canRetryOnline === true &&
+            linkedSubscription?.status === SubscriptionStatus.PENDING_PAYMENT && (
+              <Link
+                to={paymentSubscriptionCheckoutPath(detail.subscriptionId)}
+                state={{ from: 'payments', subscription: linkedSubscription }}
+                className="inline-flex w-full items-center justify-center rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                Tạo link thanh toán PayOS mới
+              </Link>
+            )}
 
           {detail.status === PaymentStatus.PENDING &&
             (detail.method === PaymentMethod.ONLINE ? (
