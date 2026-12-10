@@ -4,6 +4,7 @@ import {
   Bot,
   CalendarDays,
   CheckSquare,
+  CalendarCheck,
   ClipboardList,
   CreditCard,
   Dumbbell,
@@ -77,6 +78,13 @@ export const NAV_ITEMS: NavItem[] = [
     to: ROUTES.SCHEDULE,
     icon: CalendarDays,
     roles: ALL_ROLES,
+    section: 'Must-have (Flow 1–3)',
+  },
+  {
+    label: 'Đặt chỗ',
+    to: ROUTES.BOOKINGS,
+    icon: CalendarCheck,
+    roles: [UserRole.MEMBER, UserRole.RECEPTIONIST],
     section: 'Must-have (Flow 1–3)',
   },
   // Flow 3
