@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ClassSessionStatus } from '@/shared/constants/enums';
 import { httpClient } from '@/shared/api/httpClient';
+import { toDateKeyVN } from '@/shared/utils/format';
 import { classesApi } from '@/features/classes/api/classesApi';
 
 vi.hoisted(() => {
@@ -196,5 +198,49 @@ describe('classesApi (Real API mode)', () => {
 
     await classesApi.deleteSportClass(30);
     expect(deleteSpy).toHaveBeenCalledWith('/api/v1/sport-classes/30');
+  });
+
+  it('gọi GET /api/v1/class-sessions để kiểm tra buổi học tương lai và lọc bỏ buổi đã qua', async () => {
+    const getSpy = vi.spyOn(httpClient, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        message: 'OK',
+        data: [
+          {
+            id: 1001,
+            sportClassId: 30,
+            sessionDate: '2099-05-01',
+            startTime: '08:00:00',
+            endTime: '09:00:00',
+            capacity: 20,
+            currentBookings: 5,
+            status: ClassSessionStatus.SCHEDULED,
+          },
+          {
+            id: 1002,
+            sportClassId: 30,
+            sessionDate: '2020-01-01',
+            startTime: '08:00:00',
+            endTime: '09:00:00',
+            capacity: 20,
+            currentBookings: 12,
+            status: ClassSessionStatus.SCHEDULED,
+          },
+        ],
+      },
+    });
+
+    const upcoming = await classesApi.listFutureScheduledSessions(30);
+
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/class-sessions', {
+      params: {
+        sportClassId: 30,
+        startDate: toDateKeyVN(),
+        status: ClassSessionStatus.SCHEDULED,
+      },
+    });
+    expect(upcoming).toHaveLength(1);
+    expect(upcoming[0].id).toBe(1001);
+    expect(upcoming[0].currentBookings).toBe(5);
   });
 });

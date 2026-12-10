@@ -1,4 +1,4 @@
-import type { UserRole } from '@/shared/constants/enums';
+import type { ClassSessionStatus, UserRole } from '@/shared/constants/enums';
 
 export interface Discipline {
   id: number;
@@ -55,6 +55,17 @@ export interface SportClassPayload {
 export interface SportClassListParams {
   disciplineId?: number;
   activeOnly?: boolean;
+}
+
+export interface FutureClassSessionSummary {
+  id: number;
+  sportClassId: number;
+  sessionDate: string;
+  startTime: string;
+  endTime: string;
+  capacity: number;
+  currentBookings: number;
+  status: ClassSessionStatus;
 }
 
 export type ActiveFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';

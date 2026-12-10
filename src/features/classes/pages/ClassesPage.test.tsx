@@ -65,6 +65,34 @@ describe('ClassesPage', () => {
     expect(screen.getByText(/Đã tạo lớp học mới "Yoga Trị Liệu Cột Sống"/i)).toBeInTheDocument();
   });
 
+  it('prevents MANAGER from reducing maxCapacity below booked count of upcoming sessions', async () => {
+    renderClassesPage(MANAGER_VIEWER);
+
+    expect(await screen.findByText('Hatha Yoga Cơ Bản')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa lớp học Hatha Yoga Cơ Bản/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    // Chờ load thông tin 6 học viên đã đặt ở buổi tương lai
+    expect(await within(dialog).findByRole('note')).toHaveTextContent(/6 học viên đã đặt chỗ/i);
+
+    fireEvent.change(within(dialog).getByLabelText(/Sĩ số tối đa/i), {
+      target: { value: '2' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu thay đổi/i }));
+
+    expect(
+      await within(dialog).findByText(/Sĩ số tối đa không được thấp hơn 6/i),
+    ).toBeInTheDocument();
+
+    // Lưu hợp lệ với sức chứa >= 6
+    fireEvent.change(within(dialog).getByLabelText(/Sĩ số tối đa/i), {
+      target: { value: '15' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu thay đổi/i }));
+
+    expect(await screen.findByText(/Đã cập nhật lớp học "Hatha Yoga Cơ Bản"/i)).toBeInTheDocument();
+  });
+
   it('allows MANAGER to switch to Disciplines tab, create a discipline, and surfaces 409 duplicates', async () => {
     renderClassesPage(MANAGER_VIEWER);
 

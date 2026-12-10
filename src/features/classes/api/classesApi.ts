@@ -1,8 +1,12 @@
+import { ClassSessionStatus } from '@/shared/constants/enums';
 import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
 import type { ApiResponse } from '@/shared/types/api';
+import { toDateKeyVN } from '@/shared/utils/format';
+import { isUpcomingSessionVN } from '@/features/classes/constants';
 import type {
   Discipline,
   DisciplinePayload,
+  FutureClassSessionSummary,
   Room,
   RoomPayload,
   SportClass,
@@ -20,6 +24,7 @@ import {
   mockGetRoom,
   mockGetSportClass,
   mockListDisciplines,
+  mockListFutureScheduledSessions,
   mockListRooms,
   mockListSportClasses,
   mockUpdateDiscipline,
@@ -30,6 +35,7 @@ import {
 const DISCIPLINES_BASE_PATH = '/api/v1/disciplines';
 const ROOMS_BASE_PATH = '/api/v1/rooms';
 const SPORT_CLASSES_BASE_PATH = '/api/v1/sport-classes';
+const CLASS_SESSIONS_BASE_PATH = '/api/v1/class-sessions';
 
 function normalizeDescription(value: string | null | undefined): string | null {
   if (value == null) return null;
@@ -226,5 +232,24 @@ export const classesApi = {
       return;
     }
     await httpClient.delete<ApiResponse<null>>(`${SPORT_CLASSES_BASE_PATH}/${id}`);
+  },
+
+  async listFutureScheduledSessions(sportClassId: number): Promise<FutureClassSessionSummary[]> {
+    if (USE_MOCK_API) {
+      return unwrapApiResponse(await mockListFutureScheduledSessions(sportClassId));
+    }
+    const { data } = await httpClient.get<ApiResponse<FutureClassSessionSummary[]>>(
+      CLASS_SESSIONS_BASE_PATH,
+      {
+        params: {
+          sportClassId,
+          startDate: toDateKeyVN(),
+          status: ClassSessionStatus.SCHEDULED,
+        },
+      },
+    );
+    return unwrapApiResponse(data).filter((session) =>
+      isUpcomingSessionVN(session.sessionDate, session.startTime),
+    );
   },
 };

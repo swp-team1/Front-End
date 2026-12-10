@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ClassSessionStatus } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { classesApi } from '@/features/classes/api/classesApi';
-import { resetClassesMockStore } from '@/mocks/classesMock';
+import {
+  getMockFutureSessionsForClass,
+  registerMockSessionProvider,
+  resetClassesMockStore,
+  subscribeMockClassChanges,
+  type MockClassChangeEvent,
+} from '@/mocks/classesMock';
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_USE_MOCK', 'true');
@@ -107,5 +114,66 @@ describe('classesApi (mock mode)', () => {
     const yogaClasses = await classesApi.listSportClasses({ disciplineId: 1 });
     expect(yogaClasses.length).toBeGreaterThan(0);
     expect(yogaClasses.every((c) => c.disciplineName === 'Yoga & Pilates Nâng Cao')).toBe(true);
+  });
+
+  it('rejects lowering maxCapacity below existing future session bookings and syncs future capacity', async () => {
+    // Seed class #1 (Hatha Yoga Cơ Bản) has an upcoming session with 6 bookings
+    await expect(
+      classesApi.updateSportClass(1, {
+        name: 'Hatha Yoga Cơ Bản',
+        disciplineId: 1,
+        maxCapacity: 4,
+        isActive: true,
+      }),
+    ).rejects.toMatchObject({ code: 409 });
+
+    const events: MockClassChangeEvent[] = [];
+    const unsubscribe = subscribeMockClassChanges((event) => events.push(event));
+
+    const updated = await classesApi.updateSportClass(1, {
+      name: 'Hatha Yoga Cơ Bản',
+      disciplineId: 1,
+      maxCapacity: 15,
+      isActive: true,
+    });
+    unsubscribe();
+
+    expect(updated.maxCapacity).toBe(15);
+    const futureSessions = getMockFutureSessionsForClass(1);
+    expect(futureSessions.length).toBeGreaterThan(0);
+    expect(futureSessions.every((session) => session.capacity === 15)).toBe(true);
+    expect(events).toContainEqual({
+      type: 'SPORT_CLASS_CHANGED',
+      sportClassId: 1,
+      maxCapacity: 15,
+    });
+  });
+
+  it('uses an external session provider from Schedule/Booking mock when registered', async () => {
+    registerMockSessionProvider((sportClassId) =>
+      sportClassId === 2
+        ? [
+            {
+              id: 7777,
+              sportClassId: 2,
+              sessionDate: '2099-01-15',
+              startTime: '09:00:00',
+              endTime: '10:00:00',
+              capacity: 15,
+              currentBookings: 9,
+              status: ClassSessionStatus.SCHEDULED,
+            },
+          ]
+        : [],
+    );
+
+    await expect(
+      classesApi.updateSportClass(2, {
+        name: 'Pilates Core & Sức Bền',
+        disciplineId: 1,
+        maxCapacity: 5,
+        isActive: true,
+      }),
+    ).rejects.toMatchObject({ code: 409 });
   });
 });

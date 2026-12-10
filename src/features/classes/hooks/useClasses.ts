@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { classesApi } from '@/features/classes/api/classesApi';
 import {
+  BOOKING_QUERY_ROOT,
   CLASSES_QUERY_KEYS,
   DISCIPLINES_QUERY_ROOT,
   ROOMS_QUERY_ROOT,
+  SCHEDULE_QUERY_ROOT,
   SPORT_CLASSES_QUERY_ROOT,
 } from '@/features/classes/constants';
 import type {
@@ -30,6 +32,8 @@ export function useCreateDiscipline() {
     mutationFn: (payload: DisciplinePayload) => classesApi.createDiscipline(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: DISCIPLINES_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_ROOT });
     },
   });
 }
@@ -42,6 +46,8 @@ export function useUpdateDiscipline() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: DISCIPLINES_QUERY_ROOT });
       void queryClient.invalidateQueries({ queryKey: SPORT_CLASSES_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_ROOT });
     },
   });
 }
@@ -53,6 +59,8 @@ export function useDeleteDiscipline() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: DISCIPLINES_QUERY_ROOT });
       void queryClient.invalidateQueries({ queryKey: SPORT_CLASSES_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_ROOT });
     },
   });
 }
@@ -74,6 +82,8 @@ export function useCreateRoom() {
     mutationFn: (payload: RoomPayload) => classesApi.createRoom(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_ROOT });
     },
   });
 }
@@ -85,6 +95,8 @@ export function useUpdateRoom() {
       classesApi.updateRoom(id, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_ROOT });
     },
   });
 }
@@ -95,6 +107,8 @@ export function useDeleteRoom() {
     mutationFn: (id: number) => classesApi.deleteRoom(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_ROOT });
     },
   });
 }
@@ -110,12 +124,24 @@ export function useSportClasses(params?: SportClassListParams) {
   });
 }
 
+export function useFutureScheduledSessions(sportClassId: number | null) {
+  return useQuery({
+    queryKey: CLASSES_QUERY_KEYS.futureSessions(sportClassId ?? -1),
+    queryFn: () => classesApi.listFutureScheduledSessions(sportClassId!),
+    enabled: sportClassId !== null,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 export function useCreateSportClass() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: SportClassPayload) => classesApi.createSportClass(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: SPORT_CLASSES_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_ROOT });
     },
   });
 }
@@ -127,6 +153,8 @@ export function useUpdateSportClass() {
       classesApi.updateSportClass(id, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: SPORT_CLASSES_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_ROOT });
     },
   });
 }
@@ -137,6 +165,8 @@ export function useDeleteSportClass() {
     mutationFn: (id: number) => classesApi.deleteSportClass(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: SPORT_CLASSES_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: SCHEDULE_QUERY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: BOOKING_QUERY_ROOT });
     },
   });
 }

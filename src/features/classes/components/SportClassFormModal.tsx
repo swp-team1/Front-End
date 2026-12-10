@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AlertTriangle, Loader2, X } from 'lucide-react';
+import { AlertTriangle, Info, Loader2, X } from 'lucide-react';
 import { ApiClientError } from '@/shared/types/api';
+import { useFutureScheduledSessions } from '@/features/classes/hooks/useClasses';
 import type { Discipline, SportClass, SportClassPayload } from '@/features/classes/types';
 
 const sportClassFormSchema = z.object({
@@ -79,6 +80,24 @@ export function SportClassFormModal({
   const currentDisciplineIsActive =
     editingClass !== null && activeDisciplines.some((d) => d.id === editingClass.disciplineId);
 
+  const futureSessionsQuery = useFutureScheduledSessions(
+    open && editingClass ? editingClass.id : null,
+  );
+  const futureSessions = useMemo(
+    () => futureSessionsQuery.data ?? [],
+    [futureSessionsQuery.data],
+  );
+  const maxFutureBookedCount = useMemo(
+    () =>
+      futureSessions.reduce(
+        (highest, session) => Math.max(highest, session.currentBookings),
+        0,
+      ),
+    [futureSessions],
+  );
+  const isCheckingFutureBookings =
+    open && editingClass !== null && futureSessionsQuery.isLoading;
+
   useEffect(() => {
     if (!open) return;
     setServerError(null);
@@ -108,11 +127,20 @@ export function SportClassFormModal({
 
   const handleFormSubmit = handleSubmit(async (values) => {
     setServerError(null);
+    const parsedCapacity = Number(values.maxCapacity);
+    if (isEditMode && maxFutureBookedCount > 0 && parsedCapacity < maxFutureBookedCount) {
+      setError('maxCapacity', {
+        type: 'manual',
+        message: `Sĩ số tối đa không được thấp hơn ${maxFutureBookedCount} (số học viên đã đặt ở buổi học sắp tới).`,
+      });
+      return;
+    }
+
     try {
       await onSubmit({
         name: values.name.trim(),
         disciplineId: Number(values.disciplineId),
-        maxCapacity: Number(values.maxCapacity),
+        maxCapacity: parsedCapacity,
         description: values.description?.trim() ? values.description.trim() : null,
         isActive: values.isActive,
       });
@@ -130,14 +158,25 @@ export function SportClassFormModal({
             }
           }
         }
-        if (
-          !mappedField &&
-          error.code === 400 &&
-          error.message.toLowerCase().includes('discipline')
-        ) {
+        const normalizedMsg = error.message.toLowerCase();
+        if (!mappedField && error.code === 400 && normalizedMsg.includes('discipline')) {
           setError('disciplineId', {
             type: 'server',
             message: 'Bộ môn được chọn không tồn tại hoặc đang tạm ngưng hoạt động.',
+          });
+          mappedField = true;
+        }
+        if (
+          !mappedField &&
+          (error.code === 400 || error.code === 409) &&
+          (normalizedMsg.includes('capacity') ||
+            normalizedMsg.includes('booking') ||
+            normalizedMsg.includes('sĩ số') ||
+            normalizedMsg.includes('đặt chỗ'))
+        ) {
+          setError('maxCapacity', {
+            type: 'server',
+            message: error.message,
           });
           mappedField = true;
         }
@@ -261,7 +300,7 @@ export function SportClassFormModal({
               <input
                 id="sport-class-capacity"
                 type="number"
-                min={1}
+                min={isEditMode ? Math.max(1, maxFutureBookedCount) : 1}
                 step={1}
                 placeholder="Ví dụ: 20"
                 {...register('maxCapacity')}
@@ -274,6 +313,28 @@ export function SportClassFormModal({
               )}
             </div>
           </div>
+
+          {isEditMode && isCheckingFutureBookings && (
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+              <span>Đang kiểm tra số học viên đã đặt ở các buổi học tương lai...</span>
+            </div>
+          )}
+
+          {isEditMode && !isCheckingFutureBookings && maxFutureBookedCount > 0 && (
+            <div
+              role="note"
+              className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50/80 px-3.5 py-2.5 text-xs text-sky-900"
+            >
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+              <span>
+                Lớp hiện có <strong>{futureSessions.length}</strong> buổi học sắp tới (nhiều nhất{' '}
+                <strong>{maxFutureBookedCount}</strong> học viên đã đặt chỗ). Sĩ số tối đa không thể
+                thấp hơn <strong>{maxFutureBookedCount}</strong> để giữ tính nhất quán với booking
+                hiện có.
+              </span>
+            </div>
+          )}
 
           {isEditMode && !currentDisciplineIsActive && (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
@@ -329,11 +390,17 @@ export function SportClassFormModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || noActiveDisciplines}
+              disabled={isSubmitting || noActiveDisciplines || isCheckingFutureBookings}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEditMode ? 'Lưu thay đổi' : 'Tạo lớp học'}
+              {(isSubmitting || isCheckingFutureBookings) && (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              )}
+              {isCheckingFutureBookings
+                ? 'Đang kiểm tra...'
+                : isEditMode
+                  ? 'Lưu thay đổi'
+                  : 'Tạo lớp học'}
             </button>
           </div>
         </form>
