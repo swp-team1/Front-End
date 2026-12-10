@@ -1,4 +1,4 @@
-import { type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet, Printer } from 'lucide-react';
 import { PaymentStatus, type PaymentMethod } from '@/shared/constants/enums';
 import { formatCurrencyVND, formatDateTimeVN, toDateKeyVN } from '@/shared/utils/format';
@@ -25,7 +25,7 @@ const selectClass =
   'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700';
 
 /** Màn "Thanh toán & Giao dịch" cho Manager và Lễ tân (theo bố cục Figma). */
-export function TransactionsView() {
+export function TransactionsView({ counterPanel }: { counterPanel?: ReactNode }) {
   const [date, setDate] = useState(() => toDateKeyVN()); // mặc định: hôm nay
   const [method, setMethod] = useState<PaymentMethod | ''>('');
   const [status, setStatus] = useState<PaymentDisplayState | ''>('');
@@ -65,6 +65,7 @@ export function TransactionsView() {
       </div>
 
       <MockDataNotice />
+      {counterPanel}
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <label className="space-y-1 text-xs font-medium text-slate-600">

@@ -5,13 +5,19 @@ import { PaymentMethod, PaymentStatus } from '@/shared/constants/enums';
 import { ApiClientError, type ApiResponse } from '@/shared/types/api';
 import { toDateKeyVN } from '@/shared/utils/format';
 import { getPaymentDisplayState } from '@/features/payments/paymentStatus';
+import { settleCounterSubscriptionMock } from '@/mocks/membershipsMock';
 import {
+  type CounterMember,
+  type MemberPaymentRecord,
   MockPaymentUiState,
+  type OfflinePaymentRequestDto,
   type PaymentCheckoutInfo,
   type PaymentItem,
   type PaymentListQuery,
   type SubscriptionResponseDto,
 } from '@/features/payments/types';
+
+export { mockListSubscriptionsForMember, mockSearchMembers } from '@/mocks/membershipsMock';
 
 const MINUTE = 60 * 1000;
 const CHECKOUT_TTL_MINUTES = 15; // BR16: link PayOS hết hạn sau 15 phút
@@ -51,8 +57,10 @@ interface MockSubscriptionInfo {
 
 let mockPayments: PaymentItem[] = [];
 let mockSubscriptions = new Map<number, MockSubscriptionInfo>();
+const counterReplay = new Map<string, MemberPaymentRecord>();
 
 function seed() {
+  counterReplay.clear();
   const today = toDateKeyVN();
   mockPayments = [
     {
@@ -176,6 +184,74 @@ function seed() {
     [501, { durationDays: 90, startDate: today, endDate: addDays(today, 89) }],
     [504, { durationDays: 90, startDate: today, endDate: addDays(today, 89) }],
   ]);
+}
+
+export async function mockRecordCounterPayment(
+  request: OfflinePaymentRequestDto,
+  member: CounterMember,
+  amount: number,
+): Promise<ApiResponse<MemberPaymentRecord>> {
+  await delay();
+  const replay = counterReplay.get(request.idempotencyKey);
+  if (replay) {
+    if (
+      replay.memberId !== member.id ||
+      replay.subscriptionId !== request.subscriptionId ||
+      replay.method !== request.paymentMethod ||
+      replay.amount !== amount
+    ) {
+      throw new ApiClientError(409, 'Mã ghi nhận đã được dùng cho một giao dịch khác.');
+    }
+    return { code: 200, message: 'Đã ghi nhận', data: replay };
+  }
+  const all = currentPayments();
+  if (
+    all.some(
+      (payment) =>
+        payment.subscriptionId === request.subscriptionId &&
+        (payment.status === PaymentStatus.PAID || payment.status === PaymentStatus.PENDING),
+    )
+  ) {
+    throw new ApiClientError(409, 'Gói đã có giao dịch chờ thanh toán hoặc đã thanh toán.');
+  }
+  const subscription = settleCounterSubscriptionMock(member.id, request.subscriptionId, amount);
+  const id = all.reduce((max, item) => Math.max(max, item.id), 9000) + 1;
+  const now = new Date().toISOString();
+  const payment: MemberPaymentRecord = {
+    id,
+    subscriptionId: subscription.id,
+    memberId: member.id,
+    memberName: member.fullName,
+    amount,
+    method: request.paymentMethod,
+    status: PaymentStatus.PAID,
+    provider: null,
+    transactionReference: null,
+    checkoutUrl: null,
+    paidAt: now,
+    createdAt: now,
+    expiresAt: null,
+    cancelledAt: null,
+    failureReason: null,
+  };
+  mockPayments.unshift({
+    id,
+    subscriptionId: subscription.id,
+    memberId: member.id,
+    memberName: member.fullName,
+    memberEmail: member.email,
+    packageName: subscription.membershipPackageName,
+    amount,
+    method: request.paymentMethod,
+    status: PaymentStatus.PAID,
+    paidAt: now,
+    createdAt: now,
+    transactionReference: null,
+    orderCode: null,
+    receivedByName: 'Lễ tân (mock)',
+  });
+  counterReplay.set(request.idempotencyKey, payment);
+  return { code: 201, message: 'Đã ghi nhận', data: payment };
 }
 
 seed();
@@ -351,6 +427,41 @@ export async function mockCancelPayment(
     mockUiState: MockPaymentUiState.CANCELLED,
   });
   return { code: 200, message: 'Payment cancelled', data: updated };
+}
+
+export async function mockRetryCheckout(
+  paymentId: number,
+  memberId: number,
+): Promise<ApiResponse<PaymentItem>> {
+  await delay();
+  const previous = findOwnOnlinePayment(paymentId, memberId);
+  if (
+    previous.mockUiState !== MockPaymentUiState.EXPIRED &&
+    previous.mockUiState !== MockPaymentUiState.CANCELLED
+  ) {
+    throw new ApiClientError(409, 'Chỉ thử lại phiên mô phỏng đã hủy hoặc hết hạn.');
+  }
+  const all = currentPayments();
+  const related = all.filter((item) => item.subscriptionId === previous.subscriptionId);
+  if (related.some((item) => item.status === PaymentStatus.PAID)) {
+    throw new ApiClientError(409, 'Gói đã được thanh toán.');
+  }
+  const pending = related.find((item) => item.status === PaymentStatus.PENDING);
+  if (pending) return { code: 200, message: 'Phiên đang chờ', data: pending };
+
+  const id = all.reduce((max, item) => Math.max(max, item.id), 9000) + 1;
+  const payment: PaymentItem = {
+    ...previous,
+    id,
+    orderCode: String(id),
+    status: PaymentStatus.PENDING,
+    mockUiState: undefined,
+    createdAt: new Date().toISOString(),
+    paidAt: null,
+    transactionReference: null,
+  };
+  mockPayments.unshift(payment);
+  return { code: 201, message: 'Đã tạo phiên mô phỏng', data: payment };
 }
 
 // Giả lập PayOS gọi webhook báo đã nhận tiền (ở BE thật chỉ webhook có chữ ký hợp lệ mới đổi sang PAID)

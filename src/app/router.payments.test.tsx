@@ -22,7 +22,7 @@ function AppRoutes() {
   return useRoutes(router.routes);
 }
 
-function renderAt(path: string, role?: UserRole) {
+function renderAt(entry: string | { pathname: string; state?: unknown }, role?: UserRole) {
   if (role) {
     useAuthStore.getState().setSession({
       accessToken: 'access-fixture',
@@ -40,9 +40,9 @@ function renderAt(path: string, role?: UserRole) {
   }
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  render(
+  return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[entry]}>
         <AppRoutes />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -179,5 +179,43 @@ describe('các route thanh toán ở chế độ API thật', () => {
   it('yêu cầu đăng nhập trước khi truy cập checkout', async () => {
     renderAt('/payments/checkout/9001');
     expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument();
+  });
+
+  it('BR29: Manager không bao giờ thấy form thu tiền tại quầy kể cả khi nhận handoff, chỉ Lễ tân thấy', async () => {
+    vi.spyOn(paymentsApi, 'listStaffPayments').mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 20,
+      totalElements: 0,
+      totalPages: 0,
+      last: true,
+    });
+    const handoffState = {
+      from: 'memberships',
+      memberId: 4,
+      subscription: { id: 31, price: 500_000, status: 'PENDING_PAYMENT' },
+    };
+
+    const managerView = renderAt(
+      { pathname: ROUTES.PAYMENTS, state: handoffState },
+      UserRole.MANAGER,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Thanh toán & Hóa đơn', level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Thu tại quầy' })).toBeNull();
+    managerView.unmount();
+
+    useAuthStore.getState().clearSession();
+    vi.spyOn(paymentsApi, 'getCounterMember').mockResolvedValue({
+      id: 4,
+      fullName: 'Hội viên A',
+      email: 'member@example.test',
+      accountStatus: AccountStatus.ACTIVE,
+    });
+    vi.spyOn(paymentsApi, 'listCounterSubscriptions').mockResolvedValue([]);
+    vi.spyOn(paymentsApi, 'listCounterMemberPayments').mockResolvedValue([]);
+    renderAt({ pathname: ROUTES.PAYMENTS, state: handoffState }, UserRole.RECEPTIONIST);
+    expect(await screen.findByRole('heading', { name: 'Thu tại quầy' })).toBeInTheDocument();
   });
 });
