@@ -58,3 +58,7 @@ export function paymentResultPath(
 ): string {
   return `${route}?paymentId=${paymentId}`;
 }
+
+export function paymentCounterCollectPath(memberId: number, subscriptionId: number): string {
+  return `${ROUTES.PAYMENTS}?collectMemberId=${memberId}&collectSubscriptionId=${subscriptionId}`;
+}

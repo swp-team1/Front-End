@@ -11,7 +11,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { ROUTES } from '@/shared/constants/routes';
+import { paymentCounterCollectPath } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
 import {
@@ -48,7 +48,11 @@ export function StaffCounterSubscriptionsPanel() {
   const [actionFeedback, setActionFeedback] = useState<{
     tone: 'success' | 'error';
     message: string;
-    subscription?: MemberSubscription;
+    handoff?: {
+      memberId: number;
+      memberName: string;
+      subscription: MemberSubscription;
+    };
   } | null>(null);
   const [busyRenewSubId, setBusyRenewSubId] = useState<number | null>(null);
 
@@ -69,44 +73,56 @@ export function StaffCounterSubscriptionsPanel() {
     (pkg) => String(pkg.id) === selectedPackageId,
   );
 
-  const goToCounterPayments = (subscription: MemberSubscription) => {
-    if (!selectedMember) return;
+  const goToCounterPayments = (
+    member: { id: number; fullName: string },
+    subscription: MemberSubscription,
+  ) => {
     const state: StaffPaymentHandoffState = {
       from: 'memberships',
-      memberId: selectedMember.id,
-      memberName: selectedMember.fullName,
+      memberId: member.id,
+      memberName: member.fullName,
       subscription,
     };
-    navigate(ROUTES.PAYMENTS, { state });
+    navigate(paymentCounterCollectPath(member.id, subscription.id), { state });
   };
 
   const handleSelectMember = (member: MemberLookupOption) => {
+    if (isMutating) return;
     setSelectedMember(member);
     setActionFeedback(null);
   };
 
   const handleCreateForMember = async () => {
-    if (!selectedMember || !selectedPackage) return;
+    const targetMember = selectedMember;
+    if (!targetMember || !selectedPackage || isMutating) return;
     setActionFeedback(null);
 
     if (pendingSubscription) {
       setActionFeedback({
         tone: 'error',
         message: `Học viên đã có gói chờ thanh toán (#${pendingSubscription.id}). Vui lòng xử lý thanh toán gói này trước khi tạo thêm.`,
-        subscription: pendingSubscription,
+        handoff: {
+          memberId: targetMember.id,
+          memberName: targetMember.fullName,
+          subscription: pendingSubscription,
+        },
       });
       return;
     }
 
     try {
       const created = await createForMember.mutateAsync({
-        memberId: selectedMember.id,
+        memberId: targetMember.id,
         payload: { membershipPackageId: selectedPackage.id },
       });
       setActionFeedback({
         tone: 'success',
-        message: `Đã tạo gói "${created.membershipPackageName}" (#${created.id}) chờ thanh toán cho ${selectedMember.fullName}.`,
-        subscription: created,
+        message: `Đã tạo gói "${created.membershipPackageName}" (#${created.id}) chờ thanh toán cho ${targetMember.fullName}.`,
+        handoff: {
+          memberId: targetMember.id,
+          memberName: targetMember.fullName,
+          subscription: created,
+        },
       });
     } catch (error) {
       if (error instanceof ApiClientError && error.code === 409) {
@@ -123,14 +139,19 @@ export function StaffCounterSubscriptionsPanel() {
   };
 
   const handleRenewForMember = async (subscription: MemberSubscription) => {
-    if (!selectedMember) return;
+    const targetMember = selectedMember;
+    if (!targetMember || isMutating) return;
     setActionFeedback(null);
 
     if (pendingSubscription) {
       setActionFeedback({
         tone: 'error',
         message: `Học viên đang có gói chờ thanh toán (#${pendingSubscription.id}). Không thể tạo thêm lượt gia hạn mới.`,
-        subscription: pendingSubscription,
+        handoff: {
+          memberId: targetMember.id,
+          memberName: targetMember.fullName,
+          subscription: pendingSubscription,
+        },
       });
       return;
     }
@@ -138,13 +159,17 @@ export function StaffCounterSubscriptionsPanel() {
     setBusyRenewSubId(subscription.id);
     try {
       const renewed = await renewForMember.mutateAsync({
-        memberId: selectedMember.id,
+        memberId: targetMember.id,
         subscriptionId: subscription.id,
       });
       setActionFeedback({
         tone: 'success',
-        message: `Đã tạo lượt gia hạn "${renewed.membershipPackageName}" (#${renewed.id}) chờ thanh toán cho ${selectedMember.fullName}.`,
-        subscription: renewed,
+        message: `Đã tạo lượt gia hạn "${renewed.membershipPackageName}" (#${renewed.id}) chờ thanh toán cho ${targetMember.fullName}.`,
+        handoff: {
+          memberId: targetMember.id,
+          memberName: targetMember.fullName,
+          subscription: renewed,
+        },
       });
     } catch (error) {
       if (error instanceof ApiClientError && error.code === 409) {
@@ -177,8 +202,9 @@ export function StaffCounterSubscriptionsPanel() {
               type="search"
               value={memberKeyword}
               onChange={(e) => setMemberKeyword(e.target.value)}
+              disabled={isMutating}
               placeholder="Tìm học viên..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3.5 pl-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3.5 pl-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
             />
           </div>
         </div>
@@ -218,11 +244,12 @@ export function StaffCounterSubscriptionsPanel() {
                 <button
                   key={member.id}
                   type="button"
+                  disabled={isMutating}
                   onClick={() => handleSelectMember(member)}
                   className={
                     isSelected
-                      ? 'flex w-full items-start justify-between gap-2 bg-emerald-50/80 px-4 py-3.5 text-left transition'
-                      : 'flex w-full items-start justify-between gap-2 px-4 py-3.5 text-left transition hover:bg-slate-50'
+                      ? 'flex w-full items-start justify-between gap-2 bg-emerald-50/80 px-4 py-3.5 text-left transition disabled:cursor-not-allowed disabled:opacity-75'
+                      : 'flex w-full items-start justify-between gap-2 px-4 py-3.5 text-left transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50'
                   }
                 >
                   <div className="min-w-0">
@@ -287,22 +314,32 @@ export function StaffCounterSubscriptionsPanel() {
                     >
                       {actionFeedback.message}
                     </p>
-                    {actionFeedback.tone === 'success' && actionFeedback.subscription && (
+                    {actionFeedback.tone === 'success' && actionFeedback.handoff && (
                       <p className="mt-0.5 text-xs text-emerald-800">
-                        Hiệu lực dự kiến: {formatLocalDate(actionFeedback.subscription.startDate)} –{' '}
-                        {formatLocalDate(actionFeedback.subscription.endDate)} · Số tiền:{' '}
-                        {formatCurrencyVND(actionFeedback.subscription.price)}. Học viên cũng có thể
-                        tự thanh toán PayOS trên tài khoản cá nhân.
+                        Hiệu lực dự kiến:{' '}
+                        {formatLocalDate(actionFeedback.handoff.subscription.startDate)} –{' '}
+                        {formatLocalDate(actionFeedback.handoff.subscription.endDate)} · Số tiền:{' '}
+                        {formatCurrencyVND(actionFeedback.handoff.subscription.price)}. Học viên
+                        cũng có thể tự thanh toán PayOS trên tài khoản cá nhân.
                       </p>
                     )}
                   </div>
                 </div>
 
-                {actionFeedback.tone === 'success' && actionFeedback.subscription && (
+                {actionFeedback.tone === 'success' && actionFeedback.handoff && (
                   <button
                     type="button"
-                    onClick={() => goToCounterPayments(actionFeedback.subscription!)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                    disabled={isMutating}
+                    onClick={() =>
+                      goToCounterPayments(
+                        {
+                          id: actionFeedback.handoff!.memberId,
+                          fullName: actionFeedback.handoff!.memberName,
+                        },
+                        actionFeedback.handoff!.subscription,
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-55"
                   >
                     <CreditCard className="h-3.5 w-3.5" />
                     Sang Thanh toán & Hóa đơn
@@ -336,8 +373,9 @@ export function StaffCounterSubscriptionsPanel() {
 
                 <button
                   type="button"
-                  onClick={() => goToCounterPayments(pendingSubscription)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                  disabled={isMutating}
+                  onClick={() => goToCounterPayments(selectedMember, pendingSubscription)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   <CreditCard className="h-3.5 w-3.5" />
                   Xử lý thanh toán (#{pendingSubscription.id})
@@ -482,8 +520,9 @@ export function StaffCounterSubscriptionsPanel() {
                               {sub.id === pendingSubscription?.id ? (
                                 <button
                                   type="button"
-                                  onClick={() => goToCounterPayments(sub)}
-                                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                                  disabled={isMutating}
+                                  onClick={() => goToCounterPayments(selectedMember, sub)}
+                                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-55"
                                 >
                                   <CreditCard className="h-3.5 w-3.5" />
                                   Thanh toán
