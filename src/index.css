@@ -1,12 +1,411 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --font-sans:
-    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display:
+    'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: #d1fae5;
+    color: #064e3b;
+  }
+}
+
+/* ==========================================================================
+   Shared ProgressStepper & Public Homepage Semantic Design Tokens
+   Homepage tokens are scoped to .home-shell so Dashboard & other modules
+   stay completely unaffected.
+   ========================================================================== */
+
+:root {
+  /* Default Light ProgressStepper semantic tokens (used across all modules) */
+  --stepper-completed-bg: #047857;
+  --stepper-completed-fg: #ffffff;
+  --stepper-completed-border: #047857;
+  --stepper-current-bg: #ecfdf5;
+  --stepper-current-fg: #064e3b;
+  --stepper-current-border: #047857;
+  --stepper-upcoming-bg: #ffffff;
+  --stepper-upcoming-fg: #64748b;
+  --stepper-upcoming-border: #cbd5e1;
+  --stepper-error-bg: #fff1f2;
+  --stepper-error-fg: #be123c;
+  --stepper-error-border: #e11d48;
+  --stepper-connector: #e2e8f0;
+  --stepper-connector-completed: #059669;
+  --stepper-connector-error: #fda4af;
+  --stepper-label: #0f172a;
+  --stepper-label-current: #020617;
+  --stepper-label-upcoming: #475569;
+  --stepper-label-error: #9f1239;
+  --stepper-desc: #475569;
+  --stepper-hover-bg: rgba(15, 23, 42, 0.05);
+
+  /* Homepage Light tokens (Default SportCore — untouched when Christmas OFF) */
+  --home-bg: #f8fafc;
+  --home-surface: #ffffff;
+  --home-surface-subtle: #f1f5f9;
+  --home-border: rgba(15, 23, 42, 0.1);
+  --home-border-strong: rgba(15, 23, 42, 0.18);
+  --home-fg: #0f172a;
+  --home-fg-muted: #475569;
+  --home-fg-subtle: #64748b;
+  --home-accent: #047857;
+  --home-accent-hover: #065f46;
+  --home-accent-fg: #ffffff;
+  --home-accent-ink: #047857;
+  --home-accent-soft: #ecfdf5;
+  --home-accent-soft-fg: #065f46;
+
+  /* Selective dark frosted glass language for top nav & key controls */
+  --home-nav-bg: rgba(10, 18, 15, 0.86);
+  --home-nav-border: rgba(255, 255, 255, 0.12);
+  --home-nav-fg: rgba(226, 232, 240, 0.82);
+  --home-nav-fg-hover: #ffffff;
+  --home-nav-hover-bg: rgba(255, 255, 255, 0.08);
+  --home-nav-pill-bg: rgba(255, 255, 255, 0.14);
+  --home-nav-pill-border: rgba(255, 255, 255, 0.24);
+  --home-nav-underline: #34d399;
+
+  /* Footer & CTA tokens */
+  --home-footer-bg: #f8fafc;
+  --home-footer-fg: #0f172a;
+  --home-footer-muted: #475569;
+  --home-footer-subtle: #64748b;
+  --home-footer-border: rgba(15, 23, 42, 0.1);
+
+  --home-cta-bg: #047857;
+  --home-cta-hover: #065f46;
+  --home-cta-ring: transparent;
+  --home-holiday-burgundy: #6e2431;
+  --home-holiday-burgundy-soft: #f3eaec;
+  --home-holiday-gold: #a99674;
+  --home-holiday-line: rgba(169, 150, 116, 0.34);
+  --home-horizon-fill: #e6ebe6;
+  --home-horizon-back: #edf1ec;
+}
+
+/* Homepage Dark tokens (Default SportCore Dark — neutral charcoal-pine) */
+:root[data-home-theme='dark'] .home-shell {
+  --home-bg: #0b100e;
+  --home-surface: #121916;
+  --home-surface-subtle: #1a2420;
+  --home-border: rgba(241, 245, 249, 0.1);
+  --home-border-strong: rgba(241, 245, 249, 0.2);
+  --home-fg: #f3f6f4;
+  --home-fg-muted: #c7d1cc;
+  --home-fg-subtle: #8fa098;
+  --home-accent: #059669;
+  --home-accent-hover: #047857;
+  --home-accent-fg: #ffffff;
+  --home-accent-ink: #34d399;
+  --home-accent-soft: rgba(16, 185, 129, 0.14);
+  --home-accent-soft-fg: #6ee7b7;
+  --home-cta-bg: #059669;
+  --home-cta-hover: #047857;
+  --home-cta-ring: transparent;
+
+  --home-nav-bg: rgba(13, 20, 18, 0.9);
+  --home-nav-border: rgba(255, 255, 255, 0.14);
+  --home-nav-pill-bg: rgba(255, 255, 255, 0.14);
+  --home-nav-pill-border: rgba(255, 255, 255, 0.24);
+  --home-nav-underline: #34d399;
+
+  --home-footer-bg: #0b100e;
+  --home-footer-fg: #f3f6f4;
+  --home-footer-muted: #c7d1cc;
+  --home-footer-subtle: #8fa098;
+  --home-footer-border: rgba(241, 245, 249, 0.1);
+
+  --stepper-completed-bg: #059669;
+  --stepper-completed-fg: #ffffff;
+  --stepper-completed-border: #10b981;
+  --stepper-current-bg: #0d2b22;
+  --stepper-current-fg: #a7f3d0;
+  --stepper-current-border: #34d399;
+  --stepper-upcoming-bg: #18211d;
+  --stepper-upcoming-fg: #9eb0a7;
+  --stepper-upcoming-border: #2e3d36;
+  --stepper-error-bg: #3b1019;
+  --stepper-error-fg: #fecdd3;
+  --stepper-error-border: #fb7185;
+  --stepper-connector: #2a3731;
+  --stepper-connector-completed: #10b981;
+  --stepper-connector-error: rgba(244, 63, 94, 0.65);
+  --stepper-label: #e7eeea;
+  --stepper-label-current: #ffffff;
+  --stepper-label-upcoming: #9eb0a7;
+  --stepper-label-error: #fda4af;
+  --stepper-desc: #b8c6bf;
+  --stepper-hover-bg: rgba(255, 255, 255, 0.06);
+}
+
+/* ==========================================================================
+   Soft Premium Christmas / Winter Sports Club — Light
+   Calm winter alabaster · deep spruce · muted wine burgundy · brushed champagne
+   ========================================================================== */
+:root[data-home-holiday='christmas'] .home-shell {
+  --home-bg: #f1f2ee;
+  --home-surface: #fafaf6;
+  --home-surface-subtle: #e7ebe5;
+  --home-border: rgba(22, 48, 39, 0.11);
+  --home-border-strong: rgba(145, 131, 104, 0.34);
+  --home-fg: #16231e;
+  --home-fg-muted: #42524b;
+  --home-fg-subtle: #5d6d66;
+  --home-accent: #1d4b3c;
+  --home-accent-hover: #163a2e;
+  --home-accent-fg: #faf8f5;
+  --home-accent-ink: #215342;
+  --home-accent-soft: #e6ece7;
+  --home-accent-soft-fg: #23473b;
+  --home-cta-bg: #6e2431;
+  --home-cta-hover: #581c27;
+  --home-cta-ring: rgba(196, 181, 152, 0.32);
+
+  /* Soft deep spruce frosted glass nav with muted brushed champagne trim */
+  --home-nav-bg: rgba(17, 37, 31, 0.92);
+  --home-nav-border: rgba(198, 185, 160, 0.24);
+  --home-nav-fg: rgba(227, 232, 226, 0.8);
+  --home-nav-fg-hover: #f7f6f0;
+  --home-nav-hover-bg: rgba(255, 255, 255, 0.06);
+  --home-nav-pill-bg: rgba(43, 86, 69, 0.58);
+  --home-nav-pill-border: rgba(198, 185, 160, 0.38);
+  --home-nav-underline: #c7b899;
+
+  /* Serene Pine Forest Footer */
+  --home-footer-bg: #122620;
+  --home-footer-fg: #f2f1eb;
+  --home-footer-muted: rgba(224, 229, 223, 0.8);
+  --home-footer-subtle: rgba(191, 183, 165, 0.76);
+  --home-footer-border: rgba(198, 185, 160, 0.22);
+
+  --home-holiday-burgundy: #6e2431;
+  --home-holiday-burgundy-soft: #f3eaec;
+  --home-holiday-gold: #a99674;
+  --home-holiday-line: rgba(169, 150, 116, 0.34);
+  --home-horizon-fill: #e4e9e4;
+  --home-horizon-back: #ecefe9;
+
+  --stepper-completed-bg: #1d4b3c;
+  --stepper-completed-fg: #f8f7f2;
+  --stepper-completed-border: #1d4b3c;
+  --stepper-current-bg: #f5ecee;
+  --stepper-current-fg: #6e2431;
+  --stepper-current-border: #7c2d3b;
+  --stepper-upcoming-bg: #fafaf6;
+  --stepper-upcoming-fg: #5d6d66;
+  --stepper-upcoming-border: rgba(145, 131, 104, 0.34);
+  --stepper-connector: rgba(145, 131, 104, 0.28);
+  --stepper-connector-completed: #1d4b3c;
+  --stepper-label: #16231e;
+  --stepper-label-current: #621f2b;
+  --stepper-label-upcoming: #4e5e57;
+  --stepper-desc: #42524b;
+}
+
+/* ==========================================================================
+   Soft Premium Christmas / Winter Sports Club — Dark
+   Misty winter spruce night · muted wine burgundy · quiet brushed champagne
+   ========================================================================== */
+:root[data-home-theme='dark'][data-home-holiday='christmas'] .home-shell {
+  --home-bg: #0d1816;
+  --home-surface: #13221f;
+  --home-surface-subtle: #192c28;
+  --home-border: rgba(198, 185, 160, 0.13);
+  --home-border-strong: rgba(198, 185, 160, 0.26);
+  --home-fg: #eff2ed;
+  --home-fg-muted: #bfcbc5;
+  --home-fg-subtle: #8da097;
+  --home-accent: #235c49;
+  --home-accent-hover: #2a6d56;
+  --home-accent-fg: #faf8f5;
+  --home-accent-ink: #c4b494;
+  --home-accent-soft: rgba(196, 180, 148, 0.12);
+  --home-accent-soft-fg: #d6cbb4;
+  --home-cta-bg: #782736;
+  --home-cta-hover: #63202d;
+  --home-cta-ring: rgba(204, 190, 164, 0.26);
+
+  --home-nav-bg: rgba(14, 30, 26, 0.93);
+  --home-nav-border: rgba(198, 185, 160, 0.24);
+  --home-nav-fg: rgba(227, 232, 226, 0.8);
+  --home-nav-fg-hover: #f7f6f0;
+  --home-nav-hover-bg: rgba(255, 255, 255, 0.06);
+  --home-nav-pill-bg: rgba(43, 86, 69, 0.56);
+  --home-nav-pill-border: rgba(198, 185, 160, 0.36);
+  --home-nav-underline: #c7b899;
+
+  --home-footer-bg: #091311;
+  --home-footer-fg: #eff2ed;
+  --home-footer-muted: rgba(209, 217, 212, 0.8);
+  --home-footer-subtle: rgba(182, 172, 152, 0.72);
+  --home-footer-border: rgba(198, 185, 160, 0.2);
+
+  --home-holiday-burgundy: #782736;
+  --home-holiday-burgundy-soft: rgba(120, 39, 54, 0.26);
+  --home-holiday-gold: #b6a382;
+  --home-holiday-line: rgba(182, 163, 130, 0.24);
+  --home-horizon-fill: #0d1816;
+  --home-horizon-back: #162925;
+
+  --stepper-completed-bg: #235c49;
+  --stepper-completed-fg: #f5f4ef;
+  --stepper-completed-border: #3a7a64;
+  --stepper-current-bg: #331820;
+  --stepper-current-fg: #f0dce0;
+  --stepper-current-border: #a66874;
+  --stepper-upcoming-bg: #162723;
+  --stepper-upcoming-fg: #9fb1a8;
+  --stepper-upcoming-border: rgba(182, 163, 130, 0.26);
+  --stepper-connector: rgba(182, 163, 130, 0.22);
+  --stepper-connector-completed: #3a7a64;
+  --stepper-label: #e7ece7;
+  --stepper-label-current: #f2e5d5;
+  --stepper-label-upcoming: #9fb1a8;
+  --stepper-desc: #b8c6bf;
+  --stepper-hover-bg: rgba(198, 185, 160, 0.07);
+}
+
+.home-shell {
+  background-color: var(--home-bg);
+  color: var(--home-fg);
+  transition:
+    background-color 280ms ease,
+    color 280ms ease;
+}
+
+.home-cta-primary {
+  background-color: var(--home-cta-bg);
+  color: var(--home-accent-fg);
+  box-shadow: inset 0 0 0 1px var(--home-cta-ring);
+}
+
+.home-cta-primary:hover {
+  background-color: var(--home-cta-hover);
+}
+
+.home-glass-nav {
+  background-color: var(--home-nav-bg);
+  border-color: var(--home-nav-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 30px -14px rgba(2, 6, 23, 0.45);
+  transition:
+    background-color 280ms ease,
+    border-color 280ms ease,
+    box-shadow 280ms ease;
+}
+
+:root[data-home-holiday='christmas'] .home-glass-nav {
+  box-shadow:
+    inset 0 1px 0 rgba(220, 212, 194, 0.14),
+    0 14px 32px -14px rgba(6, 20, 16, 0.56);
+}
+
+.home-nav-item {
+  color: var(--home-nav-fg);
+}
+
+.home-nav-item:hover {
+  color: var(--home-nav-fg-hover);
+  background-color: var(--home-nav-hover-bg);
+}
+
+.home-nav-item[data-active='true'] {
+  color: #ffffff;
+  background-color: var(--home-nav-pill-bg);
+  border-color: var(--home-nav-pill-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transform: translateY(-0.5px);
+}
+
+:root[data-home-holiday='christmas'] .home-nav-item[data-active='true'] {
+  color: #f7f5ee;
+  box-shadow:
+    inset 0 1px 0 rgba(226, 217, 198, 0.2),
+    0 4px 12px -6px rgba(0, 0, 0, 0.32);
+}
+
+/* Whisper-quiet static SVG winter snow-dot & starfield texture (zero heavy animation) */
+:root[data-home-holiday='christmas'] .home-winter-snow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23214b3c' fill-opacity='0.065'%3E%3Ccircle cx='18' cy='22' r='1.4'/%3E%3Ccircle cx='78' cy='16' r='1.1'/%3E%3Ccircle cx='104' cy='58' r='1.5'/%3E%3Ccircle cx='44' cy='84' r='1.2'/%3E%3Ccircle cx='90' cy='102' r='1.1'/%3E%3Cpath d='M60 44l1.2 3.2 3.2 1.2-3.2 1.2-1.2 3.2-1.2-3.2-3.2-1.2 3.2-1.2z' fill='%238c7b5c' fill-opacity='0.11'/%3E%3Cpath d='M22 96l0.9 2.4 2.4 0.9-2.4 0.9-0.9 2.4-0.9-2.4-2.4-0.9 2.4-0.9z' fill='%236e2431' fill-opacity='0.08'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+
+:root[data-home-theme='dark'][data-home-holiday='christmas'] .home-winter-snow,
+:root[data-home-holiday='christmas'] .home-winter-snow-dark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23e8eee9' fill-opacity='0.09'%3E%3Ccircle cx='18' cy='22' r='1.4'/%3E%3Ccircle cx='78' cy='16' r='1.1'/%3E%3Ccircle cx='104' cy='58' r='1.5'/%3E%3Ccircle cx='44' cy='84' r='1.2'/%3E%3Ccircle cx='90' cy='102' r='1.1'/%3E%3Cpath d='M60 44l1.2 3.2 3.2 1.2-3.2 1.2-1.2 3.2-1.2-3.2-3.2-1.2 3.2-1.2z' fill='%23c9baa0' fill-opacity='0.15'/%3E%3Cpath d='M22 96l0.9 2.4 2.4 0.9-2.4 0.9-0.9 2.4-0.9-2.4-2.4-0.9 2.4-0.9z' fill='%23e8eee9' fill-opacity='0.11'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+
+/* Soft muted brushed-champagne hairline divider */
+.home-festive-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(169, 150, 116, 0.34) 24%,
+    rgba(110, 36, 49, 0.36) 50%,
+    rgba(169, 150, 116, 0.34) 76%,
+    transparent 100%
+  );
+}
+
+@keyframes homeHolidayPop {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.home-holiday-pop {
+  animation: homeHolidayPop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ProgressStepper Dark Tone Fallback when used outside .home-shell */
+.stepper-tone-dark {
+  --stepper-completed-bg: #059669;
+  --stepper-completed-fg: #ffffff;
+  --stepper-completed-border: #10b981;
+  --stepper-current-bg: #0d2b22;
+  --stepper-current-fg: #a7f3d0;
+  --stepper-current-border: #34d399;
+  --stepper-upcoming-bg: #18211d;
+  --stepper-upcoming-fg: #9eb0a7;
+  --stepper-upcoming-border: #2e3d36;
+  --stepper-error-bg: #3b1019;
+  --stepper-error-fg: #fecdd3;
+  --stepper-error-border: #fb7185;
+  --stepper-connector: #2a3731;
+  --stepper-connector-completed: #10b981;
+  --stepper-connector-error: rgba(244, 63, 94, 0.65);
+  --stepper-label: #e7eeea;
+  --stepper-label-current: #ffffff;
+  --stepper-label-upcoming: #9eb0a7;
+  --stepper-label-error: #fda4af;
+  --stepper-desc: #b8c6bf;
+  --stepper-hover-bg: rgba(255, 255, 255, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-shell,
+  .home-shell *,
+  .home-shell *::before,
+  .home-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
