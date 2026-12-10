@@ -72,23 +72,33 @@ describe('các route thanh toán ở chế độ API thật', () => {
   });
 
   it.each([UserRole.MANAGER, UserRole.RECEPTIONIST])(
-    '%s thấy thông báo chưa tích hợp ở trang thanh toán',
+    '%s tải danh sách giao dịch qua API staff',
     async (role) => {
+      const staffList = vi.spyOn(paymentsApi, 'listStaffPayments').mockResolvedValue({
+        items: [],
+        page: 0,
+        size: 20,
+        totalElements: 0,
+        totalPages: 0,
+        last: true,
+      });
       const list = vi.spyOn(paymentsApi, 'list');
       const listMine = vi.spyOn(paymentsApi, 'listMyRealPayments');
       renderAt(ROUTES.PAYMENTS, role);
       expect(
-        await screen.findByRole('heading', { name: 'Thanh toán chưa khả dụng' }),
+        await screen.findByRole('heading', { name: 'Thanh toán & Hóa đơn', level: 1 }),
       ).toBeInTheDocument();
-      expect(screen.queryByRole('table')).toBeNull();
-      expect(screen.queryByLabelText('Phương thức')).toBeNull();
+      expect(await screen.findByText('Trang này không có giao dịch phù hợp.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Phương thức')).toBeInTheDocument();
       expect(screen.queryByText(/Đang dùng dữ liệu mock/)).toBeNull();
+      expect(staffList).toHaveBeenCalledExactlyOnceWith({}, 0, expect.any(AbortSignal));
       expect(list).not.toHaveBeenCalled();
       expect(listMine).not.toHaveBeenCalled();
     },
   );
 
   it('Member ở /payments gọi API đọc thật Phase 1 và không hiện thông báo mock', async () => {
+    const staffList = vi.spyOn(paymentsApi, 'listStaffPayments');
     const listMyRealPayments = vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue([]);
     const listMySubscriptions = vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([]);
     const listMyInvoices = vi.spyOn(paymentsApi, 'listMyInvoices').mockResolvedValue([]);
@@ -106,6 +116,7 @@ describe('các route thanh toán ở chế độ API thật', () => {
     expect(listMySubscriptions).toHaveBeenCalledTimes(1);
     expect(listMyInvoices).toHaveBeenCalledTimes(1);
     expect(mockListMine).not.toHaveBeenCalled();
+    expect(staffList).not.toHaveBeenCalled();
   });
 
   it.each(memberOnlyRoutes)(

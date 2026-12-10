@@ -28,6 +28,38 @@ describe('payments khi chạy API thật', () => {
     mockPost.mockReset();
   });
 
+  it('dùng trang zero-based và cùng bộ lọc ngày Việt Nam cho danh sách và Excel', async () => {
+    const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const file = new Blob(['test workbook'], { type: mime });
+    const signal = new AbortController().signal;
+    const filters = { date: '2026-12-09', memberId: 4, status: PaymentStatus.PAID };
+    const params = {
+      memberId: 4,
+      status: PaymentStatus.PAID,
+      from: '2026-12-08T17:00:00.000Z',
+      through: '2026-12-09T17:00:00.000Z',
+    };
+    const page = { items: [], page: 1, size: 20, totalElements: 20, totalPages: 1, last: true };
+    mockGet.mockResolvedValueOnce({ data: { data: page } }).mockResolvedValueOnce({ data: file });
+
+    await expect(paymentsApi.listStaffPayments(filters, 1, signal)).resolves.toEqual(page);
+    expect(mockGet).toHaveBeenNthCalledWith(1, '/api/v1/payments', {
+      params: { ...params, page: 1, size: 20 },
+      signal,
+    });
+    await expect(paymentsApi.exportStaffPayments(filters, signal)).resolves.toBe(file);
+    expect(mockGet).toHaveBeenNthCalledWith(2, '/api/v1/payments/export', {
+      params,
+      responseType: 'blob',
+      headers: { Accept: mime },
+      signal,
+    });
+    mockGet.mockResolvedValueOnce({ data: new Blob(['{}'], { type: 'application/json' }) });
+    await expect(paymentsApi.exportStaffPayments(filters, signal)).rejects.toMatchObject({
+      code: 502,
+    });
+  });
+
   it('gọi đúng 5 endpoint đọc Phase 1 của Member và map DTO chính xác theo BE', async () => {
     mockGet
       .mockResolvedValueOnce({
@@ -136,6 +168,7 @@ describe('payments khi chạy API thật', () => {
         amount: 1_200_000,
         method: PaymentMethod.BANK_TRANSFER,
         status: PaymentStatus.PAID,
+        provider: null,
         transactionReference: 'REF-42',
         checkoutUrl: null,
         paidAt: '2026-12-08T02:00:00Z',
@@ -179,6 +212,7 @@ describe('payments khi chạy API thật', () => {
           amount: 1_200_000,
           paymentMethod: PaymentMethod.ONLINE,
           status: PaymentStatus.PENDING,
+          provider: 'PAYOS',
           transactionReference: 'payos-link-55',
           checkoutUrl: 'https://pay.payos.vn/web/payos-link-55',
           paidAt: null,
@@ -206,6 +240,7 @@ describe('payments khi chạy API thật', () => {
       amount: 1_200_000,
       method: PaymentMethod.ONLINE,
       status: PaymentStatus.PENDING,
+      provider: 'PAYOS',
       transactionReference: 'payos-link-55',
       checkoutUrl: 'https://pay.payos.vn/web/payos-link-55',
       paidAt: null,
@@ -279,7 +314,7 @@ describe('payments khi chạy API thật', () => {
     expect(cancelled.failureReason).toBe('Member cancelled');
   });
 
-  it('báo 501 cho danh sách staff và các thao tác mock-only chưa có contract thật', async () => {
+  it('báo 501 khi gọi các thao tác mock trong chế độ API thật', async () => {
     const error = await paymentsApi.list({}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiClientError);
     expect((error as ApiClientError).code).toBe(PAYMENTS_NOT_SUPPORTED_CODE);

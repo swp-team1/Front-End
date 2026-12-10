@@ -1,5 +1,5 @@
 import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
-import { ApiClientError, type ApiResponse } from '@/shared/types/api';
+import { ApiClientError, type ApiResponse, type PaginatedData } from '@/shared/types/api';
 import {
   mapPaymentResponseDto,
   type CancelPaymentRequestDto,
@@ -11,10 +11,19 @@ import {
   type PaymentItem,
   type PaymentListQuery,
   type PaymentResponseDto,
+  type StaffPaymentFilters,
   type SubscriptionResponseDto,
 } from '@/features/payments/types';
 
 export const PAYMENTS_NOT_SUPPORTED_CODE = 501;
+const EXCEL_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function getStaffPaymentParams({ date, ...filters }: StaffPaymentFilters) {
+  if (!date) return filters;
+  const midnightVN = new Date(date + 'T00:00:00+07:00');
+  const nextMidnightVN = new Date(midnightVN.getTime() + 24 * 60 * 60 * 1000);
+  return { ...filters, from: midnightVN.toISOString(), through: nextMidnightVN.toISOString() };
+}
 
 async function loadMock() {
   if (!USE_MOCK_API) {
@@ -56,6 +65,41 @@ function assertValidPdfBlob(data: unknown, contentType: unknown): Blob {
 }
 
 export const paymentsApi = {
+  async listStaffPayments(
+    filters: StaffPaymentFilters,
+    page: number,
+    signal: AbortSignal,
+  ): Promise<PaginatedData<MemberPaymentRecord>> {
+    assertRealApiMode();
+    const { data } = await httpClient.get<ApiResponse<PaginatedData<PaymentResponseDto>>>(
+      '/api/v1/payments',
+      { params: { ...getStaffPaymentParams(filters), page, size: 20 }, signal },
+    );
+    const result = unwrapApiResponse(data);
+    return { ...result, items: result.items.map(mapPaymentResponseDto) };
+  },
+
+  async exportStaffPayments(filters: StaffPaymentFilters, signal: AbortSignal): Promise<Blob> {
+    assertRealApiMode();
+    const { data, headers } = await httpClient.get<Blob>('/api/v1/payments/export', {
+      params: getStaffPaymentParams(filters),
+      responseType: 'blob',
+      headers: { Accept: EXCEL_MIME },
+      signal,
+    });
+    const contentType = String(
+      headers?.['content-type'] ?? (data instanceof Blob ? data.type : ''),
+    );
+    if (
+      !(data instanceof Blob) ||
+      data.size === 0 ||
+      contentType.split(';')[0]?.trim().toLowerCase() !== EXCEL_MIME
+    ) {
+      throw new ApiClientError(502, 'Máy chủ không trả về tệp Excel hợp lệ.');
+    }
+    return data;
+  },
+
   // === Phase 1: Member Real API (READ-ONLY) ===
 
   async listMyRealPayments(): Promise<MemberPaymentRecord[]> {
@@ -108,11 +152,13 @@ export const paymentsApi = {
   async downloadInvoicePdfByPayment(
     paymentId: number,
     fallbackFilename?: string,
+    signal?: AbortSignal,
   ): Promise<DownloadedInvoicePdf> {
     assertRealApiMode();
     const response = await httpClient.get<Blob>(`/api/v1/invoices/payments/${paymentId}/export`, {
       responseType: 'blob',
       headers: { Accept: 'application/pdf' },
+      ...(signal ? { signal } : {}),
     });
     const blob = assertValidPdfBlob(response.data, response.headers?.['content-type']);
     const defaultName = fallbackFilename?.trim()
@@ -139,9 +185,8 @@ export const paymentsApi = {
   },
 
   /**
-   * Chuẩn bị sẵn hợp đồng hủy giao dịch PENDING theo BE d2f6a39 (`POST /api/v1/payments/{id}/cancel`).
-   * Lưu ý an toàn: CHƯA gắn nút hủy hoặc cho retry sau hủy trên UI PayOS vì BE hiện chưa gọi API
-   * hủy link PayOS phía cổng thanh toán và chưa chặn late webhook PAID cho giao dịch đã FAILED.
+   * Giữ hợp đồng hủy PENDING theo BE 379f548. UI chưa mở thao tác này vì
+   * trạng thái FAILED chưa chứng minh liên kết thanh toán đã đóng trên cổng.
    */
   async cancelRealPayment(
     paymentId: number,
@@ -155,7 +200,7 @@ export const paymentsApi = {
     return mapPaymentResponseDto(unwrapApiResponse(data));
   },
 
-  // === Mock-only operations (chưa mở ở API thật: staff list, mock checkout, cancel, simulate) ===
+  // === Mock-only operations ===
 
   async list(query: PaymentListQuery): Promise<PaymentItem[]> {
     const { mockFetchPayments } = await loadMock();

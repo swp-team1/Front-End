@@ -296,7 +296,8 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       activePayment !== undefined &&
       activePayment.status === PaymentStatus.PENDING &&
       isSafeCheckoutUrl(activePayment.checkoutUrl) &&
-      (detectOnlineGateway(activePayment) === 'PAYOS' || verifiedPayosIds.has(activePayment.id))
+      (detectOnlineGateway(activePayment) === 'PAYOS' ||
+        (activePayment.provider == null && verifiedPayosIds.has(activePayment.id)))
     );
 
   useEffect(() => {
@@ -404,7 +405,8 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
   const gateway = activePayment ? detectOnlineGateway(activePayment) : null;
   const isVnpayPayment = gateway === 'VNPAY';
   const isConfirmedPayosPayment =
-    activePayment !== undefined && (gateway === 'PAYOS' || verifiedPayosIds.has(activePayment.id));
+    activePayment !== undefined &&
+    (gateway === 'PAYOS' || (gateway === 'UNKNOWN' && verifiedPayosIds.has(activePayment.id)));
   const isOwned502Recovery =
     activePayment !== undefined &&
     recoveryMarkerStillNeeded &&
@@ -438,6 +440,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       targetSubscriptionId === undefined ||
       !idempotencyKey ||
       isVnpayPayment ||
+      hasUnsafeCheckoutUrl ||
       isUnknownUnverifiedProvider ||
       isPastExpectedExpiry ||
       (!activePayment && blockingFailedOnline !== null)
@@ -508,6 +511,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       } else if (
         isPotential502OrNetwork &&
         refreshedPending &&
+        refreshedPending.provider !== 'VNPAY' &&
         refreshedPending.checkoutUrl === null &&
         refreshedPending.transactionReference === null
       ) {
@@ -699,10 +703,8 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                 Chưa xác định được cổng thanh toán cho giao dịch #{activePayment?.id}
               </p>
               <p className="text-xs leading-relaxed text-amber-900">
-                Giao dịch trực tuyến này đang ở trạng thái <strong>Chờ thanh toán</strong> nhưng BE
-                chưa cung cấp trường <code>provider</code> và không có dấu hiệu PayOS rõ ràng. Hệ
-                thống tạm khóa thao tác mở link hoặc khôi phục qua PayOS để tránh thao tác nhầm cổng
-                hoặc tạo giao dịch trùng.
+                Liên kết thanh toán đang khóa để tránh chuyển tiền nhầm cổng hoặc thu tiền trùng.
+                Kiểm tra lại trạng thái hoặc liên hệ quầy lễ tân.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">

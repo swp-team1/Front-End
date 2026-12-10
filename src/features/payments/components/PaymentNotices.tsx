@@ -1,26 +1,17 @@
 import { AlertTriangle, FlaskConical } from 'lucide-react';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 
-/** Báo cho người xem biết màn này đang dùng dữ liệu mock (BE dev chưa có API thanh toán). */
+/** Báo cho người xem biết màn này đang dùng dữ liệu mock. */
 export function MockDataNotice() {
   if (!USE_MOCK_API) return null;
   return (
     <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
       <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
       <span>
-        Đang dùng <strong>dữ liệu mock</strong>: BE nhánh dev chưa có API thanh toán / PayOS. Trạng
-        thái “Đã hủy (mock)” và “Hết hạn (mock)” chỉ là mô phỏng giao diện.
+        Đang dùng <strong>dữ liệu mock</strong>. Trạng thái “Đã hủy (mock)” và “Hết hạn (mock)” chỉ
+        là mô phỏng giao diện.
       </span>
     </div>
-  );
-}
-
-export function PaymentsUnavailable() {
-  return (
-    <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-5" role="status">
-      <h1 className="font-semibold text-slate-900">Thanh toán chưa khả dụng</h1>
-      <p className="text-sm text-slate-600">Giao diện thanh toán chưa tích hợp API.</p>
-    </section>
   );
 }
 
