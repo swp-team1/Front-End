@@ -1,0 +1,129 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { UserRole } from '@/shared/constants/enums';
+import { ROUTES } from '@/shared/constants/routes';
+import { toDateKeyVN } from '@/shared/utils/format';
+import { useAuthStore } from '@/features/auth/store/authStore';
+import { resetMockScheduleData } from '@/mocks/scheduleMock';
+import { getMondayOfDateKey } from '@/features/schedule/constants';
+import { SchedulePage } from '@/features/schedule/pages/SchedulePage';
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_USE_MOCK', 'true');
+});
+
+function BookingTargetSpy() {
+  const location = useLocation();
+  return <div data-testid="booking-target">{`${location.pathname}${location.search}`}</div>;
+}
+
+function renderSchedulePage(initialEntry: string = ROUTES.SCHEDULE) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route path={ROUTES.SCHEDULE} element={<SchedulePage />} />
+          <Route path={ROUTES.BOOKINGS} element={<BookingTargetSpy />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () => {
+  beforeEach(() => {
+    resetMockScheduleData();
+    useAuthStore.getState().switchDemoRole(UserRole.MANAGER);
+  });
+
+  it('MANAGER xem lịch tuần, mở modal tạo buổi học mới, hủy buổi học và sinh buổi học từ quy tắc', async () => {
+    const user = userEvent.setup();
+    renderSchedulePage();
+
+    expect(await screen.findByRole('heading', { name: 'Lịch học & Buổi học' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Quy tắc lặp lịch học/i })).toBeInTheDocument();
+
+    // Tạo buổi học đơn lẻ
+    await user.click(screen.getByRole('button', { name: /Tạo buổi học/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Tạo buổi học' }));
+
+    expect(await screen.findByText(/Đã tạo buổi học #/i)).toBeInTheDocument();
+
+    // Hủy buổi học đang chọn (PUT status=CANCELLED) và kiểm tra không cho sửa/mở lại buổi đã hủy
+    await user.click(screen.getByRole('button', { name: 'Hủy buổi' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận hủy buổi' }));
+    expect(await screen.findByText(/Đã hủy buổi học #101/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Buổi học đã bị hủy, không thể chỉnh sửa hoặc mở lại/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Chỉnh sửa buổi học/i })).toBeDisabled();
+
+    // Chuyển sang tab Quy tắc lặp lịch học, sinh buổi học và kiểm tra cảnh báo khi xóa quy tắc
+    await user.click(screen.getByRole('tab', { name: /Quy tắc lặp lịch học/i }));
+    expect(await screen.findByText('Quy tắc #5')).toBeInTheDocument();
+
+    const generateButtons = screen.getAllByRole('button', { name: /Sinh buổi học/i });
+    await user.click(generateButtons[0]);
+    expect(
+      await screen.findByRole('heading', { name: 'Sinh buổi học hàng loạt' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Xác nhận sinh buổi học/i }));
+
+    expect(await screen.findByText(/Đã sinh \d+ buổi học cho lớp/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Xóa quy tắc Morning Vinyasa Yoga/i }));
+    expect(
+      await screen.findByText(/Các buổi học tương lai đã được sinh từ quy tắc này/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xác nhận xóa quy tắc' }));
+    expect(await screen.findByText(/Đã xóa quy tắc lịch #5/i)).toBeInTheDocument();
+  });
+
+  it('MEMBER chọn buổi học sắp tới sẽ chuyển sang /bookings?week=YYYY-MM-DD&sessionId=ID, còn buổi đã hoàn thành chỉ xem chi tiết', async () => {
+    const user = userEvent.setup();
+    useAuthStore.getState().switchDemoRole(UserRole.MEMBER);
+    renderSchedulePage();
+
+    const monday = getMondayOfDateKey(toDateKeyVN());
+    expect(
+      await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
+    ).toBeInTheDocument();
+
+    // Chọn buổi đã hoàn thành (#103) → không chuyển hướng sang /bookings
+    await user.click(screen.getByRole('button', { name: /Bơi lội nâng cao/i }));
+    expect(screen.queryByTestId('booking-target')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Buổi học đã hoàn thành' })).toBeDisabled();
+
+    // Chọn buổi SCHEDULED sắp tới (#101) → chuyển sang /bookings?week=...&sessionId=101
+    await user.click(screen.getByRole('button', { name: /Morning Vinyasa Yoga/i }));
+
+    expect(await screen.findByTestId('booking-target')).toHaveTextContent(
+      `${ROUTES.BOOKINGS}?week=${monday}&sessionId=101`,
+    );
+  });
+
+  it.each([UserRole.MEMBER, UserRole.COACH, UserRole.RECEPTIONIST])(
+    'vai trò %s xem được lịch học tuần nhưng không thấy tab Quy tắc và nút CRUD của Manager',
+    async (role) => {
+      useAuthStore.getState().switchDemoRole(role);
+      renderSchedulePage();
+
+      expect(
+        await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
+      ).toBeInTheDocument();
+
+      expect(screen.queryByRole('tab', { name: /Quy tắc lặp lịch học/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Tạo buổi học/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Chỉnh sửa buổi học/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Hủy buổi' })).toBeNull();
+    },
+  );
+});

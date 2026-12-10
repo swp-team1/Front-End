@@ -15,6 +15,7 @@ import { ClassesRoute } from '@/app/ClassRoutes';
 import { MembershipsRoute } from '@/app/MembershipRoutes';
 import { MemberPaymentRoute, PaymentsRoute } from '@/app/PaymentRoutes';
 import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsPage';
+import { SchedulePage } from '@/features/schedule/pages/SchedulePage';
 import { SupportRequestsPage } from '@/features/support/pages/SupportRequestsPage';
 import { DashboardLayout } from '@/app/layouts/DashboardLayout';
 
@@ -92,14 +93,7 @@ export const router = createBrowserRouter([
             path: ROUTES.SCHEDULE,
             element: (
               <RoleGuard allowedRoles={ALL_ROLES}>
-                <ModulePlaceholderPage
-                  title="Lịch học & Đặt / Hủy lớp"
-                  flow="Flow 2 — Class & Schedule"
-                  priority="Must-have"
-                  description="Xem lịch lớp, lịch dạy, đăng ký hoặc hủy lớp học theo buổi."
-                  beEntities={['ClassScheduleRule', 'ClassSession', 'ClassBooking']}
-                  allowedRoles={ALL_ROLES}
-                />
+                <SchedulePage />
               </RoleGuard>
             ),
           },
