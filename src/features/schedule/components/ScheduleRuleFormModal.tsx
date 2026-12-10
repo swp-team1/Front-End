@@ -106,8 +106,10 @@ export function ScheduleRuleFormModal({
     register,
     handleSubmit,
     reset,
+    getValues,
+    setValue,
     setError,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<RuleFormValues>({
     resolver: zodResolver(scheduleRuleSchema),
     defaultValues: {
@@ -123,22 +125,36 @@ export function ScheduleRuleFormModal({
     },
   });
 
+  // Chỉ reset form khi mở modal (tránh xóa dữ liệu đang nhập khi danh sách lookup tải xong).
   useEffect(() => {
     if (!open) return;
     setServerError(null);
     const today = toDateKeyVN();
     reset({
-      sportClassId: sportClasses[0] ? String(sportClasses[0].id) : '',
+      sportClassId: '',
       dayOfWeek: 'MONDAY',
       startTime: '07:00',
       endTime: '08:00',
       effectiveFrom: today,
       effectiveUntil: addDaysToDateKey(today, 90),
-      coachId: coaches[0] ? String(coaches[0].id) : '',
-      roomId: rooms[0] ? String(rooms[0].id) : '',
+      coachId: '',
+      roomId: '',
       isActive: true,
     });
-  }, [open, reset, sportClasses, coaches, rooms]);
+  }, [open, reset]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!getValues('sportClassId') && !dirtyFields.sportClassId && sportClasses[0]) {
+      setValue('sportClassId', String(sportClasses[0].id));
+    }
+    if (!getValues('coachId') && !dirtyFields.coachId && coaches[0]) {
+      setValue('coachId', String(coaches[0].id));
+    }
+    if (!getValues('roomId') && !dirtyFields.roomId && rooms[0]) {
+      setValue('roomId', String(rooms[0].id));
+    }
+  }, [open, sportClasses, coaches, rooms, getValues, setValue, dirtyFields]);
 
   if (!open) return null;
 

@@ -5,6 +5,7 @@ import { formatLocalDate, formatLocalTime, toDateKeyVN } from '@/shared/utils/fo
 import {
   DAY_OF_WEEK_ORDER,
   DAY_OF_WEEK_SHORT_LABELS,
+  getSessionEditability,
   getWeekDateKeys,
   SESSION_STATUS_CONFIG,
 } from '@/features/schedule/constants';
@@ -107,7 +108,7 @@ export function WeeklyScheduleGrid({
                   const statusMeta = SESSION_STATUS_CONFIG[session.status];
                   const isCancelled = session.status === ClassSessionStatus.CANCELLED;
                   const isCompleted = session.status === ClassSessionStatus.COMPLETED;
-                  const isScheduled = session.status === ClassSessionStatus.SCHEDULED;
+                  const editability = getSessionEditability(session);
                   const isFull = session.availableSpots <= 0;
 
                   return (
@@ -187,6 +188,8 @@ export function WeeklyScheduleGrid({
                           <span className="font-semibold text-rose-600">Đã hủy</span>
                         ) : isCompleted ? (
                           <span className="font-semibold text-slate-500">Hoàn thành</span>
+                        ) : editability.isPast ? (
+                          <span className="font-semibold text-slate-500">Đã qua</span>
                         ) : (
                           <span
                             className={cn(
@@ -199,7 +202,7 @@ export function WeeklyScheduleGrid({
                         )}
                       </div>
 
-                      {isMemberView && isScheduled && (
+                      {isMemberView && editability.canBook && (
                         <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                           <span>{isFull ? 'Xem tình trạng đặt chỗ' : 'Đặt lịch ngay'}</span>
                           <ArrowUpRight className="h-3 w-3" />

@@ -1,5 +1,6 @@
 import { ClassSessionStatus } from '@/shared/constants/enums';
-import type { DayOfWeek } from '@/features/schedule/types';
+import { toDateKeyVN } from '@/shared/utils/format';
+import type { ClassSession, DayOfWeek } from '@/features/schedule/types';
 
 export const DAY_OF_WEEK_ORDER: readonly DayOfWeek[] = [
   'MONDAY',
@@ -130,4 +131,81 @@ export function formatWeekRangeLabel(weekStart: string): string {
     return `${sd}/${sm} – ${ed}/${em}/${e.year}`;
   }
   return `${sd}/${sm}/${s.year} – ${ed}/${em}/${e.year}`;
+}
+
+/** Trả về giờ hiện tại HH:mm:ss theo múi giờ Asia/Ho_Chi_Minh. */
+export function getCurrentTimeKeyVN(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(now);
+}
+
+/** Kiểm tra buổi học đã qua thời điểm kết thúc theo giờ Việt Nam hay chưa. */
+export function isSessionInPast(
+  sessionDate: string,
+  endTime: string,
+  now: Date = new Date(),
+): boolean {
+  const todayKey = toDateKeyVN(now);
+  if (sessionDate < todayKey) return true;
+  if (sessionDate > todayKey) return false;
+  return ensureTimeWithSeconds(endTime) <= getCurrentTimeKeyVN(now);
+}
+
+export interface SessionEditability {
+  canEdit: boolean;
+  canCancel: boolean;
+  canBook: boolean;
+  isPast: boolean;
+  reason: string | null;
+}
+
+/** Luật nghiệp vụ chỉnh sửa / hủy / đặt buổi học. */
+export function getSessionEditability(
+  session: Pick<ClassSession, 'status' | 'sessionDate' | 'endTime'>,
+  now: Date = new Date(),
+): SessionEditability {
+  const isPast = isSessionInPast(session.sessionDate, session.endTime, now);
+
+  if (session.status === ClassSessionStatus.CANCELLED) {
+    return {
+      canEdit: false,
+      canCancel: false,
+      canBook: false,
+      isPast,
+      reason: 'Buổi học đã bị hủy, không thể chỉnh sửa hoặc mở lại.',
+    };
+  }
+
+  if (session.status === ClassSessionStatus.COMPLETED) {
+    return {
+      canEdit: false,
+      canCancel: false,
+      canBook: false,
+      isPast,
+      reason: 'Buổi học đã hoàn thành, không thể chỉnh sửa.',
+    };
+  }
+
+  if (isPast) {
+    return {
+      canEdit: false,
+      canCancel: false,
+      canBook: false,
+      isPast: true,
+      reason: 'Buổi học đã qua thời gian diễn ra, không thể chỉnh sửa hoặc đặt lịch.',
+    };
+  }
+
+  return {
+    canEdit: true,
+    canCancel: true,
+    canBook: true,
+    isPast: false,
+    reason: null,
+  };
 }

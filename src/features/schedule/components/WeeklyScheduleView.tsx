@@ -15,6 +15,7 @@ import {
   addDaysToDateKey,
   formatWeekRangeLabel,
   getMondayOfDateKey,
+  getSessionEditability,
   SESSION_STATUS_OPTIONS,
 } from '@/features/schedule/constants';
 import {
@@ -87,7 +88,7 @@ export function WeeklyScheduleView({
   };
 
   const handleSelectSession = (session: ClassSession) => {
-    if (isMemberView && session.status === ClassSessionStatus.SCHEDULED) {
+    if (isMemberView && getSessionEditability(session).canBook) {
       handleBookSession(session);
       return;
     }
@@ -117,6 +118,7 @@ export function WeeklyScheduleView({
     (selectedSessionId !== null
       ? filteredSessions.find((item) => item.id === selectedSessionId)
       : undefined) ??
+    filteredSessions.find((item) => getSessionEditability(item).canBook) ??
     filteredSessions[0] ??
     null;
 

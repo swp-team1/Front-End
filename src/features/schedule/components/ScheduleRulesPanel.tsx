@@ -28,6 +28,7 @@ export function ScheduleRulesPanel() {
   const [sportClassFilter, setSportClassFilter] = useState<string>('');
   const [createOpen, setCreateOpen] = useState(false);
   const [generatingRule, setGeneratingRule] = useState<ClassScheduleRule | null>(null);
+  const [deletingRule, setDeletingRule] = useState<ClassScheduleRule | null>(null);
   const [fromDate, setFromDate] = useState<string>(() => getMondayOfDateKey(toDateKeyVN()));
   const [toDate, setToDate] = useState<string>(() =>
     addDaysToDateKey(getMondayOfDateKey(toDateKeyVN()), 27),
@@ -82,12 +83,16 @@ export function ScheduleRulesPanel() {
     }
   };
 
-  const handleDeleteRule = async (rule: ClassScheduleRule) => {
+  const handleConfirmDeleteRule = async () => {
+    if (!deletingRule) return;
     setActionError(null);
     setNotice(null);
     try {
-      await deleteRule.mutateAsync(rule.id);
-      setNotice(`Đã xóa quy tắc lịch #${rule.id} (${rule.sportClassName}).`);
+      await deleteRule.mutateAsync(deletingRule.id);
+      setNotice(
+        `Đã xóa quy tắc lịch #${deletingRule.id} (${deletingRule.sportClassName}). Lưu ý: các buổi học tương lai đã sinh sẵn và lượt đặt chỗ (nếu có) vẫn giữ nguyên — hãy hủy trực tiếp tại Lịch học theo tuần nếu cần.`,
+      );
+      setDeletingRule(null);
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : 'Không thể xóa quy tắc lịch học. Vui lòng thử lại.',
@@ -252,7 +257,7 @@ export function ScheduleRulesPanel() {
                         <button
                           type="button"
                           disabled={deleteRule.isPending}
-                          onClick={() => void handleDeleteRule(rule)}
+                          onClick={() => setDeletingRule(rule)}
                           aria-label={`Xóa quy tắc ${rule.sportClassName}`}
                           className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
                         >
@@ -371,6 +376,64 @@ export function ScheduleRulesPanel() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {deletingRule && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-rule-modal-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="delete-rule-modal-title" className="text-base font-bold text-slate-900">
+                  Xác nhận xóa quy tắc lịch #{deletingRule.id}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {deletingRule.sportClassName} • {DAY_OF_WEEK_LABELS[deletingRule.dayOfWeek]} (
+                  {formatLocalTime(deletingRule.startTime)}–{formatLocalTime(deletingRule.endTime)})
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng hộp thoại xóa quy tắc"
+                onClick={() => setDeletingRule(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900">
+              <p className="font-semibold">Lưu ý về các buổi học đã sinh</p>
+              <p className="mt-1 leading-relaxed text-amber-800">
+                Xóa quy tắc chỉ ngừng sinh lịch lặp mới. Các buổi học tương lai đã được sinh từ quy
+                tắc này (cùng các lượt đặt chỗ của học viên nếu có) vẫn sẽ tồn tại trên lịch tuần.
+                Nếu cần hủy các buổi đó, vui lòng hủy trực tiếp trong tab{' '}
+                <span className="font-semibold">Lịch học theo tuần</span>.
+              </p>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeletingRule(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                disabled={deleteRule.isPending}
+                onClick={() => void handleConfirmDeleteRule()}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deleteRule.isPending ? 'Đang xóa...' : 'Xác nhận xóa quy tắc'}
+              </button>
+            </div>
           </div>
         </div>
       )}

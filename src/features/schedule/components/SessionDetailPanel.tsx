@@ -14,7 +14,7 @@ import {
 import { ClassSessionStatus } from '@/shared/constants/enums';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTimeVN, formatLocalDate, formatLocalTime } from '@/shared/utils/format';
-import { SESSION_STATUS_CONFIG } from '@/features/schedule/constants';
+import { getSessionEditability, SESSION_STATUS_CONFIG } from '@/features/schedule/constants';
 import type { ClassSession } from '@/features/schedule/types';
 
 interface SessionDetailPanelProps {
@@ -64,6 +64,7 @@ export function SessionDetailPanel({
   }
 
   const statusMeta = SESSION_STATUS_CONFIG[session.status];
+  const editability = getSessionEditability(session);
   const occupancyPct = Math.min(
     Math.round((session.currentBookings / Math.max(session.capacity, 1)) * 100),
     100,
@@ -183,9 +184,11 @@ export function SessionDetailPanel({
             ? 'Buổi học đã bị hủy và không tiếp nhận đặt chỗ.'
             : session.status === ClassSessionStatus.COMPLETED
               ? 'Buổi học đã hoàn thành.'
-              : session.availableSpots <= 0
-                ? 'Buổi học đã đủ sức chứa.'
-                : `Còn trống ${session.availableSpots} chỗ.`}
+              : editability.isPast
+                ? 'Buổi học đã qua thời gian diễn ra.'
+                : session.availableSpots <= 0
+                  ? 'Buổi học đã đủ sức chứa.'
+                  : `Còn trống ${session.availableSpots} chỗ.`}
         </p>
       </div>
 
@@ -196,7 +199,7 @@ export function SessionDetailPanel({
 
       {isMemberView && onBook && (
         <div className="mt-4 border-t border-slate-100 pt-4">
-          {session.status === ClassSessionStatus.SCHEDULED ? (
+          {editability.canBook ? (
             <button
               type="button"
               onClick={() => onBook(session)}
@@ -215,7 +218,9 @@ export function SessionDetailPanel({
             >
               {session.status === ClassSessionStatus.CANCELLED
                 ? 'Buổi học đã bị hủy'
-                : 'Buổi học đã hoàn thành'}
+                : session.status === ClassSessionStatus.COMPLETED
+                  ? 'Buổi học đã hoàn thành'
+                  : 'Buổi học đã qua thời gian diễn ra'}
             </button>
           )}
         </div>
@@ -277,14 +282,16 @@ export function SessionDetailPanel({
                 {onEdit && (
                   <button
                     type="button"
+                    disabled={!editability.canEdit}
+                    title={editability.reason ?? 'Chỉnh sửa buổi học'}
                     onClick={() => onEdit(session)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     Chỉnh sửa buổi học
                   </button>
                 )}
-                {onCancel && session.status === ClassSessionStatus.SCHEDULED && (
+                {onCancel && editability.canCancel && (
                   <button
                     type="button"
                     disabled={isCancelling}
@@ -312,7 +319,10 @@ export function SessionDetailPanel({
                   </button>
                 )}
               </div>
-              {onDelete && session.currentBookings > 0 && (
+              {editability.reason && (
+                <p className="text-[11px] text-slate-500">{editability.reason}</p>
+              )}
+              {onDelete && session.currentBookings > 0 && editability.canCancel && (
                 <p className="text-[11px] text-slate-500">
                   Buổi học đã có {session.currentBookings} lượt đặt nên không thể xóa — hãy dùng{' '}
                   <span className="font-semibold text-amber-700">Hủy buổi</span>.

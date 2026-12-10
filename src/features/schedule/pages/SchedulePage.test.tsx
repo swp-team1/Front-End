@@ -57,12 +57,16 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
 
     expect(await screen.findByText(/Đã tạo buổi học #/i)).toBeInTheDocument();
 
-    // Hủy buổi học đang chọn (PUT status=CANCELLED)
+    // Hủy buổi học đang chọn (PUT status=CANCELLED) và kiểm tra không cho sửa/mở lại buổi đã hủy
     await user.click(screen.getByRole('button', { name: 'Hủy buổi' }));
     await user.click(screen.getByRole('button', { name: 'Xác nhận hủy buổi' }));
     expect(await screen.findByText(/Đã hủy buổi học #101/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Chỉnh sửa buổi học/i })).toBeDisabled();
+    expect(
+      screen.getByText(/Buổi học đã bị hủy, không thể chỉnh sửa hoặc mở lại/i),
+    ).toBeInTheDocument();
 
-    // Chuyển sang tab Quy tắc lặp lịch học và sinh buổi học
+    // Chuyển sang tab Quy tắc lặp lịch học, sinh buổi học và kiểm tra cảnh báo khi xóa quy tắc
     await user.click(screen.getByRole('tab', { name: /Quy tắc lặp lịch học/i }));
     expect(await screen.findByText('Quy tắc #5')).toBeInTheDocument();
 
@@ -74,9 +78,16 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
     await user.click(screen.getByRole('button', { name: /Xác nhận sinh buổi học/i }));
 
     expect(await screen.findByText(/Đã sinh \d+ buổi học cho lớp/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Xóa quy tắc Morning Vinyasa Yoga/i }));
+    expect(
+      await screen.findByText(/Các buổi học tương lai đã được sinh từ quy tắc này/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xác nhận xóa quy tắc' }));
+    expect(await screen.findByText(/Đã xóa quy tắc lịch #5/i)).toBeInTheDocument();
   });
 
-  it('MEMBER chọn buổi học sẽ chuyển hướng sang /bookings?week=YYYY-MM-DD&sessionId=ID', async () => {
+  it('MEMBER chọn buổi học sắp tới sẽ chuyển sang /bookings?week=YYYY-MM-DD&sessionId=ID, còn buổi đã hoàn thành chỉ xem chi tiết', async () => {
     const user = userEvent.setup();
     useAuthStore.getState().switchDemoRole(UserRole.MEMBER);
     renderSchedulePage();
@@ -86,6 +97,12 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
       await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
     ).toBeInTheDocument();
 
+    // Chọn buổi đã hoàn thành (#103) → không chuyển hướng sang /bookings
+    await user.click(screen.getByRole('button', { name: /Bơi lội nâng cao/i }));
+    expect(screen.queryByTestId('booking-target')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Buổi học đã hoàn thành' })).toBeDisabled();
+
+    // Chọn buổi SCHEDULED sắp tới (#101) → chuyển sang /bookings?week=...&sessionId=101
     await user.click(screen.getByRole('button', { name: /Morning Vinyasa Yoga/i }));
 
     expect(await screen.findByTestId('booking-target')).toHaveTextContent(

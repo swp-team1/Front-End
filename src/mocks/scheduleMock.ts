@@ -6,6 +6,7 @@ import {
   ensureTimeWithSeconds,
   getDayOfWeekFromDateKey,
   getMondayOfDateKey,
+  getSessionEditability,
 } from '@/features/schedule/constants';
 import type {
   ClassScheduleRule,
@@ -106,7 +107,13 @@ function createInitialRules(): ClassScheduleRule[] {
 }
 
 function createInitialSessions(): ClassSession[] {
-  const monday = getMondayOfDateKey(toDateKeyVN());
+  const todayKey = toDateKeyVN();
+  const monday = getMondayOfDateKey(todayKey);
+  const sunday = addDaysToDateKey(monday, 6);
+  // Đảm bảo buổi #101 luôn thuộc tuần hiện tại và chưa diễn ra để demo & test đặt lịch / chỉnh sửa.
+  const upcomingDateInWeek = todayKey < sunday ? addDaysToDateKey(todayKey, 1) : sunday;
+  const secondUpcomingDate = upcomingDateInWeek < sunday ? sunday : upcomingDateInWeek;
+
   return [
     {
       id: 101,
@@ -121,9 +128,9 @@ function createInitialSessions(): ClassSession[] {
       substituteCoachName: null,
       roomId: 1,
       roomName: 'Studio A',
-      sessionDate: monday,
-      startTime: '07:00:00',
-      endTime: '08:00:00',
+      sessionDate: upcomingDateInWeek,
+      startTime: todayKey === sunday ? '22:00:00' : '07:00:00',
+      endTime: todayKey === sunday ? '23:59:00' : '08:00:00',
       capacity: 20,
       currentBookings: 12,
       availableSpots: 8,
@@ -144,7 +151,7 @@ function createInitialSessions(): ClassSession[] {
       substituteCoachName: null,
       roomId: 2,
       roomName: 'Phòng Boxing Tầng 2',
-      sessionDate: addDaysToDateKey(monday, 2),
+      sessionDate: secondUpcomingDate,
       startTime: '18:00:00',
       endTime: '19:00:00',
       capacity: 16,
@@ -167,13 +174,13 @@ function createInitialSessions(): ClassSession[] {
       substituteCoachName: 'Trần Lan Anh',
       roomId: 3,
       roomName: 'Hồ bơi bốn mùa',
-      sessionDate: addDaysToDateKey(monday, 4),
+      sessionDate: monday,
       startTime: '06:30:00',
       endTime: '07:30:00',
       capacity: 20,
       currentBookings: 9,
       availableSpots: 11,
-      status: ClassSessionStatus.SCHEDULED,
+      status: ClassSessionStatus.COMPLETED,
       createdAt: '2026-01-21T08:00:00Z',
       updatedAt: '2026-01-21T08:00:00Z',
     },
@@ -190,6 +197,23 @@ export function resetMockScheduleData(): void {
   mockSessions = createInitialSessions();
   nextRuleId = 20;
   nextSessionId = 200;
+}
+
+/** Helper đồng bộ số lượt đặt chỗ cho mock store Booking khi tạo/hủy booking ở chế độ Mock UI. */
+export function adjustMockSessionBookings(sessionId: number, delta: number): ClassSession | null {
+  let updated: ClassSession | null = null;
+  mockSessions = mockSessions.map((session) => {
+    if (session.id !== sessionId) return session;
+    const nextBookings = Math.max(0, Math.min(session.capacity, session.currentBookings + delta));
+    updated = {
+      ...session,
+      currentBookings: nextBookings,
+      availableSpots: Math.max(session.capacity - nextBookings, 0),
+      updatedAt: new Date().toISOString(),
+    };
+    return updated;
+  });
+  return updated;
 }
 
 export async function mockListScheduleRules(
@@ -424,6 +448,13 @@ export async function mockUpdateClassSession(
   const existing = mockSessions.find((s) => s.id === id);
   if (!existing) {
     throw new ApiClientError(404, 'Không tìm thấy buổi học.');
+  }
+  const editability = getSessionEditability(existing);
+  if (!editability.canEdit) {
+    throw new ApiClientError(
+      400,
+      editability.reason ?? 'Không thể chỉnh sửa buổi học ở trạng thái hiện tại.',
+    );
   }
   const sportClass = MOCK_SCHEDULE_SPORT_CLASSES.find((c) => c.id === payload.sportClassId);
   const coach = MOCK_SCHEDULE_COACHES.find((c) => c.id === payload.coachId);

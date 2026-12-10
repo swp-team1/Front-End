@@ -8,6 +8,7 @@ import { ApiClientError } from '@/shared/types/api';
 import { formatLocalTime, toDateKeyVN } from '@/shared/utils/format';
 import {
   ensureTimeWithSeconds,
+  getSessionEditability,
   SESSION_STATUS_OPTIONS,
 } from '@/features/schedule/constants';
 import {
@@ -105,9 +106,10 @@ export function ClassSessionFormModal({
     register,
     handleSubmit,
     reset,
+    getValues,
     setError,
     setValue,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<SessionFormValues>({
     resolver: zodResolver(sessionFormSchema),
     defaultValues: {
@@ -123,6 +125,7 @@ export function ClassSessionFormModal({
     },
   });
 
+  // Chỉ reset form khi mở modal hoặc đổi buổi học đang sửa (không reset khi danh sách lookup tải xong).
   useEffect(() => {
     if (!open) return;
     setServerError(null);
@@ -142,27 +145,50 @@ export function ClassSessionFormModal({
         status: editingSession.status,
       });
     } else {
-      const defaultClass = sportClasses[0];
       reset({
-        sportClassId: defaultClass ? String(defaultClass.id) : '',
-        coachId: coaches[0] ? String(coaches[0].id) : '',
+        sportClassId: '',
+        coachId: '',
         substituteCoachId: '',
-        roomId: rooms[0] ? String(rooms[0].id) : '',
+        roomId: '',
         sessionDate: toDateKeyVN(),
         startTime: '07:00',
         endTime: '08:00',
-        capacity: String(defaultClass?.maxCapacity ?? 20),
+        capacity: '20',
         status: ClassSessionStatus.SCHEDULED,
       });
     }
-  }, [open, editingSession, reset, sportClasses, coaches, rooms]);
+  }, [open, editingSession, reset]);
+
+  // Điền giá trị mặc định cho select khi danh sách lớp/phòng/HLV tải xong mà không ghi đè dữ liệu người dùng đang nhập.
+  useEffect(() => {
+    if (!open || editingSession) return;
+    if (!getValues('sportClassId') && !dirtyFields.sportClassId && sportClasses[0]) {
+      setValue('sportClassId', String(sportClasses[0].id));
+      if (!dirtyFields.capacity) {
+        setValue('capacity', String(sportClasses[0].maxCapacity));
+      }
+    }
+    if (!getValues('coachId') && !dirtyFields.coachId && coaches[0]) {
+      setValue('coachId', String(coaches[0].id));
+    }
+    if (!getValues('roomId') && !dirtyFields.roomId && rooms[0]) {
+      setValue('roomId', String(rooms[0].id));
+    }
+  }, [open, editingSession, sportClasses, coaches, rooms, getValues, setValue, dirtyFields]);
 
   if (!open) return null;
 
   const isSubmitting = createSession.isPending || updateSession.isPending;
+  const editingGuard = editingSession ? getSessionEditability(editingSession) : null;
+  const isLockedEdit = Boolean(editingGuard && !editingGuard.canEdit);
 
   const onSubmit = async (values: SessionFormValues) => {
     setServerError(null);
+
+    if (editingGuard && !editingGuard.canEdit) {
+      setServerError(editingGuard.reason ?? 'Không thể chỉnh sửa buổi học này.');
+      return;
+    }
 
     const capacityNum = Number(values.capacity);
     if (editingSession && capacityNum < editingSession.currentBookings) {
@@ -425,7 +451,12 @@ export function ClassSessionFormModal({
               >
                 Trạng thái
               </label>
-              <select id="session-status" {...register('status')} className={inputClass}>
+              <select
+                id="session-status"
+                disabled={!editingSession || isLockedEdit}
+                {...register('status')}
+                className={inputClass}
+              >
                 {SESSION_STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
@@ -437,6 +468,15 @@ export function ClassSessionFormModal({
               )}
             </div>
           </div>
+
+          {isLockedEdit && editingGuard?.reason && (
+            <p
+              role="alert"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800"
+            >
+              {editingGuard.reason}
+            </p>
+          )}
 
           {serverError && (
             <p
@@ -457,7 +497,7 @@ export function ClassSessionFormModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isLockedEdit}
               className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting
