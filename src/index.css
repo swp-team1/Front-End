@@ -47,7 +47,7 @@
   --stepper-desc: #475569;
   --stepper-hover-bg: rgba(15, 23, 42, 0.05);
 
-  /* Homepage Light tokens */
+  /* Homepage Light tokens (Default SportCore — untouched when Christmas OFF) */
   --home-bg: #f8fafc;
   --home-surface: #ffffff;
   --home-surface-subtle: #f1f5f9;
@@ -73,7 +73,7 @@
   --home-nav-pill-border: rgba(255, 255, 255, 0.24);
   --home-nav-underline: #34d399;
 
-  /* Footer & Holiday tokens */
+  /* Footer & CTA tokens */
   --home-footer-bg: #f8fafc;
   --home-footer-fg: #0f172a;
   --home-footer-muted: #475569;
@@ -81,14 +81,17 @@
   --home-footer-border: rgba(15, 23, 42, 0.1);
 
   --home-cta-bg: #047857;
+  --home-cta-hover: #065f46;
   --home-cta-ring: transparent;
-  --home-holiday-burgundy: #9b1c2c;
-  --home-holiday-burgundy-soft: #fdf2f2;
-  --home-holiday-gold: #c79a42;
-  --home-holiday-gold-soft: rgba(199, 154, 66, 0.16);
+  --home-holiday-burgundy: #6e2431;
+  --home-holiday-burgundy-soft: #f3eaec;
+  --home-holiday-gold: #a99674;
+  --home-holiday-line: rgba(169, 150, 116, 0.34);
+  --home-horizon-fill: #e6ebe6;
+  --home-horizon-back: #edf1ec;
 }
 
-/* Homepage Dark tokens (Neutral Athletic Pine-Charcoal, no navy slate) */
+/* Homepage Dark tokens (Default SportCore Dark — neutral charcoal-pine) */
 :root[data-home-theme='dark'] .home-shell {
   --home-bg: #0b100e;
   --home-surface: #121916;
@@ -105,6 +108,7 @@
   --home-accent-soft: rgba(16, 185, 129, 0.14);
   --home-accent-soft-fg: #6ee7b7;
   --home-cta-bg: #059669;
+  --home-cta-hover: #047857;
   --home-cta-ring: transparent;
 
   --home-nav-bg: rgba(13, 20, 18, 0.9);
@@ -142,117 +146,131 @@
   --stepper-hover-bg: rgba(255, 255, 255, 0.06);
 }
 
-/* Independent Christmas Theme — Light (Warm Winter Cream · Pine · Burgundy · Champagne Gold) */
+/* ==========================================================================
+   Soft Premium Christmas / Winter Sports Club — Light
+   Calm winter alabaster · deep spruce · muted wine burgundy · brushed champagne
+   ========================================================================== */
 :root[data-home-holiday='christmas'] .home-shell {
-  --home-bg: #f6efe2;
-  --home-surface: #fffcf6;
-  --home-surface-subtle: #efe5d2;
-  --home-border: rgba(15, 64, 47, 0.15);
-  --home-border-strong: rgba(186, 138, 52, 0.45);
-  --home-fg: #13251e;
-  --home-fg-muted: #3d4f46;
-  --home-fg-subtle: #5d6e65;
-  --home-accent: #0f4c3a;
-  --home-accent-hover: #0a3629;
-  --home-accent-ink: #0f4c3a;
-  --home-accent-soft: #f5ebd4;
-  --home-accent-soft-fg: #6b4c12;
-  --home-cta-bg: #9b1c2c;
-  --home-cta-ring: rgba(212, 168, 79, 0.55);
+  --home-bg: #f1f2ee;
+  --home-surface: #fafaf6;
+  --home-surface-subtle: #e7ebe5;
+  --home-border: rgba(22, 48, 39, 0.11);
+  --home-border-strong: rgba(145, 131, 104, 0.34);
+  --home-fg: #16231e;
+  --home-fg-muted: #42524b;
+  --home-fg-subtle: #5d6d66;
+  --home-accent: #1d4b3c;
+  --home-accent-hover: #163a2e;
+  --home-accent-fg: #faf8f5;
+  --home-accent-ink: #215342;
+  --home-accent-soft: #e6ece7;
+  --home-accent-soft-fg: #23473b;
+  --home-cta-bg: #6e2431;
+  --home-cta-hover: #581c27;
+  --home-cta-ring: rgba(196, 181, 152, 0.32);
 
-  /* Pine-green frosted glass nav with champagne gold trim & standout active pill */
-  --home-nav-bg: rgba(12, 47, 35, 0.94);
-  --home-nav-border: rgba(229, 196, 124, 0.5);
-  --home-nav-fg: rgba(247, 236, 211, 0.86);
-  --home-nav-fg-hover: #fff8e7;
-  --home-nav-hover-bg: rgba(229, 196, 124, 0.14);
-  --home-nav-pill-bg: rgba(229, 196, 124, 0.24);
-  --home-nav-pill-border: rgba(242, 215, 152, 0.72);
-  --home-nav-underline: #f2d798;
+  /* Soft deep spruce frosted glass nav with muted brushed champagne trim */
+  --home-nav-bg: rgba(17, 37, 31, 0.92);
+  --home-nav-border: rgba(198, 185, 160, 0.24);
+  --home-nav-fg: rgba(227, 232, 226, 0.8);
+  --home-nav-fg-hover: #f7f6f0;
+  --home-nav-hover-bg: rgba(255, 255, 255, 0.06);
+  --home-nav-pill-bg: rgba(43, 86, 69, 0.58);
+  --home-nav-pill-border: rgba(198, 185, 160, 0.38);
+  --home-nav-underline: #c7b899;
 
-  /* Rich Pine Forest Footer with Champagne Trim */
-  --home-footer-bg: #0c2b20;
-  --home-footer-fg: #faf2df;
-  --home-footer-muted: rgba(247, 236, 211, 0.84);
-  --home-footer-subtle: rgba(229, 196, 124, 0.78);
-  --home-footer-border: rgba(229, 196, 124, 0.42);
+  /* Serene Pine Forest Footer */
+  --home-footer-bg: #122620;
+  --home-footer-fg: #f2f1eb;
+  --home-footer-muted: rgba(224, 229, 223, 0.8);
+  --home-footer-subtle: rgba(191, 183, 165, 0.76);
+  --home-footer-border: rgba(198, 185, 160, 0.22);
 
-  --home-holiday-burgundy: #9b1c2c;
-  --home-holiday-burgundy-soft: #faeaec;
-  --home-holiday-gold: #c79a42;
-  --home-holiday-gold-soft: rgba(199, 154, 66, 0.18);
+  --home-holiday-burgundy: #6e2431;
+  --home-holiday-burgundy-soft: #f3eaec;
+  --home-holiday-gold: #a99674;
+  --home-holiday-line: rgba(169, 150, 116, 0.34);
+  --home-horizon-fill: #e4e9e4;
+  --home-horizon-back: #ecefe9;
 
-  --stepper-completed-bg: #0f4c3a;
-  --stepper-completed-fg: #fff8e7;
-  --stepper-completed-border: #c79a42;
-  --stepper-current-bg: #faeaec;
-  --stepper-current-fg: #8c1726;
-  --stepper-current-border: #9b1c2c;
-  --stepper-upcoming-bg: #fffcf6;
-  --stepper-upcoming-fg: #5d6e65;
-  --stepper-upcoming-border: rgba(186, 138, 52, 0.45);
-  --stepper-connector: rgba(186, 138, 52, 0.36);
-  --stepper-connector-completed: #0f4c3a;
-  --stepper-label: #13251e;
-  --stepper-label-current: #7c1321;
-  --stepper-label-upcoming: #495b52;
-  --stepper-desc: #3d4f46;
+  --stepper-completed-bg: #1d4b3c;
+  --stepper-completed-fg: #f8f7f2;
+  --stepper-completed-border: #1d4b3c;
+  --stepper-current-bg: #f5ecee;
+  --stepper-current-fg: #6e2431;
+  --stepper-current-border: #7c2d3b;
+  --stepper-upcoming-bg: #fafaf6;
+  --stepper-upcoming-fg: #5d6d66;
+  --stepper-upcoming-border: rgba(145, 131, 104, 0.34);
+  --stepper-connector: rgba(145, 131, 104, 0.28);
+  --stepper-connector-completed: #1d4b3c;
+  --stepper-label: #16231e;
+  --stepper-label-current: #621f2b;
+  --stepper-label-upcoming: #4e5e57;
+  --stepper-desc: #42524b;
 }
 
-/* Independent Christmas Theme — Dark (Deep Evergreen Pine Night · Champagne Gold · Burgundy) */
+/* ==========================================================================
+   Soft Premium Christmas / Winter Sports Club — Dark
+   Misty winter spruce night · muted wine burgundy · quiet brushed champagne
+   ========================================================================== */
 :root[data-home-theme='dark'][data-home-holiday='christmas'] .home-shell {
-  --home-bg: #071913;
-  --home-surface: #0e251d;
-  --home-surface-subtle: #153328;
-  --home-border: rgba(230, 198, 128, 0.2);
-  --home-border-strong: rgba(230, 198, 128, 0.44);
-  --home-fg: #f8f2e4;
-  --home-fg-muted: #d6ddd4;
-  --home-fg-subtle: #9cb3a7;
-  --home-accent: #14634b;
-  --home-accent-hover: #19785b;
-  --home-accent-ink: #e9c983;
-  --home-accent-soft: rgba(230, 198, 128, 0.16);
-  --home-accent-soft-fg: #f2d798;
-  --home-cta-bg: #a31d2f;
-  --home-cta-ring: rgba(242, 215, 152, 0.52);
+  --home-bg: #0d1816;
+  --home-surface: #13221f;
+  --home-surface-subtle: #192c28;
+  --home-border: rgba(198, 185, 160, 0.13);
+  --home-border-strong: rgba(198, 185, 160, 0.26);
+  --home-fg: #eff2ed;
+  --home-fg-muted: #bfcbc5;
+  --home-fg-subtle: #8da097;
+  --home-accent: #235c49;
+  --home-accent-hover: #2a6d56;
+  --home-accent-fg: #faf8f5;
+  --home-accent-ink: #c4b494;
+  --home-accent-soft: rgba(196, 180, 148, 0.12);
+  --home-accent-soft-fg: #d6cbb4;
+  --home-cta-bg: #782736;
+  --home-cta-hover: #63202d;
+  --home-cta-ring: rgba(204, 190, 164, 0.26);
 
-  --home-nav-bg: rgba(9, 36, 27, 0.95);
-  --home-nav-border: rgba(236, 206, 140, 0.5);
-  --home-nav-fg: rgba(247, 236, 211, 0.86);
-  --home-nav-fg-hover: #fff8e7;
-  --home-nav-hover-bg: rgba(236, 206, 140, 0.14);
-  --home-nav-pill-bg: rgba(236, 206, 140, 0.24);
-  --home-nav-pill-border: rgba(245, 221, 164, 0.72);
-  --home-nav-underline: #f5dda4;
+  --home-nav-bg: rgba(14, 30, 26, 0.93);
+  --home-nav-border: rgba(198, 185, 160, 0.24);
+  --home-nav-fg: rgba(227, 232, 226, 0.8);
+  --home-nav-fg-hover: #f7f6f0;
+  --home-nav-hover-bg: rgba(255, 255, 255, 0.06);
+  --home-nav-pill-bg: rgba(43, 86, 69, 0.56);
+  --home-nav-pill-border: rgba(198, 185, 160, 0.36);
+  --home-nav-underline: #c7b899;
 
-  --home-footer-bg: #05130e;
-  --home-footer-fg: #faf2df;
-  --home-footer-muted: rgba(247, 236, 211, 0.84);
-  --home-footer-subtle: rgba(236, 206, 140, 0.78);
-  --home-footer-border: rgba(236, 206, 140, 0.36);
+  --home-footer-bg: #091311;
+  --home-footer-fg: #eff2ed;
+  --home-footer-muted: rgba(209, 217, 212, 0.8);
+  --home-footer-subtle: rgba(182, 172, 152, 0.72);
+  --home-footer-border: rgba(198, 185, 160, 0.2);
 
-  --home-holiday-burgundy: #b42336;
-  --home-holiday-burgundy-soft: rgba(163, 29, 47, 0.28);
-  --home-holiday-gold: #e9c983;
-  --home-holiday-gold-soft: rgba(233, 201, 131, 0.18);
+  --home-holiday-burgundy: #782736;
+  --home-holiday-burgundy-soft: rgba(120, 39, 54, 0.26);
+  --home-holiday-gold: #b6a382;
+  --home-holiday-line: rgba(182, 163, 130, 0.24);
+  --home-horizon-fill: #0d1816;
+  --home-horizon-back: #162925;
 
-  --stepper-completed-bg: #14634b;
-  --stepper-completed-fg: #fff8e7;
-  --stepper-completed-border: #e9c983;
-  --stepper-current-bg: #45121b;
-  --stepper-current-fg: #fce8d5;
-  --stepper-current-border: #e9c983;
-  --stepper-upcoming-bg: #132c23;
-  --stepper-upcoming-fg: #b2c5bb;
-  --stepper-upcoming-border: rgba(233, 201, 131, 0.36);
-  --stepper-connector: rgba(233, 201, 131, 0.28);
-  --stepper-connector-completed: #e9c983;
-  --stepper-label: #f4eedf;
-  --stepper-label-current: #f5dda4;
-  --stepper-label-upcoming: #a7bdb2;
-  --stepper-desc: #c7d4cc;
-  --stepper-hover-bg: rgba(233, 201, 131, 0.08);
+  --stepper-completed-bg: #235c49;
+  --stepper-completed-fg: #f5f4ef;
+  --stepper-completed-border: #3a7a64;
+  --stepper-current-bg: #331820;
+  --stepper-current-fg: #f0dce0;
+  --stepper-current-border: #a66874;
+  --stepper-upcoming-bg: #162723;
+  --stepper-upcoming-fg: #9fb1a8;
+  --stepper-upcoming-border: rgba(182, 163, 130, 0.26);
+  --stepper-connector: rgba(182, 163, 130, 0.22);
+  --stepper-connector-completed: #3a7a64;
+  --stepper-label: #e7ece7;
+  --stepper-label-current: #f2e5d5;
+  --stepper-label-upcoming: #9fb1a8;
+  --stepper-desc: #b8c6bf;
+  --stepper-hover-bg: rgba(198, 185, 160, 0.07);
 }
 
 .home-shell {
@@ -263,12 +281,22 @@
     color 280ms ease;
 }
 
+.home-cta-primary {
+  background-color: var(--home-cta-bg);
+  color: var(--home-accent-fg);
+  box-shadow: inset 0 0 0 1px var(--home-cta-ring);
+}
+
+.home-cta-primary:hover {
+  background-color: var(--home-cta-hover);
+}
+
 .home-glass-nav {
   background-color: var(--home-nav-bg);
   border-color: var(--home-nav-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 12px 32px -12px rgba(2, 6, 23, 0.48);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 30px -14px rgba(2, 6, 23, 0.45);
   transition:
     background-color 280ms ease,
     border-color 280ms ease,
@@ -277,8 +305,8 @@
 
 :root[data-home-holiday='christmas'] .home-glass-nav {
   box-shadow:
-    inset 0 1px 0 rgba(245, 221, 164, 0.24),
-    0 14px 34px -12px rgba(4, 24, 17, 0.62);
+    inset 0 1px 0 rgba(220, 212, 194, 0.14),
+    0 14px 32px -14px rgba(6, 20, 16, 0.56);
 }
 
 .home-nav-item {
@@ -294,37 +322,38 @@
   color: #ffffff;
   background-color: var(--home-nav-pill-bg);
   border-color: var(--home-nav-pill-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transform: translateY(-0.5px);
 }
 
 :root[data-home-holiday='christmas'] .home-nav-item[data-active='true'] {
-  color: #fff8e7;
+  color: #f7f5ee;
   box-shadow:
-    inset 0 1px 0 rgba(245, 221, 164, 0.36),
-    0 4px 12px -4px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(226, 217, 198, 0.2),
+    0 4px 12px -6px rgba(0, 0, 0, 0.32);
 }
 
-/* Subtle static SVG festive star & snowflake dot motif (Light & Dark Christmas) */
-:root[data-home-holiday='christmas'] .home-festive-pattern {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23b58732' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M24 16v12M18 22h12M20 18l8 8M28 18l-8 8'/%3E%3Ccircle cx='72' cy='24' r='1.5' fill='%239b1c2c' fill-opacity='0.16' stroke='none'/%3E%3Cpath d='M72 64l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='%23b58732' fill-opacity='0.11' stroke='none'/%3E%3Ccircle cx='22' cy='74' r='1.5' fill='%230f4c3a' fill-opacity='0.14' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 96px 96px;
+/* Whisper-quiet static SVG winter snow-dot & starfield texture (zero heavy animation) */
+:root[data-home-holiday='christmas'] .home-winter-snow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23214b3c' fill-opacity='0.065'%3E%3Ccircle cx='18' cy='22' r='1.4'/%3E%3Ccircle cx='78' cy='16' r='1.1'/%3E%3Ccircle cx='104' cy='58' r='1.5'/%3E%3Ccircle cx='44' cy='84' r='1.2'/%3E%3Ccircle cx='90' cy='102' r='1.1'/%3E%3Cpath d='M60 44l1.2 3.2 3.2 1.2-3.2 1.2-1.2 3.2-1.2-3.2-3.2-1.2 3.2-1.2z' fill='%238c7b5c' fill-opacity='0.11'/%3E%3Cpath d='M22 96l0.9 2.4 2.4 0.9-2.4 0.9-0.9 2.4-0.9-2.4-2.4-0.9 2.4-0.9z' fill='%236e2431' fill-opacity='0.08'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
 }
 
-:root[data-home-theme='dark'][data-home-holiday='christmas'] .home-festive-pattern {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23e9c983' stroke-opacity='0.16' stroke-width='1'%3E%3Cpath d='M24 16v12M18 22h12M20 18l8 8M28 18l-8 8'/%3E%3Ccircle cx='72' cy='24' r='1.5' fill='%23e9c983' fill-opacity='0.22' stroke='none'/%3E%3Cpath d='M72 64l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='%23e9c983' fill-opacity='0.14' stroke='none'/%3E%3Ccircle cx='22' cy='74' r='1.5' fill='%23d97706' fill-opacity='0.18' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 96px 96px;
+:root[data-home-theme='dark'][data-home-holiday='christmas'] .home-winter-snow,
+:root[data-home-holiday='christmas'] .home-winter-snow-dark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23e8eee9' fill-opacity='0.09'%3E%3Ccircle cx='18' cy='22' r='1.4'/%3E%3Ccircle cx='78' cy='16' r='1.1'/%3E%3Ccircle cx='104' cy='58' r='1.5'/%3E%3Ccircle cx='44' cy='84' r='1.2'/%3E%3Ccircle cx='90' cy='102' r='1.1'/%3E%3Cpath d='M60 44l1.2 3.2 3.2 1.2-3.2 1.2-1.2 3.2-1.2-3.2-3.2-1.2 3.2-1.2z' fill='%23c9baa0' fill-opacity='0.15'/%3E%3Cpath d='M22 96l0.9 2.4 2.4 0.9-2.4 0.9-0.9 2.4-0.9-2.4-2.4-0.9 2.4-0.9z' fill='%23e8eee9' fill-opacity='0.11'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
 }
 
-/* Subtle 2px festive pine-gold-burgundy hairline divider */
+/* Soft muted brushed-champagne hairline divider */
 .home-festive-divider {
-  height: 2px;
+  height: 1px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(199, 154, 66, 0.55) 20%,
-    rgba(155, 28, 44, 0.6) 50%,
-    rgba(199, 154, 66, 0.55) 80%,
+    rgba(169, 150, 116, 0.34) 24%,
+    rgba(110, 36, 49, 0.36) 50%,
+    rgba(169, 150, 116, 0.34) 76%,
     transparent 100%
   );
 }
@@ -332,7 +361,7 @@
 @keyframes homeHolidayPop {
   from {
     opacity: 0;
-    transform: translateY(3px) scale(0.96);
+    transform: translateY(3px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -341,7 +370,7 @@
 }
 
 .home-holiday-pop {
-  animation: homeHolidayPop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: homeHolidayPop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* ProgressStepper Dark Tone Fallback when used outside .home-shell */

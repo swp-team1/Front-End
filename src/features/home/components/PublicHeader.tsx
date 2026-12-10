@@ -36,7 +36,7 @@ const THEME_OPTIONS: ReadonlyArray<{
   { mode: 'system', label: 'Theo hệ thống', icon: Monitor },
 ];
 
-/** Minimalist SVG Santa hat perched cleanly on the SportCore badge in Christmas mode. */
+/** Refined minimalist SVG Santa hat in muted wine-burgundy & soft cream trim. */
 export function SantaHatMark({ className }: { className?: string }) {
   return (
     <svg
@@ -47,13 +47,13 @@ export function SantaHatMark({ className }: { className?: string }) {
     >
       <path
         d="M4.5 13.5C5.2 6.8 10.6 2.8 17.5 3.6C19.6 3.8 21.1 5 21.6 6.7C19.7 5.9 17.7 6.3 16.5 7.7C17.8 9.2 18.6 11.2 18.7 13.5H4.5Z"
-        fill="#B91C2E"
-        stroke="#F5DDA4"
-        strokeWidth="0.9"
+        fill="#7d2735"
+        stroke="#d5c8b0"
+        strokeWidth="0.7"
         strokeLinejoin="round"
       />
-      <rect x="2.6" y="12.2" width="17.2" height="3.6" rx="1.8" fill="#FFF8EB" />
-      <circle cx="21.2" cy="7.2" r="2.2" fill="#FFF8EB" stroke="#E9C983" strokeWidth="0.6" />
+      <rect x="2.6" y="12.2" width="17.2" height="3.4" rx="1.7" fill="#f3efe6" />
+      <circle cx="21.2" cy="7.2" r="2.1" fill="#f3efe6" />
     </svg>
   );
 }
@@ -97,7 +97,7 @@ export function PublicHeader({
   return (
     <header className="pointer-events-none sticky top-0 z-40 -mb-[68px] px-4 pt-3 sm:px-6">
       <div className="home-glass-nav pointer-events-auto mx-auto flex h-14 max-w-[1320px] items-center justify-between gap-2 rounded-2xl border px-3 backdrop-blur-md sm:px-4">
-        {/* Brand with optional seasonal Santa hat */}
+        {/* Brand with refined seasonal Santa hat */}
         <Link
           to={ROUTES.HOME}
           onClick={handleBrandClick}
@@ -107,7 +107,7 @@ export function PublicHeader({
             className={cn(
               'relative flex h-8 w-8 items-center justify-center rounded-lg text-white transition-colors duration-200',
               christmasEnabled
-                ? 'bg-[#12513d] ring-1 ring-[#f2d798]/70'
+                ? 'bg-[#1c4738] ring-1 ring-[#c9baa0]/40'
                 : 'bg-emerald-600 ring-1 ring-white/15',
             )}
           >
@@ -119,20 +119,20 @@ export function PublicHeader({
           <span
             className={cn(
               'font-[family-name:var(--font-display)] text-base font-semibold tracking-[-0.02em] transition-colors duration-200 sm:text-lg',
-              christmasEnabled ? 'text-[#faf0d7]' : 'text-white',
+              christmasEnabled ? 'text-[#f3efe6]' : 'text-white',
             )}
           >
             SportCore
           </span>
         </Link>
 
-        {/* Desktop Frosted Pill Navigation with ScrollSpy + Underline + Seasonal Icons */}
+        {/* Desktop Frosted Pill Navigation with ScrollSpy + Muted Seasonal Accents */}
         <nav
           aria-label="Điều hướng trang chủ"
           className={cn(
             'hidden shrink-0 items-center gap-0.5 rounded-full border p-1 transition-colors duration-200 lg:flex xl:gap-1',
             christmasEnabled
-              ? 'border-[#f2d798]/28 bg-[#071f17]/45'
+              ? 'border-[#c6b9a0]/16 bg-[#0b1b16]/45'
               : 'border-white/10 bg-white/[0.04]',
           )}
         >
@@ -156,9 +156,9 @@ export function PublicHeader({
                   <HolidayIcon
                     className={cn(
                       'home-holiday-pop h-3 w-3 shrink-0 transition-colors xl:h-3.5 xl:w-3.5',
-                      isActive ? 'text-[#f5dda4]' : 'text-[#d9b870]/85',
+                      isActive ? 'text-[#d8ccb5]' : 'text-[#a99e87]/75',
                     )}
-                    strokeWidth={1.75}
+                    strokeWidth={1.7}
                     aria-hidden="true"
                   />
                 )}
@@ -185,7 +185,7 @@ export function PublicHeader({
             className={cn(
               'inline-flex items-center rounded-full border p-0.5 transition-colors',
               christmasEnabled
-                ? 'border-[#f2d798]/30 bg-[#071f17]/50'
+                ? 'border-[#c6b9a0]/18 bg-[#0b1b16]/45'
                 : 'border-white/12 bg-white/[0.05]',
             )}
           >
@@ -205,7 +205,7 @@ export function PublicHeader({
                     'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-400',
                     selected
                       ? christmasEnabled
-                        ? 'bg-[#e9c983]/26 text-[#fff6df] shadow-[inset_0_1px_0_rgba(245,221,164,0.35)]'
+                        ? 'bg-[#2c5746]/80 text-[#f3efe6] shadow-[inset_0_1px_0_rgba(220,212,194,0.2)]'
                         : 'bg-white/18 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
                       : 'text-slate-300 hover:bg-white/8 hover:text-white',
                   )}
@@ -227,7 +227,7 @@ export function PublicHeader({
               'inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-[color,background-color,border-color,transform] duration-200 active:scale-[0.97]',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
               christmasEnabled
-                ? 'border-[#f2d798]/70 bg-[#9b1c2c] text-[#fff6df] shadow-[inset_0_1px_0_rgba(245,221,164,0.38)] hover:bg-[#7f1d1d]'
+                ? 'border-[#c6b9a0]/38 bg-[#6e2431] text-[#f7f3eb] shadow-[inset_0_1px_0_rgba(226,217,198,0.2)] hover:bg-[#5c1e29]'
                 : 'border-white/12 bg-white/[0.05] text-slate-300 hover:bg-white/10 hover:text-white',
             )}
           >
@@ -237,7 +237,7 @@ export function PublicHeader({
 
           <span
             aria-hidden="true"
-            className={cn('h-4 w-px', christmasEnabled ? 'bg-[#f2d798]/30' : 'bg-white/12')}
+            className={cn('h-4 w-px', christmasEnabled ? 'bg-[#c6b9a0]/22' : 'bg-white/12')}
           />
 
           {user ? (
@@ -251,7 +251,7 @@ export function PublicHeader({
                   'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium text-white transition-[background-color,transform] duration-200 active:scale-[0.98]',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
                   christmasEnabled
-                    ? 'bg-[#9b1c2c] ring-1 ring-[#f2d798]/60 hover:bg-[#7f1d1d]'
+                    ? 'bg-[#6e2431] ring-1 ring-[#c6b9a0]/32 hover:bg-[#581c27]'
                     : 'bg-emerald-600 ring-1 ring-white/15 hover:bg-emerald-500',
                 )}
               >
@@ -266,7 +266,7 @@ export function PublicHeader({
                 className={cn(
                   'shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 xl:px-2.5 xl:text-sm',
                   christmasEnabled
-                    ? 'text-[#f7ecd3] hover:text-white'
+                    ? 'text-[#e7ebe4] hover:text-white'
                     : 'text-slate-200 hover:text-white',
                 )}
               >
@@ -278,7 +278,7 @@ export function PublicHeader({
                   'inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium text-white transition-[background-color,transform] duration-200 active:scale-[0.98] xl:px-4 xl:text-sm',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
                   christmasEnabled
-                    ? 'bg-[#9b1c2c] ring-1 ring-[#f2d798]/60 hover:bg-[#7f1d1d]'
+                    ? 'bg-[#6e2431] ring-1 ring-[#c6b9a0]/32 hover:bg-[#581c27]'
                     : 'bg-emerald-600 ring-1 ring-white/15 hover:bg-emerald-500',
                 )}
               >
@@ -299,7 +299,7 @@ export function PublicHeader({
               'inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors md:hidden',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
               christmasEnabled
-                ? 'border-[#f2d798]/65 bg-[#9b1c2c] text-[#fff6df]'
+                ? 'border-[#c6b9a0]/38 bg-[#6e2431] text-[#f7f3eb]'
                 : 'border-white/12 bg-white/[0.05] text-slate-300 hover:bg-white/10 hover:text-white',
             )}
           >
@@ -348,8 +348,8 @@ export function PublicHeader({
                   <span className="inline-flex items-center gap-2">
                     {christmasEnabled && (
                       <HolidayIcon
-                        className="h-3.5 w-3.5 text-[#f2d798]"
-                        strokeWidth={1.75}
+                        className="h-3.5 w-3.5 text-[#c7b899]"
+                        strokeWidth={1.7}
                         aria-hidden="true"
                       />
                     )}
@@ -415,7 +415,7 @@ export function PublicHeader({
                   className={cn(
                     'inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium text-white transition-colors',
                     christmasEnabled
-                      ? 'bg-[#9b1c2c] ring-1 ring-[#f2d798]/55 hover:bg-[#7f1d1d]'
+                      ? 'bg-[#6e2431] ring-1 ring-[#c6b9a0]/32 hover:bg-[#581c27]'
                       : 'bg-emerald-600 hover:bg-emerald-500',
                   )}
                 >
@@ -431,7 +431,7 @@ export function PublicHeader({
                   className={cn(
                     'inline-flex h-10 items-center justify-center rounded-xl px-4 text-sm font-medium text-white transition-colors',
                     christmasEnabled
-                      ? 'bg-[#9b1c2c] ring-1 ring-[#f2d798]/55 hover:bg-[#7f1d1d]'
+                      ? 'bg-[#6e2431] ring-1 ring-[#c6b9a0]/32 hover:bg-[#581c27]'
                       : 'bg-emerald-600 hover:bg-emerald-500',
                   )}
                 >

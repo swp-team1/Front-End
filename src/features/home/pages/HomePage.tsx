@@ -123,6 +123,7 @@ function buildOnboardingSteps(isAuthenticated: boolean): ProgressStepItem[] {
   ];
 }
 
+/** Quiet editorial muted-wine emblem medallion echoing winter club stationery. */
 function FestiveSectionSeal({
   icon: Icon,
 }: {
@@ -131,14 +132,51 @@ function FestiveSectionSeal({
   return (
     <span
       aria-hidden="true"
-      className="home-holiday-pop inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[#fff6df] shadow-sm"
+      className="home-holiday-pop inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[#f7f3eb]"
       style={{
         backgroundColor: 'var(--home-holiday-burgundy)',
-        borderColor: 'var(--home-holiday-gold)',
+        borderColor: 'var(--home-holiday-line)',
       }}
     >
-      <Icon className="h-4 w-4" strokeWidth={1.85} />
+      <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
     </span>
+  );
+}
+
+/** Subtle extending hairline accent beside section headings in Christmas mode. */
+function FestiveHeadingRule() {
+  return (
+    <span
+      aria-hidden="true"
+      className="home-holiday-pop hidden h-px w-14 shrink-0 sm:inline-block"
+      style={{ backgroundColor: 'var(--home-holiday-line)' }}
+    />
+  );
+}
+
+/** Minimal architectural winter pine-horizon silhouette band (zero pixel art, static SVG). */
+function WinterHorizonTrim({ variant = 'hero' }: { variant?: 'hero' | 'footer' }) {
+  const frontFill = variant === 'footer' ? 'var(--home-footer-bg)' : 'var(--home-bg)';
+  const backFill = variant === 'footer' ? 'rgba(26, 56, 46, 0.35)' : 'var(--home-horizon-back)';
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none relative w-full overflow-hidden">
+      <svg
+        viewBox="0 0 1440 34"
+        fill="none"
+        preserveAspectRatio="none"
+        className="block h-5 w-full sm:h-7"
+      >
+        <path
+          d="M0 34V24C140 16 260 22 410 18C560 14 700 22 860 16C1020 10 1190 21 1320 17C1375 15 1412 18 1440 20V34H0Z"
+          fill={backFill}
+        />
+        <path
+          d="M0 34V28L36 28L44 16L52 28L66 28L72 20L78 28H258L265 18L272 28H486L495 14L504 28L516 28L522 20L528 28H794L802 17L810 28H1068L1077 13L1086 28L1098 28L1104 20L1110 28H1356L1364 16L1372 28H1440V34H0Z"
+          fill={frontFill}
+        />
+      </svg>
+    </div>
   );
 }
 
@@ -170,7 +208,7 @@ export function HomePage() {
   const onboardingSteps = buildOnboardingSteps(Boolean(user));
   const heroImage = christmasEnabled ? heroChristmasPhoto : heroStudioPhoto;
   const heroAlt = christmasEnabled
-    ? 'Không gian sảnh tập thể thao SportCore mùa Giáng sinh với sàn gỗ, khung tạ, vòng gỗ treo, cây thông trang trí ánh đèn vàng và dây thông trên xà nhà'
+    ? 'Không gian sảnh tập thể thao SportCore mùa Giáng sinh với sàn gỗ, khung tạ, vòng gỗ treo, cây thông trang trí ánh đèn dịu và dây thông trên xà nhà'
     : 'Không gian sảnh tập thể thao SportCore với sàn gỗ tự nhiên kẻ vạch sân, tường xanh lục và ánh sáng ban mai qua khung cửa kính lớn';
 
   return (
@@ -190,27 +228,27 @@ export function HomePage() {
           aria-labelledby="hero-heading"
           className={cn(
             'relative border-b transition-colors duration-300',
-            christmasEnabled && 'home-festive-pattern',
+            christmasEnabled && 'home-winter-snow',
           )}
           style={{
             backgroundColor: 'var(--home-surface)',
             borderColor: 'var(--home-border)',
           }}
         >
-          <div className="mx-auto grid max-w-[1320px] items-center gap-8 px-6 pt-24 pb-12 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:pt-28 lg:pb-16">
+          <div className="mx-auto grid max-w-[1320px] items-center gap-8 px-6 pt-24 pb-10 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:pt-28 lg:pb-14">
             <div className="lg:col-span-6">
               {christmasEnabled && (
                 <div
                   className="home-holiday-pop mb-4 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium"
                   style={{
-                    borderColor: 'var(--home-holiday-gold)',
+                    borderColor: 'var(--home-border-strong)',
                     backgroundColor: 'var(--home-holiday-burgundy-soft)',
-                    color: resolvedTheme === 'dark' ? '#f7e7c1' : '#7c1321',
+                    color: resolvedTheme === 'dark' ? '#e5d8c5' : '#65212d',
                   }}
                 >
                   <Snowflake
                     className="h-3.5 w-3.5 shrink-0"
-                    strokeWidth={1.85}
+                    strokeWidth={1.75}
                     aria-hidden="true"
                   />
                   <span>Không gian mùa lễ hội tháng 12 tại SportCore</span>
@@ -238,14 +276,7 @@ export function HomePage() {
                   <>
                     <Link
                       to={ROUTES.DASHBOARD}
-                      className="inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform,box-shadow] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-                      style={{
-                        backgroundColor: 'var(--home-cta-bg)',
-                        color: 'var(--home-accent-fg)',
-                        boxShadow: christmasEnabled
-                          ? 'inset 0 0 0 1px var(--home-cta-ring)'
-                          : undefined,
-                      }}
+                      className="home-cta-primary inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                     >
                       <span>Vào bảng điều khiển</span>
                       <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -270,14 +301,7 @@ export function HomePage() {
                   <>
                     <Link
                       to={ROUTES.REGISTER}
-                      className="inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform,box-shadow] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-                      style={{
-                        backgroundColor: 'var(--home-cta-bg)',
-                        color: 'var(--home-accent-fg)',
-                        boxShadow: christmasEnabled
-                          ? 'inset 0 0 0 1px var(--home-cta-ring)'
-                          : undefined,
-                      }}
+                      className="home-cta-primary inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-medium transition-[background-color,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                     >
                       <span>Đăng ký thành viên</span>
                       <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -323,12 +347,14 @@ export function HomePage() {
 
             <div className="lg:col-span-6">
               <figure
-                className="relative overflow-hidden rounded-2xl border-2 transition-[border-color,box-shadow] duration-300"
+                className="relative overflow-hidden rounded-2xl border transition-[border-color,box-shadow] duration-300"
                 style={{
-                  borderColor: christmasEnabled ? 'var(--home-holiday-gold)' : 'var(--home-border)',
+                  borderColor: christmasEnabled
+                    ? 'var(--home-border-strong)'
+                    : 'var(--home-border)',
                   backgroundColor: 'var(--home-surface-subtle)',
                   boxShadow: christmasEnabled
-                    ? '0 18px 40px -18px rgba(15, 58, 42, 0.42)'
+                    ? '0 16px 36px -20px rgba(14, 34, 28, 0.36)'
                     : undefined,
                 }}
               >
@@ -338,13 +364,16 @@ export function HomePage() {
                   width={1280}
                   height={720}
                   fetchPriority="high"
-                  className="aspect-[16/10] w-full object-cover object-center lg:aspect-[4/3]"
+                  className={cn(
+                    'aspect-[16/10] w-full object-cover object-center transition-[filter] duration-300 lg:aspect-[4/3]',
+                    christmasEnabled && 'brightness-[0.96] saturate-[0.88]',
+                  )}
                 />
               </figure>
             </div>
           </div>
 
-          {christmasEnabled && <div aria-hidden="true" className="home-festive-divider w-full" />}
+          {christmasEnabled && <WinterHorizonTrim variant="hero" />}
         </section>
 
         {/* 2. Không gian & Dịch vụ — Tight Architectural Spec List */}
@@ -356,8 +385,12 @@ export function HomePage() {
         >
           <div className="mx-auto grid max-w-[1320px] gap-8 px-6 py-12 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-16">
             <div className="lg:col-span-4">
-              <div className="flex items-center gap-3">
-                {christmasEnabled && <FestiveSectionSeal icon={TreePine} />}
+              <div className="flex items-start gap-3">
+                {christmasEnabled && (
+                  <span className="mt-1">
+                    <FestiveSectionSeal icon={TreePine} />
+                  </span>
+                )}
                 <h2
                   id="services-heading"
                   className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
@@ -436,6 +469,7 @@ export function HomePage() {
                   >
                     Bộ môn & lớp học
                   </h2>
+                  {christmasEnabled && <FestiveHeadingRule />}
                 </div>
                 <p
                   className="mt-2 text-sm leading-relaxed"
@@ -526,7 +560,10 @@ export function HomePage() {
         <section
           id="goi-thanh-vien"
           aria-labelledby="packages-heading"
-          className="scroll-mt-24 transition-colors duration-300"
+          className={cn(
+            'scroll-mt-24 transition-colors duration-300',
+            christmasEnabled && 'home-winter-snow',
+          )}
           style={{ backgroundColor: 'var(--home-bg)' }}
         >
           <div className="mx-auto max-w-[1320px] px-6 py-12 lg:px-8 lg:py-16">
@@ -541,6 +578,7 @@ export function HomePage() {
                   >
                     Gói thành viên đang mở bán
                   </h2>
+                  {christmasEnabled && <FestiveHeadingRule />}
                 </div>
                 <p
                   className="mt-2 text-sm leading-relaxed sm:text-base"
@@ -637,7 +675,7 @@ export function HomePage() {
                         className="flex flex-col justify-between rounded-2xl p-6 transition-colors duration-200"
                         style={{
                           backgroundColor: 'var(--home-surface)',
-                          borderWidth: isFeatured ? '2px' : '1px',
+                          borderWidth: isFeatured ? '1.5px' : '1px',
                           borderStyle: 'solid',
                           borderColor: isFeatured
                             ? christmasEnabled
@@ -724,16 +762,13 @@ export function HomePage() {
                         <div className="mt-6">
                           <Link
                             to={packageActionRoute}
-                            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-[background-color,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                            className={cn(
+                              'inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-[background-color,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600',
+                              isFeatured && 'home-cta-primary',
+                            )}
                             style={
                               isFeatured
-                                ? {
-                                    backgroundColor: 'var(--home-cta-bg)',
-                                    color: 'var(--home-accent-fg)',
-                                    boxShadow: christmasEnabled
-                                      ? 'inset 0 0 0 1px var(--home-cta-ring)'
-                                      : undefined,
-                                  }
+                                ? undefined
                                 : {
                                     borderWidth: '1px',
                                     borderStyle: 'solid',
@@ -777,6 +812,7 @@ export function HomePage() {
                 >
                   Bốn bước bắt đầu tập luyện
                 </h2>
+                {christmasEnabled && <FestiveHeadingRule />}
               </div>
               <p
                 className="mt-2 text-sm leading-relaxed sm:text-base"
@@ -801,13 +837,14 @@ export function HomePage() {
               />
             </div>
           </div>
+          {christmasEnabled && <WinterHorizonTrim variant="footer" />}
         </section>
       </main>
 
       <footer
         className={cn(
           'border-t transition-colors duration-300',
-          christmasEnabled && 'home-festive-pattern',
+          christmasEnabled && 'home-winter-snow-dark border-t-0',
         )}
         style={{
           backgroundColor: 'var(--home-footer-bg)',
@@ -823,9 +860,9 @@ export function HomePage() {
             <span
               className="relative flex h-7 w-7 items-center justify-center rounded-md text-white"
               style={{
-                backgroundColor: christmasEnabled ? '#12513d' : 'var(--home-accent)',
+                backgroundColor: christmasEnabled ? '#1c4738' : 'var(--home-accent)',
                 boxShadow: christmasEnabled
-                  ? 'inset 0 0 0 1px rgba(242, 215, 152, 0.65)'
+                  ? 'inset 0 0 0 1px rgba(198, 185, 160, 0.36)'
                   : undefined,
               }}
             >
