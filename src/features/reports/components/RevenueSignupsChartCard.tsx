@@ -6,6 +6,7 @@ import type { ChartGranularity, RevenueSignupPoint } from '@/features/reports/ty
 interface RevenueSignupsChartCardProps {
   series: Record<ChartGranularity, RevenueSignupPoint[]>;
   footnote: Record<ChartGranularity, string>;
+  granularityLabels?: Record<ChartGranularity, string>;
   comparisonText: string;
 }
 
@@ -48,6 +49,7 @@ function buildSmoothPath(points: { x: number; y: number }[]): string {
 export function RevenueSignupsChartCard({
   series,
   footnote,
+  granularityLabels = { monthly: 'Theo tháng', weekly: 'Theo tuần' },
   comparisonText,
 }: RevenueSignupsChartCardProps) {
   const [granularity, setGranularity] = useState<ChartGranularity>('monthly');
@@ -131,7 +133,7 @@ export function RevenueSignupsChartCard({
                 : 'text-slate-500 hover:text-slate-700',
             )}
           >
-            Theo tháng
+            {granularityLabels.monthly}
           </button>
           <button
             type="button"
@@ -146,13 +148,19 @@ export function RevenueSignupsChartCard({
                 : 'text-slate-500 hover:text-slate-700',
             )}
           >
-            Theo tuần
+            {granularityLabels.weekly}
           </button>
         </div>
       </div>
 
       <div className="relative mt-4 flex-1">
-        {activePoint && (
+        {data.length === 0 ? (
+          <div className="flex h-56 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 text-xs text-slate-500 sm:h-60">
+            Chưa có dữ liệu doanh thu và đăng ký trong kỳ này.
+          </div>
+        ) : (
+          <>
+            {activePoint && (
           <div
             className="pointer-events-none absolute top-0 right-1 z-10 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-xs shadow-sm backdrop-blur-xs"
             role="status"
@@ -282,6 +290,8 @@ export function RevenueSignupsChartCard({
             );
           })}
         </svg>
+          </>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
