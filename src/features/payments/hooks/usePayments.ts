@@ -194,7 +194,12 @@ export function useCancelPayment() {
   return useMutation({
     mutationFn: (params: { paymentId: number; memberId: number }) =>
       paymentsApi.cancel(params.paymentId, params.memberId),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+        queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_QUERY_KEYS.all }),
+      ]);
+    },
   });
 }
 
@@ -203,6 +208,11 @@ export function useSimulatePayment() {
   return useMutation({
     mutationFn: (params: { paymentId: number; memberId: number; outcome: 'PAID' | 'EXPIRED' }) =>
       paymentsApi.simulate(params.paymentId, params.memberId, params.outcome),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+        queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_QUERY_KEYS.all }),
+      ]);
+    },
   });
 }

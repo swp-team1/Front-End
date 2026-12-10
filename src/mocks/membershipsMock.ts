@@ -200,6 +200,45 @@ export function resetMembershipsMock(): void {
   seed();
 }
 
+/**
+ * Tra cứu subscription trong kho mock theo subscriptionId và memberId (dùng cho paymentsMock khi
+ * mở lại trang checkout mà không có snapshot trong location.state).
+ */
+export function findMockSubscriptionById(
+  subscriptionId: number,
+  memberId: number,
+): MemberSubscription | null {
+  const found = mockSubscriptions.find(
+    (sub) => sub.id === subscriptionId && sub.memberId === memberId,
+  );
+  return found ? toSubscriptionDto(found) : null;
+}
+
+/**
+ * Đồng bộ trạng thái subscription trong mock khi thanh toán thành công (khớp nghiệp vụ BE:
+ * PENDING_PAYMENT -> SCHEDULED nếu startDate > hôm nay theo giờ VN, ngược lại -> ACTIVE).
+ */
+export function syncMockSubscriptionOnPaymentPaid(
+  subscriptionId: number,
+): MemberSubscription | null {
+  const today = toDateKeyVN();
+  let updated: StoredMockSubscription | null = null;
+
+  mockSubscriptions = mockSubscriptions.map((sub) => {
+    if (sub.id !== subscriptionId) return sub;
+    if (sub.status !== SubscriptionStatus.PENDING_PAYMENT) {
+      updated = sub;
+      return sub;
+    }
+    const nextStatus =
+      sub.startDate > today ? SubscriptionStatus.SCHEDULED : SubscriptionStatus.ACTIVE;
+    updated = { ...sub, status: nextStatus };
+    return updated;
+  });
+
+  return updated ? toSubscriptionDto(updated) : null;
+}
+
 function toPackageDto(pkg: StoredMockPackage): MembershipPackage {
   return {
     id: pkg.id,
