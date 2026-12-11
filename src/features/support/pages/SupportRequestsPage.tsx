@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, Plus, Search } from 'lucide-react';
+import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { type SupportRequestStatus, UserRole } from '@/shared/constants/enums';
 import { cn } from '@/shared/utils/cn';
 import { ModulePlaceholderPage } from '@/shared/components/ModulePlaceholderPage';
@@ -15,6 +16,8 @@ import {
   useSupportTickets,
   useUpdateSupportTicket,
 } from '@/features/support/hooks/useSupportTickets';
+import { MemberSupportApiView } from '@/features/support/components/MemberSupportApiView';
+import { StaffSupportApiView } from '@/features/support/components/StaffSupportApiView';
 import { SupportTicketDetailPanel } from '@/features/support/components/SupportTicketDetailPanel';
 import type {
   CreateSupportTicketRequest,
@@ -351,7 +354,28 @@ function ReceptionistSupportView() {
 }
 
 export function SupportRequestsPage() {
-  const role = useAuthStore((s) => s.user?.role);
+  const user = useAuthStore((s) => s.user);
+  const role = user?.role;
+
+  if (!user || !role) {
+    return null;
+  }
+
+  if (!USE_MOCK_API) {
+    if (role === UserRole.MEMBER) {
+      return <MemberSupportApiView key={user.id} />;
+    }
+    if (role === UserRole.MANAGER || role === UserRole.RECEPTIONIST) {
+      return (
+        <StaffSupportApiView
+          key={`${role}:${user.id}`}
+          viewerId={user.id}
+          viewerRole={role}
+        />
+      );
+    }
+    return null;
+  }
 
   if (role === UserRole.MANAGER) {
     return (

@@ -140,18 +140,7 @@ export const router = createBrowserRouter([
             path: ROUTES.SUPPORT,
             element: (
               <RoleGuard allowedRoles={[UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER]}>
-                {USE_MOCK_API ? (
-                  <SupportRequestsPage />
-                ) : (
-                  <ModulePlaceholderPage
-                    title="Tiếp nhận yêu cầu hỗ trợ"
-                    flow="Flow 3 — Payment & Report"
-                    priority="Must-have"
-                    description="Chế độ API thật chưa tích hợp yêu cầu hỗ trợ."
-                    beEntities={['SupportRequest']}
-                    allowedRoles={[UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER]}
-                  />
-                )}
+                <SupportRequestsPage />
               </RoleGuard>
             ),
           },
