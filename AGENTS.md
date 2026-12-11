@@ -28,7 +28,7 @@
 - **Core:** Vite 6 + React 19 + TypeScript (`strict: true`), dev server on `http://localhost:5173`.
 - **Routing:** React Router v7 (`ProtectedRoute`, `GuestOnlyRoute`, `RoleGuard`).
 - **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react`.
-  - **SportCore Color Convention:** Primary brand color is `emerald` (`bg-emerald-600`, `hover:bg-emerald-700`, `text-emerald-600`/`text-emerald-700`, `bg-emerald-50`/`bg-emerald-100`, `focus:border-emerald-500`, `focus:ring-emerald-100`/`focus:ring-emerald-500/15`) paired with `slate-*` neutrals. Do NOT use `indigo-*` for primary brand actions/accents.
+  - **SportCore Color Convention:** Black–orange "Phòng sắt" theme. Use the semantic tokens defined in `src/index.css` (`bg-brand`, `text-brand-ink`, `bg-canvas`, `bg-surface`, `bg-raised`, `border-line`, `text-content`, `text-muted`, `ok`/`warn`/`danger`/`info`) and the shared `.btn`, `.field` classes. Do NOT use raw palette classes (`emerald-*`, `slate-*`, `indigo-*`). Green (`ok`) means a good status only. Public and auth pages are always dark; the signed-in area supports Light/Dark/System.
 - **State & Data:** Axios + TanStack Query v5 + Zustand v5.
 - **Forms & Validation:** React Hook Form + Zod.
 - **Testing & Quality:** Vitest + React Testing Library, ESLint 9, Prettier.

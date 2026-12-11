@@ -12,12 +12,11 @@ import { evaluateOfflinePaymentEligibility } from '@/features/payments/payosChec
 import { COUNTER_PAYMENT_LOCKED, realPaymentWrites } from '@/features/payments/paymentWritePolicy';
 import type { OfflinePaymentMethod } from '@/features/payments/types';
 
-const ring =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700';
+const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 const field =
-  'mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm ' + ring;
+  'mt-1 min-h-10 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm ' + ring;
 const button =
-  'min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 ' +
+  'min-h-10 rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium hover:bg-raised disabled:opacity-60 ' +
   ring;
 
 export function CounterPaymentPanel({
@@ -145,19 +144,17 @@ export function CounterPaymentPanel({
   return (
     <section
       aria-labelledby="counter-payment-heading"
-      className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-5"
+      className="space-y-4 rounded-lg border border-line bg-surface p-4 text-content sm:p-5"
     >
       <h2 id="counter-payment-heading" className="text-lg font-semibold">
         Thu tại quầy
       </h2>
       {locked && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+        <p className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
           {COUNTER_PAYMENT_LOCKED}
         </p>
       )}
-      {USE_MOCK_API && (
-        <p className="text-sm text-slate-600">Chế độ mô phỏng. Không nhận tiền thật.</p>
-      )}
+      {USE_MOCK_API && <p className="text-sm text-muted">Chế độ mô phỏng. Không nhận tiền thật.</p>}
 
       <form
         className="flex flex-wrap items-end gap-2"
@@ -181,14 +178,14 @@ export function CounterPaymentPanel({
       )}
       {lookup.error && <PaymentErrorState error={lookup.error} />}
       {lookup.data?.length === 0 && (
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-sm text-muted">
           Không tìm thấy hội viên phù hợp.
         </p>
       )}
       {Boolean(lookup.data?.length) && (
         <ul
           aria-label="Hội viên tìm thấy"
-          className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200"
+          className="max-h-48 divide-y divide-line overflow-y-auto rounded-md border border-line"
         >
           {lookup.data?.map((option) => (
             <li key={option.id}>
@@ -198,11 +195,11 @@ export function CounterPaymentPanel({
                 aria-pressed={memberId === option.id}
                 onClick={() => selectMember(option.id)}
                 className={
-                  'block w-full min-w-0 px-3 py-2 text-left text-sm hover:bg-emerald-50 ' + ring
+                  'block w-full min-w-0 px-3 py-2 text-left text-sm hover:bg-raised ' + ring
                 }
               >
                 <span className="font-medium">{option.fullName}</span>
-                <span className="block break-all text-slate-600">{option.email}</span>
+                <span className="block break-all text-muted">{option.email}</span>
               </button>
             </li>
           ))}
@@ -219,18 +216,18 @@ export function CounterPaymentPanel({
         <form
           aria-label="Ghi nhận tại quầy"
           onSubmit={(event) => void submit(event)}
-          className="space-y-3 border-t border-slate-100 pt-4"
+          className="space-y-3 border-t border-line pt-4"
         >
           <p className="text-sm">
             Hội viên <strong>{member.data.fullName}</strong>
           </p>
           {subscriptions.isSuccess && subscriptionId !== null && !selected && !result && (
-            <p role="status" className="text-sm text-amber-900">
+            <p role="status" className="text-sm text-warn">
               Gói được chọn không nằm trong danh sách chờ thanh toán của hội viên này.
             </p>
           )}
           {subscriptions.isSuccess && pending.length === 0 && !result && (
-            <p className="text-sm text-slate-600">Hội viên không có gói chờ thanh toán.</p>
+            <p className="text-sm text-muted">Hội viên không có gói chờ thanh toán.</p>
           )}
           {pending.length > 0 && !result && (
             <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -285,14 +282,14 @@ export function CounterPaymentPanel({
                       onChange={(event) => setAmount(event.target.value)}
                     />
                   </label>
-                  <p className="self-center text-sm text-slate-700">
+                  <p className="self-center text-sm text-content">
                     Số tiền phải thu{' '}
                     <strong className="tabular-nums">{formatCurrencyVND(selected.price)}</strong>
                   </p>
                   {isBlockedByOnlinePayment && !offlineEligibility.allowed && (
                     <div
                       role="alert"
-                      className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 sm:col-span-2 lg:col-span-3"
+                      className="space-y-1 rounded-md border border-warn/40 bg-warn-soft p-3 text-xs text-warn sm:col-span-2 lg:col-span-3"
                     >
                       {offlineEligibility.reason === 'RECONCILIATION_REQUIRED' ? (
                         <>
@@ -300,7 +297,7 @@ export function CounterPaymentPanel({
                             {getReconciliationGuidance(UserRole.RECEPTIONIST).title} (#
                             {offlineEligibility.paymentId})
                           </p>
-                          <p className="leading-relaxed text-amber-900">
+                          <p className="leading-relaxed text-warn">
                             {getReconciliationGuidance(UserRole.RECEPTIONIST).body}
                           </p>
                         </>
@@ -309,7 +306,7 @@ export function CounterPaymentPanel({
                           <p className="font-semibold">
                             Đang có giao dịch chờ thanh toán (#{offlineEligibility.paymentId})
                           </p>
-                          <p className="leading-relaxed text-amber-900">
+                          <p className="leading-relaxed text-warn">
                             Cần hủy hoặc đợi xác minh đóng liên kết trực tuyến trước khi thu tiền
                             tại quầy để tránh thu trùng.
                           </p>
@@ -320,7 +317,7 @@ export function CounterPaymentPanel({
                             Chưa được phép thu tại quầy thay thế cho giao dịch #
                             {offlineEligibility.paymentId}
                           </p>
-                          <p className="leading-relaxed text-amber-900">
+                          <p className="leading-relaxed text-warn">
                             Hệ thống chưa xác nhận liên kết trực tuyến đã đóng hoàn toàn
                             (canPayOffline = false). Báo Quản lý đối soát trước khi thu tiền.
                           </p>
@@ -332,7 +329,7 @@ export function CounterPaymentPanel({
                     type="submit"
                     disabled={locked || isBlockedByOnlinePayment || subscriptions.isFetching}
                     className={
-                      'min-h-10 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 ' +
+                      'min-h-10 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-on-brand hover:bg-brand-hover disabled:opacity-60 ' +
                       ring
                     }
                   >
@@ -346,7 +343,7 @@ export function CounterPaymentPanel({
       )}
       {error && <PaymentErrorState error={error} />}
       {result && (
-        <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">
+        <div className="space-y-2 rounded-md border border-ok/40 bg-ok-soft p-3 text-sm text-ok">
           <p role="status">
             Đã ghi nhận giao dịch #{result.id} · {formatCurrencyVND(result.amount)}
             {USE_MOCK_API ? ' (mô phỏng)' : ''}

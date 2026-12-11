@@ -26,11 +26,7 @@ export function StaffPaymentDetails({
     return (
       <div className="space-y-3">
         <PaymentErrorState error={query.error} />
-        <button
-          type="button"
-          onClick={() => void query.refetch()}
-          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-        >
+        <button type="button" onClick={() => void query.refetch()} className="btn btn-secondary">
           Tải lại chi tiết
         </button>
       </div>
@@ -38,7 +34,7 @@ export function StaffPaymentDetails({
   }
   if (!payment)
     return (
-      <p role="status" className="text-sm text-slate-600">
+      <p role="status" className="text-sm text-muted">
         Đang tải chi tiết…
       </p>
     );
@@ -70,22 +66,22 @@ export function StaffPaymentDetails({
       {reconciliationGuide && (
         <div
           role="alert"
-          className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"
+          className="space-y-1 rounded-md border border-warn/40 bg-warn-soft p-3 text-xs text-warn"
         >
           <p className="font-semibold">{reconciliationGuide.title}</p>
-          <p className="leading-relaxed text-amber-900">{reconciliationGuide.body}</p>
+          <p className="leading-relaxed text-warn">{reconciliationGuide.body}</p>
         </div>
       )}
-      <dl className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
+      <dl className="space-y-2 rounded-md bg-raised p-3 text-sm">
         {metadata.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-3">
-            <dt className="shrink-0 text-slate-600">{label}</dt>
-            <dd className="text-right break-words text-slate-900 tabular-nums">{value}</dd>
+            <dt className="shrink-0 text-muted">{label}</dt>
+            <dd className="text-right break-words text-content tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
       {isPaid && invoice.isPending && (
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-sm text-muted">
           Đang tải hóa đơn…
         </p>
       )}
@@ -100,7 +96,7 @@ export function StaffPaymentDetails({
       )}
       {isPaid && invoice.isSuccess && (
         <div className="space-y-2">
-          <p className="text-sm text-slate-700">Hóa đơn {invoice.data.invoiceNumber}</p>
+          <p className="text-sm text-content">Hóa đơn {invoice.data.invoiceNumber}</p>
           <DownloadInvoicePdfButton
             paymentId={payment.id}
             invoiceNumber={invoice.data.invoiceNumber}

@@ -13,6 +13,7 @@ import { SupportRequestStatus, USER_ROLE_LABELS, UserRole } from '@/shared/const
 import { ApiClientError } from '@/shared/types/api';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTimeVN } from '@/shared/utils/format';
+import { PageHeader } from '@/shared/components/PageHeader';
 import {
   canEditResolutionNote,
   EDITABLE_SUPPORT_STATUSES,
@@ -45,8 +46,7 @@ interface StaffSupportApiViewProps {
   viewerRole: UserRole;
 }
 
-const inputBaseClass =
-  'w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500';
+const inputBaseClass = 'field w-full';
 
 function formatApiError(error: unknown, fallback: string): string {
   if (error instanceof ApiClientError) {
@@ -63,12 +63,15 @@ interface StaffCreateTicketPanelProps {
   hasTickets: boolean;
   mutationError: string | null;
   onCancel: () => void;
-  onSubmit: (memberId: number, payload: {
-    subject: string;
-    description: string;
-    category: string;
-    priority: SupportTicketPriority;
-  }) => void;
+  onSubmit: (
+    memberId: number,
+    payload: {
+      subject: string;
+      description: string;
+      category: string;
+      priority: SupportTicketPriority;
+    },
+  ) => void;
 }
 
 function StaffCreateTicketPanel({
@@ -121,16 +124,16 @@ function StaffCreateTicketPanel({
   return (
     <aside
       aria-label="Tạo yêu cầu hỗ trợ hộ thành viên"
-      className="self-start rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+      className="self-start rounded-lg border border-line bg-surface p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Tạo yêu cầu hỗ trợ mới</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <h2 className="text-base font-bold text-content">Tạo yêu cầu hỗ trợ mới</h2>
+          <p className="mt-0.5 text-xs text-muted">
             Ghi nhận yêu cầu hỗ trợ hộ học viên tại quầy (khởi tạo trạng thái Mới).
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-600">
+        <span className="shrink-0 rounded-md bg-info-soft px-2.5 py-1 text-xs font-semibold text-info">
           Mới
         </span>
       </div>
@@ -139,12 +142,12 @@ function StaffCreateTicketPanel({
         <div>
           <label
             htmlFor="staff-support-member-search"
-            className="mb-1.5 block text-xs font-semibold text-slate-700"
+            className="mb-1.5 block text-xs font-semibold text-content"
           >
             Tìm học viên
           </label>
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               id="staff-support-member-search"
               type="search"
@@ -159,9 +162,9 @@ function StaffCreateTicketPanel({
         <div>
           <label
             htmlFor="staff-support-member-select"
-            className="mb-1.5 block text-xs font-semibold text-slate-700"
+            className="mb-1.5 block text-xs font-semibold text-content"
           >
-            Thành viên <span className="text-rose-500">*</span>
+            Thành viên <span className="text-danger">*</span>
           </label>
           <select
             id="staff-support-member-select"
@@ -186,9 +189,9 @@ function StaffCreateTicketPanel({
         <div>
           <label
             htmlFor="staff-support-subject"
-            className="mb-1.5 block text-xs font-semibold text-slate-700"
+            className="mb-1.5 block text-xs font-semibold text-content"
           >
-            Tiêu đề yêu cầu <span className="text-rose-500">*</span>
+            Tiêu đề yêu cầu <span className="text-danger">*</span>
           </label>
           <input
             id="staff-support-subject"
@@ -207,7 +210,7 @@ function StaffCreateTicketPanel({
           <div>
             <label
               htmlFor="staff-support-category"
-              className="mb-1.5 block text-xs font-semibold text-slate-700"
+              className="mb-1.5 block text-xs font-semibold text-content"
             >
               Phân loại
             </label>
@@ -228,7 +231,7 @@ function StaffCreateTicketPanel({
           <div>
             <label
               htmlFor="staff-support-priority"
-              className="mb-1.5 block text-xs font-semibold text-slate-700"
+              className="mb-1.5 block text-xs font-semibold text-content"
             >
               Mức độ ưu tiên
             </label>
@@ -250,9 +253,9 @@ function StaffCreateTicketPanel({
         <div>
           <label
             htmlFor="staff-support-description"
-            className="mb-1.5 block text-xs font-semibold text-slate-700"
+            className="mb-1.5 block text-xs font-semibold text-content"
           >
-            Mô tả chi tiết <span className="text-rose-500">*</span>
+            Mô tả chi tiết <span className="text-danger">*</span>
           </label>
           <textarea
             id="staff-support-description"
@@ -270,7 +273,7 @@ function StaffCreateTicketPanel({
         {displayedError && (
           <p
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600"
+            className="rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
           >
             {displayedError}
           </p>
@@ -278,19 +281,11 @@ function StaffCreateTicketPanel({
 
         <div className="flex items-center gap-2 pt-1">
           {hasTickets && (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-            >
+            <button type="button" onClick={onCancel} className="btn btn-secondary">
               Hủy
             </button>
           )}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <button type="submit" disabled={isSubmitting} className="btn btn-primary flex-1">
             <Plus className="h-4 w-4" />
             {isSubmitting ? 'Đang tạo...' : 'Tạo yêu cầu'}
           </button>
@@ -409,12 +404,12 @@ function StaffTicketProcessPanel({
   return (
     <aside
       aria-label="Chi tiết yêu cầu hỗ trợ"
-      className="self-start rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+      className="self-start rounded-lg border border-line bg-surface p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Phiếu {ticket.ticketCode}</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <h2 className="text-base font-bold text-content">Phiếu {ticket.ticketCode}</h2>
+          <p className="mt-0.5 text-xs text-muted">
             {isClosed
               ? 'Phiếu đã đóng, chỉ xem lại lịch sử xử lý.'
               : isDetailRefreshing
@@ -424,7 +419,7 @@ function StaffTicketProcessPanel({
         </div>
         <span
           className={cn(
-            'shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold',
+            'shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold',
             statusMeta.badgeClass,
           )}
         >
@@ -433,16 +428,16 @@ function StaffTicketProcessPanel({
       </div>
 
       {/* Read-only immutable ticket metadata (matching BE PATCH /status & /assign contract) */}
-      <div className="mt-4 space-y-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-xs">
+      <div className="mt-4 space-y-2.5 rounded-lg border border-line bg-raised p-3.5 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-semibold text-slate-900">
+          <span className="font-semibold text-content">
             {ticket.memberName}{' '}
-            <span className="font-normal text-slate-500">({ticket.memberCode})</span>
+            <span className="font-normal text-muted">({ticket.memberCode})</span>
           </span>
           <div className="flex items-center gap-1.5">
             <span
               className={cn(
-                'inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium',
+                'inline-flex rounded-md px-2 py-0.5 text-xs font-medium',
                 categoryMeta.badgeClass,
               )}
             >
@@ -450,7 +445,7 @@ function StaffTicketProcessPanel({
             </span>
             <span
               className={cn(
-                'inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold',
+                'inline-flex rounded-md px-2 py-0.5 text-xs font-semibold',
                 priorityMeta.badgeClass,
               )}
             >
@@ -459,12 +454,12 @@ function StaffTicketProcessPanel({
           </div>
         </div>
         <div>
-          <p className="font-semibold text-slate-800">{ticket.subject}</p>
-          <p className="mt-1 whitespace-pre-wrap leading-relaxed text-slate-600">
+          <p className="font-semibold text-content">{ticket.subject}</p>
+          <p className="mt-1 whitespace-pre-wrap leading-relaxed text-muted">
             {ticket.description}
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs text-muted">
           <span>Tạo lúc: {formatDateTimeVN(ticket.createdAt)}</span>
           <span>Cập nhật: {formatDateTimeVN(ticket.updatedAt)}</span>
         </div>
@@ -475,7 +470,7 @@ function StaffTicketProcessPanel({
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <label
               htmlFor="staff-assigned-select"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-content"
             >
               Nhân viên phụ trách
             </label>
@@ -484,7 +479,7 @@ function StaffTicketProcessPanel({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => onSelfAssign(ticket.id)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 transition hover:text-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink transition hover:text-content disabled:opacity-50"
               >
                 <UserCheck className="h-3.5 w-3.5" />
                 Nhận xử lý
@@ -514,14 +509,14 @@ function StaffTicketProcessPanel({
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <label
               htmlFor="staff-resolution-note"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-content"
             >
               Kết quả xử lý
             </label>
             <span
               className={cn(
-                'text-[11px]',
-                canEditResolution ? 'font-semibold text-emerald-700' : 'text-slate-400',
+                'text-xs',
+                canEditResolution ? 'font-semibold text-brand-ink' : 'text-muted',
               )}
             >
               {canEditResolution
@@ -553,14 +548,14 @@ function StaffTicketProcessPanel({
           />
           {ticket.status === SupportRequestStatus.RESOLVED &&
             status === SupportRequestStatus.CLOSED && (
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1 text-xs text-muted">
                 Khi đóng phiếu, hệ thống giữ nguyên kết quả xử lý đã ghi nhận trước đó.
               </p>
             )}
         </div>
 
         <div>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">Trạng thái</span>
+          <span className="mb-1.5 block text-xs font-semibold text-content">Trạng thái</span>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Trạng thái phiếu hỗ trợ">
             {EDITABLE_SUPPORT_STATUSES.map((itemStatus) => {
               const active = status === itemStatus;
@@ -583,12 +578,12 @@ function StaffTicketProcessPanel({
                     setValidationError(null);
                   }}
                   className={cn(
-                    'rounded-xl border px-2.5 py-2 text-xs font-medium transition',
+                    'rounded-md border px-2.5 py-2 text-xs font-medium transition',
                     active
-                      ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-700'
+                      ? 'border-content bg-raised font-semibold text-content'
                       : allowed
-                        ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        : 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 opacity-60',
+                        ? 'border-line bg-surface text-muted hover:bg-raised'
+                        : 'cursor-not-allowed border-line bg-raised text-muted opacity-60',
                   )}
                 >
                   {SUPPORT_STATUS_CONFIG[itemStatus].label}
@@ -596,7 +591,7 @@ function StaffTicketProcessPanel({
               );
             })}
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500">
+          <p className="mt-1.5 text-xs text-muted">
             {isClosed
               ? 'Phiếu đã đóng và không thể chỉnh sửa thêm.'
               : 'Quy trình bắt buộc: Mới → Đang xử lý → Đã giải quyết → Đã đóng.'}
@@ -606,7 +601,7 @@ function StaffTicketProcessPanel({
         {displayedError && (
           <p
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600"
+            className="rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
           >
             {displayedError}
           </p>
@@ -615,7 +610,7 @@ function StaffTicketProcessPanel({
         {feedbackMessage && !displayedError && (
           <p
             role="status"
-            className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+            className="flex items-center gap-1.5 rounded-md border border-ok/40 bg-ok-soft px-3 py-2 text-xs font-medium text-ok"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{feedbackMessage}</span>
@@ -625,7 +620,7 @@ function StaffTicketProcessPanel({
         <button
           type="submit"
           disabled={isSubmitting || isClosed || !hasActionableChange}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn btn-primary w-full"
         >
           {isClosed ? (
             <>
@@ -704,8 +699,7 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
   const assignRequest = useAssignSupportRequest();
   const updateStatus = useUpdateSupportRequestStatus();
 
-  const isMutating =
-    createForMember.isPending || assignRequest.isPending || updateStatus.isPending;
+  const isMutating = createForMember.isPending || assignRequest.isPending || updateStatus.isPending;
 
   const handleSelectTicket = (ticket: SupportRequestRecord) => {
     setSelectedTicketId(ticket.id);
@@ -832,18 +826,16 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
       : null;
 
   const pageTitle =
-    viewerRole === UserRole.MANAGER
-      ? 'Quản lý yêu cầu hỗ trợ'
-      : 'Danh sách yêu cầu hỗ trợ';
+    viewerRole === UserRole.MANAGER ? 'Quản lý yêu cầu hỗ trợ' : 'Danh sách yêu cầu hỗ trợ';
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-5">
       {/* Top toolbar */}
-      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+      <div className="space-y-3 rounded-lg border border-line bg-surface px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
               <input
                 type="search"
                 value={keyword}
@@ -854,7 +846,7 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
                 }}
                 placeholder="Tìm mã phiếu, tiêu đề hoặc thành viên..."
                 aria-label="Tìm mã phiếu hoặc thành viên"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15"
+                className="field w-full pr-3 pl-9"
               />
             </div>
 
@@ -865,7 +857,7 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
                 setCategoryFilter(e.target.value);
                 setSelectedTicketId(null);
               }}
-              className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white"
+              className="field field-sm"
             >
               <option value="ALL">Tất cả phân loại</option>
               {SUPPORT_API_CATEGORY_OPTIONS.map((opt) => (
@@ -882,7 +874,7 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
                 setPriorityFilter(e.target.value);
                 setSelectedTicketId(null);
               }}
-              className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white"
+              className="field field-sm"
             >
               <option value="ALL">Tất cả ưu tiên</option>
               {SUPPORT_API_PRIORITY_OPTIONS.map((opt) => (
@@ -901,7 +893,7 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
               setPageNotice(null);
               setMutationError(null);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+            className="btn btn-primary"
           >
             <Plus className="h-4 w-4" />
             Tạo yêu cầu mới
@@ -909,7 +901,7 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
         </div>
 
         <div
-          className="inline-flex flex-wrap items-center rounded-xl bg-slate-100 p-1"
+          className="inline-flex flex-wrap items-center rounded-md bg-raised p-1"
           role="tablist"
           aria-label="Lọc theo trạng thái yêu cầu"
         >
@@ -929,10 +921,10 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
                   setMutationError(null);
                 }}
                 className={cn(
-                  'rounded-lg px-3 py-1.5 text-xs font-medium transition',
+                  'rounded-md px-3 py-1.5 text-xs font-medium transition',
                   active
-                    ? 'bg-white font-semibold text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900',
+                    ? 'bg-surface font-semibold text-content'
+                    : 'text-muted hover:text-content',
                 )}
               >
                 {tab.label}
@@ -945,16 +937,16 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
       {pageNotice && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800"
+          className="flex items-center justify-between gap-3 rounded-md border border-ok/40 bg-ok-soft px-4 py-2.5 text-xs font-medium text-ok"
         >
           <span className="inline-flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-ink" />
             {pageNotice}
           </span>
           <button
             type="button"
             onClick={() => setPageNotice(null)}
-            className="font-semibold text-emerald-700 underline hover:text-emerald-900"
+            className="font-semibold text-brand-ink underline hover:text-content"
           >
             Đóng
           </button>
@@ -964,24 +956,20 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
       {isError && (
         <div
           role="alert"
-          className="flex flex-col items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 sm:flex-row sm:items-center"
+          className="flex flex-col items-start justify-between gap-3 rounded-md border border-danger/40 bg-danger-soft px-4 py-3 sm:flex-row sm:items-center"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
             <div>
-              <p className="text-xs font-semibold text-rose-900">
+              <p className="text-xs font-semibold text-danger">
                 Không thể tải danh sách yêu cầu hỗ trợ
               </p>
-              <p className="mt-0.5 text-xs text-rose-700">
+              <p className="mt-0.5 text-xs text-danger">
                 {formatApiError(error, 'Đã xảy ra lỗi khi kết nối máy chủ.')}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
-          >
+          <button type="button" onClick={() => void refetch()} className="btn btn-danger btn-sm">
             <RefreshCw className="h-3.5 w-3.5" />
             Thử lại
           </button>
@@ -989,38 +977,38 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
       )}
 
       {/* Main 2-column content */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_410px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section
           aria-label="Danh sách yêu cầu hỗ trợ"
-          className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+          className="overflow-hidden rounded-lg border border-line bg-surface"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-            <h1 className="text-base font-bold text-slate-900">{pageTitle}</h1>
-            <span className="text-xs font-medium text-slate-500">{tickets.length} yêu cầu</span>
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <PageHeader title={pageTitle} />
+            <span className="text-xs font-medium text-muted">{tickets.length} yêu cầu</span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60 text-xs font-semibold text-slate-500">
+                <tr className="border-b border-line bg-raised text-xs font-semibold text-muted">
                   <th className="px-5 py-3">Mã phiếu</th>
-                  <th className="px-4 py-3">Thành viên</th>
-                  <th className="px-4 py-3">Tiêu đề &amp; Phân loại</th>
-                  <th className="px-4 py-3">Ưu tiên</th>
-                  <th className="px-4 py-3">Phụ trách</th>
-                  <th className="px-5 py-3 text-right">Trạng thái</th>
+                  <th className="px-3 py-3">Thành viên</th>
+                  <th className="px-3 py-3">Tiêu đề &amp; Phân loại</th>
+                  <th className="px-3 py-3">Ưu tiên</th>
+                  <th className="px-3 py-3">Phụ trách</th>
+                  <th className="pr-4 pl-2 py-3 text-right">Trạng thái</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-muted">
                       Đang tải danh sách yêu cầu hỗ trợ...
                     </td>
                   </tr>
                 ) : tickets.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-muted">
                       Không có yêu cầu hỗ trợ nào phù hợp bộ lọc hiện tại.
                     </td>
                   </tr>
@@ -1038,53 +1026,53 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
                         aria-selected={isSelected}
                         className={cn(
                           'cursor-pointer transition',
-                          isSelected ? 'bg-emerald-50/75' : 'bg-white hover:bg-slate-50/80',
+                          isSelected ? 'bg-brand/12' : 'bg-surface hover:bg-raised',
                         )}
                       >
-                        <td className="px-5 py-3.5 text-xs font-semibold text-slate-800 whitespace-nowrap">
+                        <td className="px-5 py-3.5 text-xs font-semibold text-content whitespace-nowrap">
                           <p>{ticket.ticketCode}</p>
-                          <p className="mt-0.5 text-[11px] font-normal text-slate-400">
+                          <p className="mt-0.5 text-xs font-normal text-muted">
                             {formatDateTimeVN(ticket.createdAt)}
                           </p>
                         </td>
-                        <td className="px-4 py-3.5">
-                          <p className="text-sm font-semibold text-slate-900">
+                        <td className="px-3 py-3.5">
+                          <p className="min-w-24 text-sm font-semibold text-content">
                             {ticket.memberName}
                           </p>
-                          <p className="text-xs text-slate-400">{ticket.memberCode}</p>
+                          <p className="text-xs text-muted">{ticket.memberCode}</p>
                         </td>
-                        <td className="px-4 py-3.5">
-                          <p className="line-clamp-1 text-sm font-medium text-slate-800">
+                        <td className="px-3 py-3.5">
+                          <p className="line-clamp-1 text-sm font-medium text-content">
                             {ticket.subject}
                           </p>
                           <span
                             className={cn(
-                              'mt-1 inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap',
+                              'mt-1 inline-flex rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap',
                               categoryMeta.badgeClass,
                             )}
                           >
                             {categoryMeta.label}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-3 py-3.5">
                           <span
                             className={cn(
-                              'inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
+                              'inline-flex rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
                               priorityMeta.badgeClass,
                             )}
                           >
                             {priorityMeta.label}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-xs font-medium text-slate-600">
+                        <td className="px-3 py-3.5 text-xs font-medium text-muted">
                           {ticket.assignedStaffName ?? (
-                            <span className="text-slate-400">Chưa phân công</span>
+                            <span className="text-muted">Chưa phân công</span>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 text-right">
+                        <td className="pr-4 pl-2 py-3.5 text-right">
                           <span
                             className={cn(
-                              'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
+                              'inline-flex rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
                               statusMeta.badgeClass,
                             )}
                           >

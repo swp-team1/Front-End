@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -84,7 +84,7 @@ export function PaymentResultPage({ source, memberId }: PaymentResultPageProps) 
       {USE_MOCK_API && <MockDataNotice />}
       {paymentId === null ? (
         <section className="space-y-3" aria-labelledby="result-invalid-heading">
-          <h1 id="result-invalid-heading" className="text-xl font-bold text-slate-900">
+          <h1 id="result-invalid-heading" className="text-xl font-bold text-content">
             Không thể xác minh thanh toán
           </h1>
           <PaymentErrorState error={new Error('Mã thanh toán không hợp lệ.')} />
@@ -115,6 +115,7 @@ function RealPaymentResult({
   memberId,
 }: PaymentResultPageProps & { paymentId: number }) {
   const queryClient = useQueryClient();
+  const location = useLocation();
   const lastSyncedStatusRef = useRef<PaymentStatus | null>(null);
 
   const paymentQuery = useRealPaymentDetail(memberId, paymentId, { pollWhilePending: true });
@@ -136,7 +137,7 @@ function RealPaymentResult({
   if (paymentQuery.error) {
     return (
       <section className="space-y-3" aria-labelledby="result-error-heading">
-        <h1 id="result-error-heading" className="text-xl font-bold text-slate-900">
+        <h1 id="result-error-heading" className="text-xl font-bold text-content">
           Không thể kiểm tra thanh toán
         </h1>
         <PaymentErrorState
@@ -150,7 +151,7 @@ function RealPaymentResult({
           <button
             type="button"
             onClick={() => void paymentQuery.refetch()}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="btn btn-secondary"
           >
             Thử lại
           </button>
@@ -162,7 +163,7 @@ function RealPaymentResult({
 
   if (!paymentQuery.isFetchedAfterMount || !payment) {
     return (
-      <p role="status" aria-live="polite" className="text-sm text-slate-600">
+      <p role="status" aria-live="polite" className="text-sm text-muted">
         Đang xác minh trạng thái thanh toán từ hệ thống…
       </p>
     );
@@ -189,14 +190,14 @@ function RealPaymentResult({
       >
         <Link
           to={ROUTES.MEMBERSHIPS}
-          className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           Xem gói tập của tôi
         </Link>
         <BackToPaymentsLink />
         <Link
           to={ROUTES.DASHBOARD}
-          className="block rounded-lg border border-slate-200 py-2.5 text-center text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          className="block rounded-md border border-line py-2.5 text-center text-sm font-medium text-content hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           Về trang tổng quan
         </Link>
@@ -234,7 +235,7 @@ function RealPaymentResult({
         {isVnpayPending && (
           <p
             role="alert"
-            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn"
           >
             Giao dịch đang chờ qua VNPAY. Giai đoạn hiện tại chưa hỗ trợ tiếp tục thanh toán VNPAY.
           </p>
@@ -242,7 +243,7 @@ function RealPaymentResult({
         {isUnknownOnlinePending && (
           <p
             role="alert"
-            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn"
           >
             Chưa xác định được cổng thanh toán cho giao dịch #{payment.id}. Vui lòng kiểm tra lại
             trạng thái hoặc liên hệ quầy lễ tân.
@@ -252,7 +253,7 @@ function RealPaymentResult({
           <a
             href={safeCheckoutUrl}
             rel="noopener noreferrer"
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            className="flex w-full items-center justify-center gap-2 rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
             Mở lại trang thanh toán PayOS
@@ -261,7 +262,8 @@ function RealPaymentResult({
         {canResumePayos && !safeCheckoutUrl && !isPastExpectedExpiry && (
           <Link
             to={paymentCheckoutPath(payment.id)}
-            className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            state={{ background: location }}
+            className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             Quay lại phiên thanh toán
           </Link>
@@ -270,7 +272,7 @@ function RealPaymentResult({
           type="button"
           onClick={() => void paymentQuery.refetch()}
           disabled={paymentQuery.isFetching}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-md border border-line bg-surface py-2.5 text-sm font-medium text-content hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Kiểm tra lại trạng thái
@@ -296,7 +298,7 @@ function RealPaymentResult({
           type="button"
           onClick={() => void paymentQuery.refetch()}
           disabled={paymentQuery.isFetching}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-md border border-line bg-surface py-2.5 text-sm font-medium text-content hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Kiểm tra lại trạng thái
@@ -346,7 +348,7 @@ function RealPaymentResult({
       {isOnlineFailed && !canRetryOnline && (
         <div
           role="alert"
-          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn"
         >
           Để tránh thanh toán trùng 2 lần, vui lòng kiểm tra lại trạng thái nếu bạn đã chuyển khoản,
           hoặc liên hệ quầy lễ tân để đối soát trước khi thanh toán lại.
@@ -355,7 +357,8 @@ function RealPaymentResult({
       {canCreateNewAttempt ? (
         <Link
           to={paymentSubscriptionCheckoutPath(payment.subscriptionId)}
-          className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          state={{ background: location }}
+          className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           {isOnlineFailed ? 'Tạo link thanh toán PayOS mới' : 'Thử thanh toán lại'}
         </Link>
@@ -364,7 +367,7 @@ function RealPaymentResult({
           type="button"
           onClick={() => void paymentQuery.refetch()}
           disabled={paymentQuery.isFetching}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-md border border-line bg-surface py-2.5 text-sm font-medium text-content hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Kiểm tra lại trạng thái
@@ -383,12 +386,20 @@ function MockPaymentResult({
   const paymentQuery = usePayment(paymentId, memberId);
   const retry = useRetryMockCheckout(memberId);
   const navigate = useNavigate();
+  const location = useLocation();
   const retrying = useRef(false);
+  const activeLocation = useRef<string | null>(null);
+  useEffect(() => {
+    activeLocation.current = location.key;
+    return () => {
+      activeLocation.current = null;
+    };
+  }, [location.key]);
 
   if (paymentQuery.error) {
     return (
       <section className="space-y-3" aria-labelledby="result-error-heading">
-        <h1 id="result-error-heading" className="text-xl font-bold text-slate-900">
+        <h1 id="result-error-heading" className="text-xl font-bold text-content">
           Không thể kiểm tra thanh toán
         </h1>
         <PaymentErrorState error={paymentQuery.error} />
@@ -398,7 +409,7 @@ function MockPaymentResult({
   }
   if (!paymentQuery.isFetchedAfterMount || !paymentQuery.data) {
     return (
-      <p role="status" aria-live="polite" className="text-sm text-slate-600">
+      <p role="status" aria-live="polite" className="text-sm text-muted">
         Đang kiểm tra trạng thái thanh toán…
       </p>
     );
@@ -413,7 +424,9 @@ function MockPaymentResult({
     retrying.current = true;
     try {
       const next = await retry.mutateAsync(paymentId);
-      navigate(paymentCheckoutPath(next.id), { replace: true });
+      if (activeLocation.current === location.key) {
+        navigate(paymentCheckoutPath(next.id), { state: { background: location } });
+      }
     } catch {
       // Hiển thị lỗi mutation trong panel.
     } finally {
@@ -431,7 +444,7 @@ function MockPaymentResult({
       >
         <Link
           to={ROUTES.DASHBOARD}
-          className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           Về trang tổng quan
         </Link>
@@ -440,7 +453,7 @@ function MockPaymentResult({
           type="button"
           disabled
           title="BE chưa có API xuất hóa đơn"
-          className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-2.5 text-sm text-slate-600"
+          className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-md border border-line bg-raised py-2.5 text-sm text-muted"
         >
           <Download className="h-4 w-4" />
           Tải hóa đơn PDF
@@ -461,7 +474,8 @@ function MockPaymentResult({
         {canContinueCheckout(payment) && (
           <Link
             to={paymentCheckoutPath(payment.id)}
-            className="block rounded-lg bg-emerald-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            state={{ background: location }}
+            className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             Tiếp tục thanh toán
           </Link>
@@ -496,7 +510,7 @@ function MockPaymentResult({
           type="button"
           disabled={retry.isPending}
           onClick={() => void retryCheckout()}
-          className="block min-h-10 w-full rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+          className="btn btn-primary w-full"
         >
           Thử lại thanh toán mô phỏng
         </button>
@@ -508,11 +522,11 @@ function MockPaymentResult({
 }
 
 const TONE_STYLES = {
-  success: { icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-600' },
-  pending: { icon: Clock, iconClass: 'bg-amber-50 text-amber-600' },
-  reconciliation: { icon: AlertTriangle, iconClass: 'bg-amber-100 text-amber-800' },
-  failed: { icon: XCircle, iconClass: 'bg-rose-50 text-rose-600' },
-  refunded: { icon: RotateCcw, iconClass: 'bg-slate-100 text-slate-600' },
+  success: { icon: CheckCircle2, iconClass: 'bg-ok-soft text-ok' },
+  pending: { icon: Clock, iconClass: 'bg-warn-soft text-warn' },
+  reconciliation: { icon: AlertTriangle, iconClass: 'bg-warn-soft text-warn' },
+  failed: { icon: XCircle, iconClass: 'bg-danger-soft text-danger' },
+  refunded: { icon: RotateCcw, iconClass: 'bg-raised text-muted' },
 } as const;
 
 function RealResultCard({
@@ -542,16 +556,16 @@ function RealResultCard({
         subscriptionStatus={subscriptionStatus}
         hasSafeCheckoutUrl={Boolean(payment.checkoutUrl)}
       />
-      <section className="mx-auto max-w-lg space-y-5 rounded-xl border border-slate-200 bg-white p-6">
+      <section className="mx-auto max-w-lg space-y-5 rounded-lg border border-line bg-surface p-6">
         <div className="flex flex-col items-center gap-2 text-center">
           <div className={`flex h-14 w-14 items-center justify-center rounded-full ${iconClass}`}>
             <Icon className="h-7 w-7" />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">{title}</h1>
-          <p className="text-sm text-slate-600">{description}</p>
+          <h1 className="text-xl font-bold text-content">{title}</h1>
+          <p className="text-sm text-muted">{description}</p>
         </div>
 
-        <dl className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm tabular-nums">
+        <dl className="space-y-2 rounded-lg border border-line bg-raised p-4 text-sm tabular-nums">
           <DetailRow label="Mã giao dịch" value={`#${payment.id}`} />
           <DetailRow label="Gói tập" value={packageLabel} />
           <DetailRow label="Phương thức" value={getRealPaymentMethodLabel(payment)} />
@@ -571,7 +585,7 @@ function RealResultCard({
           {payment.failureReason && <DetailRow label="Lý do" value={payment.failureReason} />}
           {subscriptionStatus && (
             <div className="flex items-center justify-between">
-              <dt className="text-slate-600">Trạng thái gói</dt>
+              <dt className="text-muted">Trạng thái gói</dt>
               <dd>
                 <StatusBadge
                   label={SUBSCRIPTION_STATUS_META[subscriptionStatus].label}
@@ -581,14 +595,14 @@ function RealResultCard({
               </dd>
             </div>
           )}
-          <div className="flex items-center justify-between border-t border-slate-200 pt-2">
-            <dt className="font-medium text-slate-900">Số tiền</dt>
-            <dd className="text-lg font-bold text-emerald-700 tabular-nums">
+          <div className="flex items-center justify-between border-t border-line pt-2">
+            <dt className="font-medium text-content">Số tiền</dt>
+            <dd className="text-lg font-bold text-brand-ink tabular-nums">
               {formatCurrencyVND(payment.amount)}
             </dd>
           </div>
           <div className="flex items-center justify-between">
-            <dt className="text-slate-600">Trạng thái giao dịch</dt>
+            <dt className="text-muted">Trạng thái giao dịch</dt>
             <dd>
               <PaymentStatusBadge payment={payment} />
             </dd>
@@ -616,16 +630,16 @@ function MockResultCard({
 }) {
   const { icon: Icon, iconClass } = TONE_STYLES[tone];
   return (
-    <section className="mx-auto max-w-lg space-y-5 rounded-xl border border-slate-200 bg-white p-6">
+    <section className="mx-auto max-w-lg space-y-5 rounded-lg border border-line bg-surface p-6">
       <div className="flex flex-col items-center gap-2 text-center">
         <div className={`flex h-14 w-14 items-center justify-center rounded-full ${iconClass}`}>
           <Icon className="h-7 w-7" />
         </div>
-        <h1 className="text-xl font-bold text-slate-900">{title}</h1>
-        <p className="text-sm text-slate-600">{description}</p>
+        <h1 className="text-xl font-bold text-content">{title}</h1>
+        <p className="text-sm text-muted">{description}</p>
       </div>
 
-      <dl className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+      <dl className="space-y-2 rounded-lg border border-line bg-raised p-4 text-sm">
         <DetailRow label="Mã đơn mô phỏng" value={payment.orderCode ?? '—'} />
         <DetailRow label="Gói tập" value={payment.packageName} />
         <DetailRow label="Phương thức" value={PAYMENT_METHOD_LABELS[payment.method]} />
@@ -635,14 +649,14 @@ function MockResultCard({
         {payment.paidAt && (
           <DetailRow label="Thanh toán lúc" value={formatDateTimeVN(payment.paidAt)} />
         )}
-        <div className="flex items-center justify-between border-t border-slate-200 pt-2">
-          <dt className="font-medium text-slate-900">Số tiền</dt>
-          <dd className="text-lg font-bold text-emerald-700 tabular-nums">
+        <div className="flex items-center justify-between border-t border-line pt-2">
+          <dt className="font-medium text-content">Số tiền</dt>
+          <dd className="text-lg font-bold text-brand-ink tabular-nums">
             {formatCurrencyVND(payment.amount)}
           </dd>
         </div>
         <div className="flex items-center justify-between">
-          <dt className="text-slate-600">Trạng thái</dt>
+          <dt className="text-muted">Trạng thái</dt>
           <dd>
             <PaymentStatusBadge payment={payment} />
           </dd>
@@ -657,8 +671,8 @@ function MockResultCard({
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-slate-600">{label}</dt>
-      <dd className="text-right text-slate-900">{value}</dd>
+      <dt className="text-muted">{label}</dt>
+      <dd className="text-right text-content">{value}</dd>
     </div>
   );
 }
@@ -667,7 +681,7 @@ function BackToPaymentsLink() {
   return (
     <Link
       to={ROUTES.PAYMENTS}
-      className="block rounded-lg border border-slate-300 py-2.5 text-center text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+      className="block rounded-md border border-line py-2.5 text-center text-sm font-medium text-content hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       Về trang thanh toán
     </Link>

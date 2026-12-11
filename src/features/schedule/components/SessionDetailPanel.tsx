@@ -1,20 +1,16 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowUpRight,
-  Ban,
-  Calendar,
-  Clock,
-  Edit3,
-  MapPin,
-  Repeat,
-  Trash2,
-  User,
-  Users,
-} from 'lucide-react';
+import { ArrowRight, Ban, Pencil, Trash2, X } from 'lucide-react';
+import { Button } from '@/shared/components/Button';
+import { StatusBadge } from '@/shared/components/StatusBadge';
 import { ClassSessionStatus } from '@/shared/constants/enums';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTimeVN, formatLocalDate, formatLocalTime } from '@/shared/utils/format';
-import { getSessionEditability, SESSION_STATUS_CONFIG } from '@/features/schedule/constants';
+import {
+  DAY_OF_WEEK_LABELS,
+  getDayOfWeekFromDateKey,
+  getSessionEditability,
+} from '@/features/schedule/constants';
+import { getSessionView } from '@/features/schedule/sessionView';
 import type { ClassSession } from '@/features/schedule/types';
 
 interface SessionDetailPanelProps {
@@ -22,6 +18,11 @@ interface SessionDetailPanelProps {
   isRefreshing?: boolean;
   canManage?: boolean;
   isMemberView?: boolean;
+  isBooked?: boolean;
+  /** Dưới 1240px bảng chi tiết là tấm trượt ở đáy màn hình, chỉ hiện khi người dùng chọn buổi. */
+  isSheetOpen?: boolean;
+  onCloseSheet?: () => void;
+  onViewBookings?: () => void;
   isCancelling?: boolean;
   isDeleting?: boolean;
   onBook?: (session: ClassSession) => void;
@@ -35,6 +36,10 @@ export function SessionDetailPanel({
   isRefreshing = false,
   canManage = false,
   isMemberView = false,
+  isBooked = false,
+  isSheetOpen = false,
+  onCloseSheet,
+  onViewBookings,
   isCancelling = false,
   isDeleting = false,
   onBook,
@@ -48,203 +53,127 @@ export function SessionDetailPanel({
     setConfirmAction(null);
   }, [session?.id, session?.status]);
 
-  if (!session) {
-    return (
-      <aside
-        aria-label="Chi tiết buổi học"
-        className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center"
-      >
-        <Calendar className="h-8 w-8 text-slate-300" />
-        <p className="mt-3 text-sm font-semibold text-slate-700">Chưa chọn buổi học</p>
-        <p className="mt-1 text-xs text-slate-500">
-          Nhấn vào một buổi học trên lịch tuần để xem chi tiết phòng tập, huấn luyện viên và sĩ số.
-        </p>
-      </aside>
-    );
-  }
+  // Esc đóng tấm trượt, trừ khi đang mở hộp thoại khác ở trên.
+  useEffect(() => {
+    if (!isSheetOpen || !onCloseSheet) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) onCloseSheet();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isSheetOpen, onCloseSheet]);
 
-  const statusMeta = SESSION_STATUS_CONFIG[session.status];
+  if (!session) return null;
+
+  const view = getSessionView(session, isBooked);
   const editability = getSessionEditability(session);
-  const occupancyPct = Math.min(
-    Math.round((session.currentBookings / Math.max(session.capacity, 1)) * 100),
-    100,
-  );
+  const details = [
+    { label: 'Huấn luyện viên', value: session.coachName },
+    ...(session.substituteCoachName
+      ? [{ label: 'Dạy thay', value: session.substituteCoachName }]
+      : []),
+    { label: 'Phòng', value: session.roomName },
+    { label: 'Chỗ đã đặt', value: `${session.currentBookings}/${session.capacity}` },
+  ];
 
   return (
     <aside
       aria-label="Chi tiết buổi học"
-      className="self-start rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+      aria-live="polite"
+      className={cn(
+        'rounded-lg border border-line bg-surface p-5 min-[1240px]:sticky min-[1240px]:top-24',
+        'max-[1239px]:fixed max-[1239px]:inset-x-0 max-[1239px]:lg:left-60 max-[1239px]:bottom-0 max-[1239px]:z-30 max-[1239px]:max-h-[75dvh] max-[1239px]:overflow-auto max-[1239px]:rounded-b-none max-[1239px]:border-x-0 max-[1239px]:border-t-2 max-[1239px]:border-b-0 max-[1239px]:border-t-content max-[1239px]:shadow-[0_-16px_48px_rgb(0_0_0/0.3)]',
+        !isSheetOpen && 'max-[1239px]:hidden',
+      )}
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-            {session.disciplineName} • Buổi #{session.id}
-          </span>
-          <h2 className="mt-0.5 text-base font-bold text-slate-900">{session.sportClassName}</h2>
-          {isRefreshing && (
-            <p className="mt-0.5 text-[11px] text-slate-400">Đang đồng bộ dữ liệu mới nhất...</p>
-          )}
-        </div>
-        <span
-          className={cn(
-            'shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
-            statusMeta.badgeClass,
-          )}
+        <h2 className="text-[22px] leading-tight font-bold">{session.sportClassName}</h2>
+        <button
+          type="button"
+          onClick={onCloseSheet}
+          aria-label="Đóng chi tiết"
+          className="icon-btn -mt-2 -mr-2 shrink-0 min-[1240px]:hidden"
         >
-          {statusMeta.label}
-        </span>
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
       </div>
+      <p className="mt-1 flex flex-wrap items-center gap-2 text-muted">
+        {session.disciplineName}
+        <StatusBadge label={view.label} tone={view.badge} />
+        {isRefreshing && <span className="sr-only">Đang cập nhật</span>}
+      </p>
 
-      <dl className="mt-4 space-y-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-xs">
-        <div className="flex items-center justify-between gap-2">
-          <dt className="inline-flex items-center gap-1.5 text-slate-500">
-            <Calendar className="h-3.5 w-3.5 text-slate-400" />
-            Ngày học
-          </dt>
-          <dd className="font-semibold text-slate-900 tabular-nums">
-            {formatLocalDate(session.sessionDate)}
-          </dd>
-        </div>
+      <p className="my-4 border-y border-line py-3">
+        <b className="block text-[22px] leading-tight tabular-nums">
+          {formatLocalTime(session.startTime)} đến {formatLocalTime(session.endTime)}
+        </b>
+        {DAY_OF_WEEK_LABELS[getDayOfWeekFromDateKey(session.sessionDate)]},{' '}
+        {formatLocalDate(session.sessionDate)}
+      </p>
 
-        <div className="flex items-center justify-between gap-2">
-          <dt className="inline-flex items-center gap-1.5 text-slate-500">
-            <Clock className="h-3.5 w-3.5 text-slate-400" />
-            Khung giờ
-          </dt>
-          <dd className="font-semibold text-slate-900 tabular-nums">
-            {formatLocalTime(session.startTime)} – {formatLocalTime(session.endTime)}
-          </dd>
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <dt className="inline-flex items-center gap-1.5 text-slate-500">
-            <MapPin className="h-3.5 w-3.5 text-slate-400" />
-            Phòng tập
-          </dt>
-          <dd className="font-semibold text-slate-900">{session.roomName}</dd>
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <dt className="inline-flex items-center gap-1.5 text-slate-500">
-            <User className="h-3.5 w-3.5 text-slate-400" />
-            HLV chính
-          </dt>
-          <dd className="font-semibold text-slate-900">{session.coachName}</dd>
-        </div>
-
-        {session.substituteCoachName && (
-          <div className="flex items-center justify-between gap-2">
-            <dt className="inline-flex items-center gap-1.5 text-amber-700">
-              <User className="h-3.5 w-3.5 text-amber-500" />
-              HLV dạy thay
-            </dt>
-            <dd className="font-semibold text-amber-800">{session.substituteCoachName}</dd>
+      <dl>
+        {details.map((item) => (
+          <div key={item.label} className="flex justify-between gap-4 py-1.5">
+            <dt className="text-muted">{item.label}</dt>
+            <dd className="text-right font-semibold tabular-nums">{item.value}</dd>
           </div>
-        )}
-
-        {session.scheduleRuleId !== null && (
-          <div className="flex items-center justify-between gap-2">
-            <dt className="inline-flex items-center gap-1.5 text-slate-500">
-              <Repeat className="h-3.5 w-3.5 text-slate-400" />
-              Sinh từ quy tắc
-            </dt>
-            <dd className="font-semibold text-slate-700">Quy tắc #{session.scheduleRuleId}</dd>
-          </div>
-        )}
+        ))}
       </dl>
 
-      {/* Occupancy progress */}
-      <div className="mt-4 rounded-xl border border-slate-100 p-3.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
-            <Users className="h-3.5 w-3.5 text-slate-400" />
-            Sĩ số đăng ký
-          </span>
-          <span className="font-bold text-slate-900 tabular-nums">
-            {session.currentBookings}/{session.capacity} ({occupancyPct}%)
-          </span>
-        </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-          <div
-            className={cn(
-              'h-full rounded-full transition-all',
-              session.status === ClassSessionStatus.CANCELLED
-                ? 'bg-rose-400'
-                : session.status === ClassSessionStatus.COMPLETED
-                  ? 'bg-slate-400'
-                  : session.availableSpots <= 0
-                    ? 'bg-rose-500'
-                    : 'bg-emerald-600',
-            )}
-            style={{ width: `${occupancyPct}%` }}
-          />
-        </div>
-        <p className="mt-1.5 text-[11px] text-slate-500">
-          {session.status === ClassSessionStatus.CANCELLED
-            ? 'Buổi học đã bị hủy và không tiếp nhận đặt chỗ.'
-            : session.status === ClassSessionStatus.COMPLETED
-              ? 'Buổi học đã hoàn thành.'
-              : editability.isPast
-                ? 'Buổi học đã qua thời gian diễn ra.'
-                : session.availableSpots <= 0
-                  ? 'Buổi học đã đủ sức chứa.'
-                  : `Còn trống ${session.availableSpots} chỗ.`}
-        </p>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-400">
-        <span>Tạo: {formatDateTimeVN(session.createdAt)}</span>
-        <span>Cập nhật: {formatDateTimeVN(session.updatedAt)}</span>
-      </div>
-
-      {isMemberView && onBook && (
-        <div className="mt-4 border-t border-slate-100 pt-4">
-          {editability.canBook ? (
-            <button
-              type="button"
-              onClick={() => onBook(session)}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
-            >
-              <span>
-                {session.availableSpots > 0 ? 'Đặt lịch buổi học này' : 'Xem / Quản lý đặt chỗ'}
-              </span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
+      {onBook && (
+        <div className="mt-4">
+          {isBooked ? (
+            <Button variant="secondary" className="w-full" onClick={onViewBookings}>
+              Xem trong Buổi đã đặt
+            </Button>
+          ) : editability.canBook && session.availableSpots > 0 ? (
+            <>
+              <Button className="w-full" onClick={() => onBook(session)}>
+                {isMemberView ? 'Đặt lịch buổi học này' : 'Đặt hộ học viên'}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              {isMemberView && (
+                <p className="mt-3 text-sm text-muted">
+                  Gói tính theo buổi sẽ trừ 1 buổi. Hủy trước giờ học ít nhất 12 giờ thì được hoàn
+                  buổi.
+                </p>
+              )}
+            </>
+          ) : editability.canBook ? (
+            <p className="text-sm text-muted">
+              Buổi này đã hết chỗ. Thử một buổi khác cùng bộ môn.
+            </p>
           ) : (
-            <button
-              type="button"
-              disabled
-              className="inline-flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs font-semibold text-slate-400"
-            >
+            <Button variant="secondary" className="w-full" disabled>
               {session.status === ClassSessionStatus.CANCELLED
                 ? 'Buổi học đã bị hủy'
                 : session.status === ClassSessionStatus.COMPLETED
                   ? 'Buổi học đã hoàn thành'
-                  : 'Buổi học đã qua thời gian diễn ra'}
-            </button>
+                  : 'Buổi học đã bắt đầu hoặc đã qua'}
+            </Button>
           )}
         </div>
       )}
 
       {canManage && (onEdit || onCancel || onDelete) && (
-        <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-4">
+        <div className="mt-4 space-y-2.5 border-t border-line pt-4">
           {confirmAction ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs">
-              <p className="font-semibold text-amber-900">
+            <div className="rounded-md bg-warn-soft p-3 text-sm">
+              <p className="font-semibold text-warn">
                 {confirmAction === 'cancel'
                   ? `Xác nhận hủy buổi học #${session.id}?`
                   : `Xác nhận xóa vĩnh viễn buổi học #${session.id}?`}
               </p>
-              <p className="mt-1 text-[11px] text-amber-800">
+              <p className="mt-1 text-warn">
                 {confirmAction === 'cancel'
-                  ? 'Trạng thái buổi học sẽ chuyển sang Đã hủy (CANCELLED) theo API cập nhật buổi học.'
+                  ? `Buổi học chuyển sang Đã hủy và không mở lại được. ${session.currentBookings} người đang giữ chỗ.`
                   : 'Hành động này sẽ xóa buổi học khỏi lịch trung tâm và không thể hoàn tác.'}
               </p>
               <div className="mt-2.5 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmAction(null)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  className="btn btn-secondary btn-sm"
                 >
                   Quay lại
                 </button>
@@ -259,12 +188,7 @@ export function SessionDetailPanel({
                     }
                     setConfirmAction(null);
                   }}
-                  className={cn(
-                    'rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition disabled:opacity-60',
-                    confirmAction === 'cancel'
-                      ? 'bg-amber-600 hover:bg-amber-700'
-                      : 'bg-rose-600 hover:bg-rose-700',
-                  )}
+                  className="btn btn-danger-solid btn-sm"
                 >
                   {confirmAction === 'cancel'
                     ? isCancelling
@@ -285,9 +209,9 @@ export function SessionDetailPanel({
                     disabled={!editability.canEdit}
                     title={editability.reason ?? 'Chỉnh sửa buổi học'}
                     onClick={() => onEdit(session)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                    className="btn btn-secondary btn-sm flex-1 whitespace-nowrap"
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
                     Chỉnh sửa buổi học
                   </button>
                 )}
@@ -296,9 +220,9 @@ export function SessionDetailPanel({
                     type="button"
                     disabled={isCancelling}
                     onClick={() => setConfirmAction('cancel')}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="btn btn-danger btn-sm flex-1"
                   >
-                    <Ban className="h-3.5 w-3.5" />
+                    <Ban className="h-4 w-4" aria-hidden="true" />
                     Hủy buổi
                   </button>
                 )}
@@ -312,25 +236,35 @@ export function SessionDetailPanel({
                         : 'Xóa buổi học'
                     }
                     onClick={() => setConfirmAction('delete')}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn btn-danger btn-sm flex-1"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                     {isDeleting ? 'Đang xóa...' : 'Xóa'}
                   </button>
                 )}
               </div>
-              {editability.reason && (
-                <p className="text-[11px] text-slate-500">{editability.reason}</p>
-              )}
+              {editability.reason && <p className="text-xs text-muted">{editability.reason}</p>}
               {onDelete && session.currentBookings > 0 && editability.canCancel && (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-muted">
                   Buổi học đã có {session.currentBookings} lượt đặt nên không thể xóa — hãy dùng{' '}
-                  <span className="font-semibold text-amber-700">Hủy buổi</span>.
+                  <span className="font-semibold text-warn">Hủy buổi</span>.
                 </p>
               )}
             </>
           )}
         </div>
+      )}
+
+      {canManage && (
+        <details className="mt-4 text-sm text-muted">
+          <summary className="min-h-8 cursor-pointer">Thông tin hệ thống</summary>
+          <p>
+            Buổi #{session.id}
+            {session.scheduleRuleId !== null && `, sinh từ quy tắc lặp #${session.scheduleRuleId}`}.
+          </p>
+          <p>Tạo {formatDateTimeVN(session.createdAt)}.</p>
+          <p>Cập nhật {formatDateTimeVN(session.updatedAt)}.</p>
+        </details>
       )}
     </aside>
   );

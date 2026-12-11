@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
 import { UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { configureForbiddenNavigation, USE_MOCK_API } from '@/shared/api/httpClient';
@@ -19,6 +19,7 @@ import { MemberPaymentRoute, PaymentsRoute } from '@/app/PaymentRoutes';
 import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsPage';
 import { SchedulePage } from '@/features/schedule/pages/SchedulePage';
 import { SupportRequestsPage } from '@/features/support/pages/SupportRequestsPage';
+import { AppLayers } from '@/app/AppLayers';
 import { DashboardLayout } from '@/app/layouts/DashboardLayout';
 
 const ALL_ROLES = [
@@ -28,7 +29,7 @@ const ALL_ROLES = [
   UserRole.RECEPTIONIST,
 ] as const;
 
-export const router = createBrowserRouter([
+export const appRoutes: RouteObject[] = [
   {
     path: ROUTES.HOME,
     element: <HomePage />,
@@ -71,12 +72,8 @@ export const router = createBrowserRouter([
             element: USE_MOCK_API ? (
               <RoleGuard allowedRoles={[UserRole.MANAGER]}>
                 <ModulePlaceholderPage
-                  title="Lịch sử thao tác hệ thống (Audit Log)"
-                  flow="Flow 1 — User & Membership"
-                  priority="Must-have"
+                  title="Nhật ký hệ thống"
                   description="Theo dõi các thao tác quản trị quan trọng trên hệ thống."
-                  beEntities={['AuditLog']}
-                  allowedRoles={[UserRole.MANAGER]}
                 />
               </RoleGuard>
             ) : (
@@ -136,12 +133,8 @@ export const router = createBrowserRouter([
             element: (
               <RoleGuard allowedRoles={[UserRole.RECEPTIONIST, UserRole.COACH, UserRole.MEMBER]}>
                 <ModulePlaceholderPage
-                  title="Điểm danh & Check-in"
-                  flow="Flow 4 — Training & Attendance"
-                  priority="Nice-to-have"
+                  title="Điểm danh"
                   description="Điểm danh học viên khi đến trung tâm và trong từng buổi tập."
-                  beEntities={['AttendanceRecord']}
-                  allowedRoles={[UserRole.RECEPTIONIST, UserRole.COACH, UserRole.MEMBER]}
                 />
               </RoleGuard>
             ),
@@ -151,12 +144,8 @@ export const router = createBrowserRouter([
             element: (
               <RoleGuard allowedRoles={[UserRole.COACH, UserRole.MEMBER]}>
                 <ModulePlaceholderPage
-                  title="Kế hoạch tập luyện & Đánh giá tiến độ"
-                  flow="Flow 4 — Training & Attendance"
-                  priority="Nice-to-have"
+                  title="Kế hoạch tập luyện"
                   description="Tạo kế hoạch tập luyện, ghi nhận kết quả buổi tập và nhận xét tiến độ."
-                  beEntities={['TrainingPlan', 'TrainingPlanAssignment', 'TrainingRecord']}
-                  allowedRoles={[UserRole.COACH, UserRole.MEMBER]}
                 />
               </RoleGuard>
             ),
@@ -167,11 +156,7 @@ export const router = createBrowserRouter([
               <RoleGuard allowedRoles={ALL_ROLES}>
                 <ModulePlaceholderPage
                   title="Thông báo"
-                  flow="Flow 4 — Training & Attendance"
-                  priority="Nice-to-have"
                   description="Nhận thông báo lịch học, thay đổi lịch, hạn gói tập và bài tập về nhà."
-                  beEntities={['Notification']}
-                  allowedRoles={ALL_ROLES}
                 />
               </RoleGuard>
             ),
@@ -182,11 +167,7 @@ export const router = createBrowserRouter([
               <RoleGuard allowedRoles={[UserRole.COACH]}>
                 <ModulePlaceholderPage
                   title="AI Gợi ý bài tập cho Huấn luyện viên"
-                  flow="Flow 5 — AI Workout Recommendation"
-                  priority="Nice-to-have"
                   description="Gợi ý bài tập phù hợp dựa trên mục tiêu, trình độ và lịch sử tập luyện."
-                  beEntities={['AIConversation', 'AIMessage']}
-                  allowedRoles={[UserRole.COACH]}
                 />
               </RoleGuard>
             ),
@@ -197,11 +178,7 @@ export const router = createBrowserRouter([
               <RoleGuard allowedRoles={[UserRole.MEMBER]}>
                 <ModulePlaceholderPage
                   title="AI Trợ lý cho Học viên"
-                  flow="Flow 6 — AI Assistant"
-                  priority="Nice-to-have"
                   description="Hỏi đáp với AI về lịch tập, bài tập và các dịch vụ của trung tâm."
-                  beEntities={['AIConversation', 'AIMessage']}
-                  allowedRoles={[UserRole.MEMBER]}
                 />
               </RoleGuard>
             ),
@@ -212,11 +189,7 @@ export const router = createBrowserRouter([
               <RoleGuard allowedRoles={ALL_ROLES}>
                 <ModulePlaceholderPage
                   title="Hồ sơ cá nhân"
-                  flow="Flow 1 — User & Membership"
-                  priority="Must-have"
                   description="Xem và cập nhật thông tin cá nhân, mục tiêu tập luyện và bảo mật tài khoản."
-                  beEntities={['User', 'MemberProfile', 'CoachProfile']}
-                  allowedRoles={ALL_ROLES}
                 />
               </RoleGuard>
             ),
@@ -262,6 +235,10 @@ export const router = createBrowserRouter([
     path: '*',
     element: <Navigate to={ROUTES.DASHBOARD} replace />,
   },
+];
+
+export const router = createBrowserRouter([
+  { path: '*', element: <AppLayers routes={appRoutes} /> },
 ]);
 
 configureForbiddenNavigation(() => {

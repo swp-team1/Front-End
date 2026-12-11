@@ -12,7 +12,6 @@ import {
   RefreshCw,
   Search,
   Trash2,
-  Users,
   X,
 } from 'lucide-react';
 import { StatusBadge } from '@/shared/components/StatusBadge';
@@ -61,10 +60,7 @@ export function SportClassesPanel({
     selectedDisciplineId === 'ALL' ? undefined : Number(selectedDisciplineId);
 
   const { data: disciplines = [] } = useDisciplines(fetchActiveOnly);
-  const activeDisciplines = useMemo(
-    () => disciplines.filter((d) => d.isActive),
-    [disciplines],
-  );
+  const activeDisciplines = useMemo(() => disciplines.filter((d) => d.isActive), [disciplines]);
 
   const {
     data: sportClasses = [],
@@ -187,15 +183,15 @@ export function SportClassesPanel({
           role={banner.tone === 'error' ? 'alert' : 'status'}
           className={
             banner.tone === 'success'
-              ? 'flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800'
-              : 'flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700'
+              ? 'flex items-center justify-between gap-3 rounded-md border border-ok/40 bg-ok-soft px-4 py-3 text-sm text-ok'
+              : 'flex items-center justify-between gap-3 rounded-md border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger'
           }
         >
           <div className="flex items-center gap-2.5">
             {banner.tone === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-ink" />
             ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-danger" />
             )}
             <span>{banner.text}</span>
           </div>
@@ -203,7 +199,7 @@ export function SportClassesPanel({
             type="button"
             onClick={() => setBanner(null)}
             aria-label="Đóng thông báo"
-            className="rounded-lg p-1 opacity-70 transition hover:opacity-100"
+            className="rounded-md p-1 opacity-70 transition hover:opacity-100"
           >
             <X className="h-4 w-4" />
           </button>
@@ -211,17 +207,17 @@ export function SportClassesPanel({
       )}
 
       {/* Filter & action toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative flex-1 sm:min-w-[220px] sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <div className="relative flex-1 sm:min-w-44 sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Tìm theo tên lớp, bộ môn, mô tả..."
               aria-label="Tìm kiếm lớp học"
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100"
+              className="field w-full pl-9 pr-3"
             />
           </div>
 
@@ -229,7 +225,7 @@ export function SportClassesPanel({
             value={selectedDisciplineId}
             onChange={(e) => setSelectedDisciplineId(e.target.value)}
             aria-label="Lọc lớp theo bộ môn"
-            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100"
+            className="field"
           >
             <option value="ALL">Tất cả bộ môn</option>
             {disciplines.map((discipline) => (
@@ -245,7 +241,7 @@ export function SportClassesPanel({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as ActiveFilter)}
               aria-label="Lọc trạng thái lớp học"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100"
+              className="field"
             >
               {ACTIVE_FILTER_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -257,21 +253,14 @@ export function SportClassesPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to={ROUTES.SCHEDULE}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
-          >
-            <CalendarDays className="h-4 w-4 text-emerald-600" />
+          <Link to={ROUTES.SCHEDULE} className="btn btn-secondary">
+            <CalendarDays className="h-4 w-4 text-brand-ink" />
             {canManage ? 'Xếp lịch & phân công HLV' : 'Xem lịch học'}
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
 
           {canManage && (
-            <button
-              type="button"
-              onClick={handleOpenCreate}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-            >
+            <button type="button" onClick={handleOpenCreate} className="btn btn-primary">
               <Plus className="h-4 w-4" />
               Thêm lớp học
             </button>
@@ -281,36 +270,32 @@ export function SportClassesPanel({
 
       {/* Content */}
       {isLoading ? (
-        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="space-y-3 rounded-lg border border-line bg-surface p-6">
           {[1, 2, 3].map((row) => (
-            <div key={row} className="h-14 animate-pulse rounded-xl bg-slate-100" />
+            <div key={row} className="h-14 animate-pulse rounded-md bg-line/60" />
           ))}
         </div>
       ) : isError ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-rose-200 bg-white px-6 py-12 text-center shadow-sm">
-          <AlertCircle className="h-8 w-8 text-rose-500" />
+        <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-danger/40 bg-surface px-6 py-12 text-center">
+          <AlertCircle className="h-8 w-8 text-danger" />
           <div>
-            <p className="text-sm font-semibold text-slate-900">Không thể tải danh sách lớp học</p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="text-sm font-semibold text-content">Không thể tải danh sách lớp học</p>
+            <p className="mt-1 text-xs text-muted">
               {error instanceof Error ? error.message : 'Đã xảy ra lỗi khi kết nối máy chủ.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
+          <button type="button" onClick={() => void refetch()} className="btn btn-secondary btn-sm">
             <RefreshCw className="h-3.5 w-3.5" />
             Thử lại
           </button>
         </div>
       ) : filteredClasses.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-surface px-6 py-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-raised text-muted">
             <Dumbbell className="h-6 w-6" />
           </div>
-          <p className="text-sm font-semibold text-slate-900">Không có lớp học phù hợp</p>
-          <p className="max-w-sm text-xs text-slate-500">
+          <p className="text-sm font-semibold text-content">Không có lớp học phù hợp</p>
+          <p className="max-w-sm text-xs text-muted">
             {searchTerm || selectedDisciplineId !== 'ALL' || statusFilter !== 'ALL'
               ? 'Hãy thử thay đổi bộ môn, trạng thái hoặc từ khóa tìm kiếm.'
               : canManage
@@ -319,78 +304,68 @@ export function SportClassesPanel({
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-lg border border-line bg-surface">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-              <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <table className="min-w-full divide-y divide-line text-left text-sm">
+              <thead className="bg-raised text-xs font-semibold text-muted">
                 <tr>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-4 py-3.5">
                     Lớp học
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-4 py-3.5">
                     Bộ môn
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-4 py-3.5">
                     Sĩ số tối đa
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-4 py-3.5">
                     Trạng thái
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-4 py-3.5">
                     Cập nhật
                   </th>
                   {canManage && (
-                    <th scope="col" className="px-5 py-3.5 text-right">
+                    <th scope="col" className="px-4 py-3.5 text-right">
                       Thao tác
                     </th>
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {filteredClasses.map((item) => (
-                  <tr key={item.id} className="transition hover:bg-slate-50/60">
-                    <td className="max-w-md px-5 py-4 align-top">
+                  <tr key={item.id} className="transition hover:bg-raised">
+                    <td className="max-w-md min-w-56 px-4 py-4 align-top">
                       <div className="flex items-start gap-3">
-                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                          <Dumbbell className="h-4 w-4" />
-                        </div>
                         <div>
-                          <p className="font-semibold text-slate-900">{item.name}</p>
-                          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                          <p className="font-semibold text-content">{item.name}</p>
+                          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted">
                             {item.description || 'Chưa có mô tả chi tiết cho lớp học này.'}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-4 align-top">
-                      <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                        {item.disciplineName}
-                      </span>
+                    <td className="whitespace-nowrap px-4 py-4 align-top">{item.disciplineName}</td>
+                    <td className="whitespace-nowrap px-4 py-4 align-top">
+                      {item.maxCapacity} học viên
                     </td>
-                    <td className="whitespace-nowrap px-5 py-4 align-top">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                        <Users className="h-3.5 w-3.5 text-emerald-600" />
-                        {item.maxCapacity} học viên
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 align-top">
+                    <td className="whitespace-nowrap px-4 py-4 align-top">
                       <StatusBadge
                         label={item.isActive ? 'Đang mở' : 'Tạm ngưng'}
                         tone={item.isActive ? 'success' : 'neutral'}
                       />
                     </td>
-                    <td className="whitespace-nowrap px-5 py-4 align-top text-xs text-slate-500">
+                    <td className="whitespace-nowrap px-4 py-4 align-top text-xs text-muted">
                       {formatDateTimeVN(item.updatedAt)}
                     </td>
                     {canManage && (
-                      <td className="whitespace-nowrap px-5 py-4 align-top text-right">
+                      <td className="whitespace-nowrap px-4 py-4 align-top text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => void handleToggleActive(item)}
                             disabled={togglingId === item.id}
                             title={item.isActive ? 'Tạm ngưng lớp học' : 'Mở lại lớp học'}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+                            className="btn btn-secondary btn-sm"
                           >
                             <Power className="h-3.5 w-3.5" />
                             {item.isActive ? 'Tạm ngưng' : 'Mở lại'}
@@ -400,7 +375,7 @@ export function SportClassesPanel({
                             onClick={() => handleOpenEdit(item)}
                             disabled={togglingId === item.id || deleteMutation.isPending}
                             aria-label={`Chỉnh sửa lớp học ${item.name}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+                            className="btn btn-secondary btn-sm"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                             Sửa
@@ -413,7 +388,7 @@ export function SportClassesPanel({
                             }}
                             disabled={togglingId === item.id || deleteMutation.isPending}
                             aria-label={`Xóa lớp học ${item.name}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
+                            className="btn btn-danger btn-sm"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             Xóa
@@ -426,9 +401,9 @@ export function SportClassesPanel({
               </tbody>
             </table>
           </div>
-          <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs text-slate-500">
-            Hiển thị <span className="font-semibold text-slate-700">{filteredClasses.length}</span>{' '}
-            / <span className="font-semibold text-slate-700">{sportClasses.length}</span> lớp học
+          <div className="border-t border-line bg-raised px-5 py-3 text-xs text-muted">
+            Hiển thị <span className="font-semibold text-content">{filteredClasses.length}</span> /{' '}
+            <span className="font-semibold text-content">{sportClasses.length}</span> lớp học
           </div>
         </div>
       )}

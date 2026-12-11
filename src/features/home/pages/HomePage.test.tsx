@@ -12,7 +12,8 @@ import { publicHomeApi } from '@/features/home/api/publicHomeApi';
 import {
   CHRISTMAS_THEME_STORAGE_KEY,
   THEME_MODE_STORAGE_KEY,
-} from '@/features/home/hooks/useHomePreferences';
+  useThemeStore,
+} from '@/shared/theme/themeStore';
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_USE_MOCK', 'true');
@@ -68,9 +69,9 @@ describe('Public Homepage & Guest Routing', () => {
       configurable: true,
     });
     useAuthStore.getState().clearSession();
-    document.documentElement.removeAttribute('data-home-theme');
-    document.documentElement.removeAttribute('data-home-theme-mode');
-    document.documentElement.removeAttribute('data-home-holiday');
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('data-holiday');
+    useThemeStore.setState({ mode: 'system', christmas: false });
   });
 
   it('cho phép Guest truy cập trang chủ / không cần đăng nhập, hiển thị gói tập và điều hướng đăng ký/đăng nhập', async () => {
@@ -102,7 +103,7 @@ describe('Public Homepage & Guest Routing', () => {
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: 'Rèn luyện bài bản trong một không gian thể thao đồng bộ',
+        name: 'Nâng nặng hơn hôm qua',
       }),
     ).toBeInTheDocument();
 
@@ -113,11 +114,14 @@ describe('Public Homepage & Guest Routing', () => {
     // Không hiển thị sidebar của Dashboard nội bộ
     expect(screen.queryByRole('link', { name: 'Hồ sơ cá nhân' })).not.toBeInTheDocument();
 
-    // ProgressStepper phản ánh trạng thái Guest: bước 1 đang thực hiện, các bước sau sắp tới
-    const stepperNav = screen.getByRole('navigation', { name: 'Quy trình tham gia tại SportCore' });
-    const stepItems = stepperNav.querySelectorAll('li');
-    expect(stepItems[0]).toHaveAttribute('data-step-status', 'current');
-    expect(stepItems[1]).toHaveAttribute('data-step-status', 'upcoming');
+    // Giá "từ" ở hero lấy gói rẻ nhất BE trả về, không phải số viết sẵn
+    expect(screen.getByText(/Gói từ/)).toHaveTextContent(/650\.000.*cho 30 ngày/);
+
+    // Khách bấm chọn gói thì sang đăng ký
+    expect(screen.getByRole('link', { name: 'Chọn gói: Gói Quý Pro' })).toHaveAttribute(
+      'href',
+      ROUTES.REGISTER,
+    );
 
     // Điều hướng sang /login từ thanh điều hướng công khai
     const loginLinks = screen.getAllByRole('link', { name: 'Đăng nhập' });
@@ -155,10 +159,7 @@ describe('Public Homepage & Guest Routing', () => {
     const dashboardLinks = screen.getAllByRole('link', { name: 'Vào bảng điều khiển' });
     expect(dashboardLinks.length).toBeGreaterThanOrEqual(1);
 
-    const stepperNav = screen.getByRole('navigation', { name: 'Quy trình tham gia tại SportCore' });
-    const stepItems = stepperNav.querySelectorAll('li');
-    expect(stepItems[0]).toHaveAttribute('data-step-status', 'completed');
-    expect(stepItems[1]).toHaveAttribute('data-step-status', 'current');
+    expect(screen.queryByRole('link', { name: 'Đăng ký' })).not.toBeInTheDocument();
 
     await user.click(dashboardLinks[0]);
     expect(screen.getByLabelText('Current path')).toHaveTextContent(ROUTES.DASHBOARD);
@@ -173,39 +174,49 @@ describe('Public Homepage & Guest Routing', () => {
     },
   );
 
-  it('hỗ trợ chuyển đổi Light/Dark/System và bật/tắt Giáng sinh độc lập, lưu vào localStorage', async () => {
+  it('trang chủ luôn tối; bật/tắt Giáng sinh thì lưu vào localStorage', async () => {
     const user = userEvent.setup();
     vi.spyOn(publicHomeApi, 'listActivePackages').mockResolvedValue([]);
+    useThemeStore.setState({ mode: 'light' });
 
     renderAt(ROUTES.HOME);
 
-    // Chuyển Dark mode
-    await user.click(screen.getByRole('button', { name: 'Giao diện tối' }));
-    expect(document.documentElement).toHaveAttribute('data-home-theme', 'dark');
-    expect(document.documentElement).toHaveAttribute('data-home-theme-mode', 'dark');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(document.documentElement).toHaveAttribute('data-holiday', 'none');
+    expect(screen.queryByRole('group', { name: 'Giao diện' })).not.toBeInTheDocument();
+
+    const christmasButton = screen.getByRole('button', { name: 'Giao diện Giáng sinh' });
+    await user.click(christmasButton);
+    expect(christmasButton).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveAttribute('data-holiday', 'christmas');
+    expect(window.localStorage.getItem(CHRISTMAS_THEME_STORAGE_KEY)).toBe('on');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Cuối năm vẫn lên tạ' }),
+    ).toBeInTheDocument();
+
+    await user.click(christmasButton);
+    expect(document.documentElement).toHaveAttribute('data-holiday', 'none');
+    expect(window.localStorage.getItem(CHRISTMAS_THEME_STORAGE_KEY)).toBe('off');
+  });
+
+  it('khu vực sau đăng nhập đổi được Sáng/Tối/Hệ thống, lưu lại và không dính Giáng sinh', async () => {
+    const user = userEvent.setup();
+    useThemeStore.setState({ christmas: true });
+    useAuthStore.getState().switchDemoRole(UserRole.MEMBER);
+
+    renderAt(ROUTES.NOTIFICATIONS);
+
+    await user.click(await screen.findByRole('button', { name: 'Tối' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(document.documentElement).toHaveAttribute('data-holiday', 'none');
     expect(window.localStorage.getItem(THEME_MODE_STORAGE_KEY)).toBe('dark');
 
-    // Chuyển Light mode
-    await user.click(screen.getByRole('button', { name: 'Giao diện sáng' }));
-    expect(document.documentElement).toHaveAttribute('data-home-theme', 'light');
+    await user.click(screen.getByRole('button', { name: 'Sáng' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
     expect(window.localStorage.getItem(THEME_MODE_STORAGE_KEY)).toBe('light');
 
-    // Chuyển System mode
-    await user.click(screen.getByRole('button', { name: 'Theo hệ thống' }));
-    expect(document.documentElement).toHaveAttribute('data-home-theme-mode', 'system');
+    await user.click(screen.getByRole('button', { name: 'Hệ thống' }));
     expect(window.localStorage.getItem(THEME_MODE_STORAGE_KEY)).toBe('system');
-
-    // Tắt / bật Giáng sinh độc lập với Light/Dark
-    const holidayBtn = screen.getAllByRole('button', { name: /giao diện Giáng sinh/i })[0];
-    const initialPressed = holidayBtn.getAttribute('aria-pressed') === 'true';
-    await user.click(holidayBtn);
-    expect(document.documentElement).toHaveAttribute(
-      'data-home-holiday',
-      initialPressed ? 'none' : 'christmas',
-    );
-    expect(window.localStorage.getItem(CHRISTMAS_THEME_STORAGE_KEY)).toBe(
-      initialPressed ? 'off' : 'on',
-    );
   });
 
   it('cập nhật active state & smooth scroll khi bấm điều hướng section và đã bỏ khối CTA lặp cuối trang', async () => {

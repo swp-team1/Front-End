@@ -1,82 +1,30 @@
-import { useState, type MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Dumbbell,
-  Gift,
-  Menu,
-  Monitor,
-  Moon,
-  Snowflake,
-  Star,
-  Sun,
-  TreePine,
-  X,
-} from 'lucide-react';
-import { USER_ROLE_LABELS } from '@/shared/constants/enums';
+import { Menu, Snowflake } from 'lucide-react';
 import { ROUTES } from '@/shared/constants/routes';
+import { buttonClass } from '@/shared/components/buttonClass';
+import { Logo } from '@/shared/components/Logo';
+import { useThemeStore } from '@/shared/theme/themeStore';
 import { cn } from '@/shared/utils/cn';
 import { useAuthStore } from '@/features/auth/store/authStore';
-import type { ThemeMode } from '@/features/home/hooks/useHomePreferences';
 
 export const HOME_NAV_SECTIONS = [
-  { id: 'khong-gian', label: 'Không gian', holidayIcon: TreePine },
-  { id: 'lop-hoc', label: 'Bộ môn & lớp học', holidayIcon: Snowflake },
-  { id: 'goi-thanh-vien', label: 'Gói thành viên', holidayIcon: Gift },
-  { id: 'quy-trinh', label: 'Quy trình', holidayIcon: Star },
+  { id: 'lop-hoc', label: 'Bộ môn' },
+  { id: 'goi-thanh-vien', label: 'Gói tập' },
+  { id: 'quy-trinh', label: 'Cách bắt đầu' },
 ] as const;
-
-const THEME_OPTIONS: ReadonlyArray<{
-  mode: ThemeMode;
-  label: string;
-  icon: typeof Sun;
-}> = [
-  { mode: 'light', label: 'Giao diện sáng', icon: Sun },
-  { mode: 'dark', label: 'Giao diện tối', icon: Moon },
-  { mode: 'system', label: 'Theo hệ thống', icon: Monitor },
-];
-
-/** Refined minimalist SVG Santa hat in muted wine-burgundy & soft cream trim. */
-export function SantaHatMark({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 18"
-      fill="none"
-      aria-hidden="true"
-      className={cn('pointer-events-none select-none', className)}
-    >
-      <path
-        d="M4.5 13.5C5.2 6.8 10.6 2.8 17.5 3.6C19.6 3.8 21.1 5 21.6 6.7C19.7 5.9 17.7 6.3 16.5 7.7C17.8 9.2 18.6 11.2 18.7 13.5H4.5Z"
-        fill="#7d2735"
-        stroke="#d5c8b0"
-        strokeWidth="0.7"
-        strokeLinejoin="round"
-      />
-      <rect x="2.6" y="12.2" width="17.2" height="3.4" rx="1.7" fill="#f3efe6" />
-      <circle cx="21.2" cy="7.2" r="2.1" fill="#f3efe6" />
-    </svg>
-  );
-}
 
 interface PublicHeaderProps {
   activeSectionId: string | null;
   onNavigateSection: (sectionId: string) => void;
-  themeMode: ThemeMode;
-  onThemeModeChange: (mode: ThemeMode) => void;
-  christmasEnabled: boolean;
-  onToggleChristmas: () => void;
 }
 
-export function PublicHeader({
-  activeSectionId,
-  onNavigateSection,
-  themeMode,
-  onThemeModeChange,
-  christmasEnabled,
-  onToggleChristmas,
-}: PublicHeaderProps) {
+export function PublicHeader({ activeSectionId, onNavigateSection }: PublicHeaderProps) {
   const user = useAuthStore((s) => s.user);
+  const christmas = useThemeStore((s) => s.christmas);
+  const toggleChristmas = useThemeStore((s) => s.toggleChristmas);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   const handleSectionClick = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     event.preventDefault();
@@ -84,371 +32,102 @@ export function PublicHeader({
     onNavigateSection(id);
   };
 
-  const handleBrandClick = () => {
-    setMenuOpen(false);
-    if (typeof window !== 'undefined') {
-      const reduced =
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-    }
-  };
-
   return (
-    <header className="pointer-events-none sticky top-0 z-40 -mb-[68px] px-4 pt-3 sm:px-6">
-      <div className="home-glass-nav pointer-events-auto mx-auto flex h-14 max-w-[1320px] items-center justify-between gap-2 rounded-2xl border px-3 backdrop-blur-md sm:px-4">
-        {/* Brand with refined seasonal Santa hat */}
-        <Link
-          to={ROUTES.HOME}
-          onClick={handleBrandClick}
-          className="inline-flex shrink-0 items-center gap-2.5 rounded-lg px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-        >
-          <span
-            className={cn(
-              'relative flex h-8 w-8 items-center justify-center rounded-lg text-white transition-colors duration-200',
-              christmasEnabled
-                ? 'bg-[#1c4738] ring-1 ring-[#c9baa0]/40'
-                : 'bg-emerald-600 ring-1 ring-white/15',
-            )}
-          >
-            {christmasEnabled && (
-              <SantaHatMark className="home-holiday-pop absolute -top-2.5 -left-1.5 h-4 w-5 -rotate-12" />
-            )}
-            <Dumbbell className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <span
-            className={cn(
-              'font-[family-name:var(--font-display)] text-base font-semibold tracking-[-0.02em] transition-colors duration-200 sm:text-lg',
-              christmasEnabled ? 'text-[#f3efe6]' : 'text-white',
-            )}
-          >
-            SportCore
-          </span>
-        </Link>
+    <header
+      className="sticky top-0 z-20 flex h-16 items-center gap-2 bg-shell px-[clamp(16px,4vw,64px)] text-shell-content md:h-[72px] md:gap-8"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && menuOpen) {
+          event.preventDefault();
+          setMenuOpen(false);
+          menuButton.current?.focus();
+        }
+      }}
+    >
+      <Link to={ROUTES.HOME} aria-label="Trang chủ SportCore">
+        <Logo className="max-md:gap-1.5 max-md:text-lg max-md:[&_svg]:w-7 max-[480px]:[&_.logo-wordmark]:sr-only" />
+      </Link>
 
-        {/* Desktop Frosted Pill Navigation with ScrollSpy + Muted Seasonal Accents */}
-        <nav
-          aria-label="Điều hướng trang chủ"
-          className={cn(
-            'hidden shrink-0 items-center gap-0.5 rounded-full border p-1 transition-colors duration-200 lg:flex xl:gap-1',
-            christmasEnabled
-              ? 'border-[#c6b9a0]/16 bg-[#0b1b16]/45'
-              : 'border-white/10 bg-white/[0.04]',
-          )}
-        >
-          {HOME_NAV_SECTIONS.map((item) => {
-            const isActive = activeSectionId === item.id;
-            const HolidayIcon = item.holidayIcon;
-            return (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                data-active={isActive ? 'true' : 'false'}
-                aria-current={isActive ? 'location' : undefined}
-                onClick={(e) => handleSectionClick(e, item.id)}
-                className={cn(
-                  'home-nav-item relative inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-transparent px-2 text-xs font-medium xl:gap-1.5 xl:px-3.5 xl:text-sm',
-                  'transition-[color,background-color,border-color,transform,box-shadow] duration-200 active:scale-[0.98]',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
-                )}
-              >
-                {christmasEnabled && (
-                  <HolidayIcon
-                    className={cn(
-                      'home-holiday-pop h-3 w-3 shrink-0 transition-colors xl:h-3.5 xl:w-3.5',
-                      isActive ? 'text-[#d8ccb5]' : 'text-[#a99e87]/75',
-                    )}
-                    strokeWidth={1.7}
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{item.label}</span>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'pointer-events-none absolute right-2 bottom-1 left-2 h-[2px] rounded-full transition-[opacity,transform] duration-200 xl:right-3.5 xl:left-3.5',
-                    isActive ? 'scale-x-100 opacity-100' : 'scale-x-50 opacity-0',
-                  )}
-                  style={{ backgroundColor: 'var(--home-nav-underline)' }}
-                />
-              </a>
-            );
-          })}
-        </nav>
-
-        {/* Desktop Right Controls: Theme + Christmas + Auth */}
-        <div className="hidden shrink-0 items-center gap-1.5 md:flex xl:gap-2.5">
-          {/* Light / Dark / System Segmented Glass Control */}
-          <div
-            role="group"
-            aria-label="Chế độ màu giao diện"
-            className={cn(
-              'inline-flex items-center rounded-full border p-0.5 transition-colors',
-              christmasEnabled
-                ? 'border-[#c6b9a0]/18 bg-[#0b1b16]/45'
-                : 'border-white/12 bg-white/[0.05]',
-            )}
-          >
-            {THEME_OPTIONS.map((option) => {
-              const Icon = option.icon;
-              const selected = themeMode === option.mode;
-              return (
-                <button
-                  key={option.mode}
-                  type="button"
-                  onClick={() => onThemeModeChange(option.mode)}
-                  aria-pressed={selected}
-                  aria-label={option.label}
-                  title={option.label}
-                  className={cn(
-                    'inline-flex h-7 w-7 items-center justify-center rounded-full transition-[color,background-color,transform] duration-150 active:scale-95',
-                    'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-400',
-                    selected
-                      ? christmasEnabled
-                        ? 'bg-[#2c5746]/80 text-[#f3efe6] shadow-[inset_0_1px_0_rgba(220,212,194,0.2)]'
-                        : 'bg-white/18 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
-                      : 'text-slate-300 hover:bg-white/8 hover:text-white',
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Independent Christmas Toggle */}
-          <button
-            type="button"
-            onClick={onToggleChristmas}
-            aria-pressed={christmasEnabled}
-            aria-label={christmasEnabled ? 'Tắt giao diện Giáng sinh' : 'Bật giao diện Giáng sinh'}
-            title={christmasEnabled ? 'Giáng sinh: Đang bật' : 'Giáng sinh: Đang tắt'}
-            className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-[color,background-color,border-color,transform] duration-200 active:scale-[0.97]',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
-              christmasEnabled
-                ? 'border-[#c6b9a0]/38 bg-[#6e2431] text-[#f7f3eb] shadow-[inset_0_1px_0_rgba(226,217,198,0.2)] hover:bg-[#5c1e29]'
-                : 'border-white/12 bg-white/[0.05] text-slate-300 hover:bg-white/10 hover:text-white',
-            )}
-          >
-            <TreePine className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span className="hidden xl:inline">Giáng sinh</span>
-          </button>
-
-          <span
-            aria-hidden="true"
-            className={cn('h-4 w-px', christmasEnabled ? 'bg-[#c6b9a0]/22' : 'bg-white/12')}
-          />
-
-          {user ? (
-            <>
-              <span className="hidden text-xs font-medium text-slate-300 xl:inline">
-                {user.fullName} · {USER_ROLE_LABELS[user.role]}
-              </span>
-              <Link
-                to={ROUTES.DASHBOARD}
-                className={cn(
-                  'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium text-white transition-[background-color,transform] duration-200 active:scale-[0.98]',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
-                  christmasEnabled
-                    ? 'bg-[#6e2431] ring-1 ring-[#c6b9a0]/32 hover:bg-[#581c27]'
-                    : 'bg-emerald-600 ring-1 ring-white/15 hover:bg-emerald-500',
-                )}
-              >
-                <span>Vào bảng điều khiển</span>
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-            </>
-          ) : (
-            <>
-              <Link
-                to={ROUTES.LOGIN}
-                className={cn(
-                  'shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 xl:px-2.5 xl:text-sm',
-                  christmasEnabled
-                    ? 'text-[#e7ebe4] hover:text-white'
-                    : 'text-slate-200 hover:text-white',
-                )}
-              >
-                Đăng nhập
-              </Link>
-              <Link
-                to={ROUTES.REGISTER}
-                className={cn(
-                  'inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium text-white transition-[background-color,transform] duration-200 active:scale-[0.98] xl:px-4 xl:text-sm',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
-                  christmasEnabled
-                    ? 'bg-[#6e2431] ring-1 ring-[#c6b9a0]/32 hover:bg-[#581c27]'
-                    : 'bg-emerald-600 ring-1 ring-white/15 hover:bg-emerald-500',
-                )}
-              >
-                Đăng ký
-              </Link>
-            </>
-          )}
-        </div>
-
-        {/* Mobile / Tablet Compact Controls */}
-        <div className="flex items-center gap-2 lg:hidden">
-          <button
-            type="button"
-            onClick={onToggleChristmas}
-            aria-pressed={christmasEnabled}
-            aria-label={christmasEnabled ? 'Tắt giao diện Giáng sinh' : 'Bật giao diện Giáng sinh'}
-            className={cn(
-              'inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors md:hidden',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
-              christmasEnabled
-                ? 'border-[#c6b9a0]/38 bg-[#6e2431] text-[#f7f3eb]'
-                : 'border-white/12 bg-white/[0.05] text-slate-300 hover:bg-white/10 hover:text-white',
-            )}
-          >
-            <TreePine className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-expanded={menuOpen}
-            aria-controls="public-mobile-nav"
-            aria-label={menuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/14 bg-white/[0.06] text-slate-100 transition-colors hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-          >
-            {menuOpen ? (
-              <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <Menu className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Synced Mobile & Tablet Drawer */}
-      {menuOpen && (
-        <div
-          id="public-mobile-nav"
-          className="home-glass-nav pointer-events-auto mx-auto mt-2 max-w-[1320px] rounded-2xl border p-4 backdrop-blur-md lg:hidden"
-        >
-          <nav aria-label="Điều hướng di động" className="flex flex-col gap-1">
-            {HOME_NAV_SECTIONS.map((item) => {
-              const isActive = activeSectionId === item.id;
-              const HolidayIcon = item.holidayIcon;
-              return (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  data-active={isActive ? 'true' : 'false'}
-                  aria-current={isActive ? 'location' : undefined}
-                  onClick={(e) => handleSectionClick(e, item.id)}
-                  className={cn(
-                    'home-nav-item flex items-center justify-between rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium transition-colors',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
-                  )}
-                >
-                  <span className="inline-flex items-center gap-2">
-                    {christmasEnabled && (
-                      <HolidayIcon
-                        className="h-3.5 w-3.5 text-[#c7b899]"
-                        strokeWidth={1.7}
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>{item.label}</span>
-                  </span>
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-5 rounded-full"
-                      style={{ backgroundColor: 'var(--home-nav-underline)' }}
-                    />
-                  )}
-                </a>
-              );
-            })}
-          </nav>
-
-          {/* Theme Controls on Mobile */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 md:hidden">
-            <div
-              role="group"
-              aria-label="Chế độ màu giao diện di động"
-              className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.05] p-0.5"
+      <button
+        ref={menuButton}
+        type="button"
+        className="icon-btn shrink-0 md:hidden"
+        aria-label="Điều hướng trang chủ"
+        aria-expanded={menuOpen}
+        aria-controls="home-sections"
+        onClick={() => setMenuOpen((open) => !open)}
+      >
+        <Menu className="h-5 w-5" aria-hidden="true" />
+      </button>
+      <nav
+        id="home-sections"
+        aria-label="Điều hướng trang chủ"
+        className={cn(
+          'gap-7 font-medium md:flex',
+          menuOpen
+            ? 'max-md:absolute max-md:inset-x-0 max-md:top-full max-md:grid max-md:gap-1 max-md:bg-shell max-md:px-4 max-md:py-3'
+            : 'max-md:hidden',
+        )}
+      >
+        {HOME_NAV_SECTIONS.map(({ id, label }) => {
+          const active = activeSectionId === id;
+          return (
+            <a
+              key={id}
+              href={`#${id}`}
+              onClick={(event) => handleSectionClick(event, id)}
+              data-active={active}
+              aria-current={active ? 'location' : undefined}
+              className={cn(
+                'transition-colors hover:text-brand-ink max-md:flex max-md:min-h-11 max-md:items-center',
+                active && 'text-brand-ink',
+              )}
             >
-              {THEME_OPTIONS.map((option) => {
-                const Icon = option.icon;
-                const selected = themeMode === option.mode;
-                return (
-                  <button
-                    key={option.mode}
-                    type="button"
-                    onClick={() => onThemeModeChange(option.mode)}
-                    aria-pressed={selected}
-                    aria-label={option.label}
-                    className={cn(
-                      'inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors',
-                      selected ? 'bg-white/18 text-white' : 'text-slate-300 hover:text-white',
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>
-                      {option.mode === 'light'
-                        ? 'Sáng'
-                        : option.mode === 'dark'
-                          ? 'Tối'
-                          : 'Hệ thống'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              {label}
+            </a>
+          );
+        })}
+      </nav>
 
-          <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-3 md:hidden">
-            {user ? (
-              <>
-                <p className="text-xs text-slate-300">
-                  Đang đăng nhập: {user.fullName} ({USER_ROLE_LABELS[user.role]})
-                </p>
-                <Link
-                  to={ROUTES.DASHBOARD}
-                  onClick={() => setMenuOpen(false)}
-                  className={cn(
-                    'inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium text-white transition-colors',
-                    christmasEnabled
-                      ? 'bg-[#6e2431] ring-1 ring-[#c6b9a0]/32 hover:bg-[#581c27]'
-                      : 'bg-emerald-600 hover:bg-emerald-500',
-                  )}
-                >
-                  <span>Vào bảng điều khiển</span>
-                  <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link
-                  to={ROUTES.REGISTER}
-                  onClick={() => setMenuOpen(false)}
-                  className={cn(
-                    'inline-flex h-10 items-center justify-center rounded-xl px-4 text-sm font-medium text-white transition-colors',
-                    christmasEnabled
-                      ? 'bg-[#6e2431] ring-1 ring-[#c6b9a0]/32 hover:bg-[#581c27]'
-                      : 'bg-emerald-600 hover:bg-emerald-500',
-                  )}
-                >
-                  Đăng ký thành viên
-                </Link>
-                <Link
-                  to={ROUTES.LOGIN}
-                  onClick={() => setMenuOpen(false)}
-                  className="inline-flex h-10 items-center justify-center rounded-xl border border-white/18 bg-white/[0.06] px-4 text-sm font-medium text-white transition-colors hover:bg-white/12"
-                >
-                  Đăng nhập
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      <div className="ml-auto flex items-center md:gap-2">
+        <button
+          type="button"
+          onClick={toggleChristmas}
+          aria-pressed={christmas}
+          aria-label="Giao diện Giáng sinh"
+          title="Giao diện Giáng sinh"
+          className={cn(
+            'icon-btn max-md:w-10',
+            christmas ? 'bg-shell-raised text-brand-ink' : 'text-shell-muted',
+          )}
+        >
+          <Snowflake className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        {user ? (
+          <Link
+            to={ROUTES.DASHBOARD}
+            aria-label="Vào bảng điều khiển"
+            className={buttonClass('primary', 'md', 'max-md:px-2.5')}
+          >
+            <span className="md:hidden">Tổng quan</span>
+            <span className="hidden md:inline">Vào bảng điều khiển</span>
+          </Link>
+        ) : (
+          <>
+            <Link
+              to={ROUTES.LOGIN}
+              className="inline-flex min-h-11 items-center px-2 font-semibold whitespace-nowrap underline-offset-4 hover:underline"
+            >
+              Đăng nhập
+            </Link>
+            <Link
+              to={ROUTES.REGISTER}
+              className={buttonClass('primary', 'md', 'whitespace-nowrap max-md:px-2.5')}
+            >
+              Đăng ký
+            </Link>
+          </>
+        )}
+      </div>
     </header>
   );
 }

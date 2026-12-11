@@ -29,7 +29,7 @@ function GrowthBadge({ value }: { value: number | null }) {
 
   if (value < 0) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
+      <span className="inline-flex items-center gap-1 rounded-md bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger">
         <TrendingDown className="h-3 w-3" />-{formatted}%
       </span>
     );
@@ -37,14 +37,14 @@ function GrowthBadge({ value }: { value: number | null }) {
 
   if (value === 0) {
     return (
-      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+      <span className="inline-flex items-center rounded-md bg-raised px-2 py-0.5 text-xs font-semibold text-muted">
         0%
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+    <span className="inline-flex items-center gap-1 rounded-md bg-ok-soft px-2 py-0.5 text-xs font-semibold text-ok">
       <TrendingUp className="h-3 w-3" />+{formatted}%
     </span>
   );
@@ -53,79 +53,75 @@ function GrowthBadge({ value }: { value: number | null }) {
 export function AnalyticsKpiGrid({ kpi, period }: AnalyticsKpiGridProps) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="rounded-lg border border-line bg-surface p-5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-slate-500">Tổng hội viên hoạt động</p>
-          <Users className="h-4 w-4 text-slate-400" />
+          <p className="text-sm text-muted">Tổng hội viên hoạt động</p>
+          <Users className="h-4 w-4 text-muted" />
         </div>
         <div className="mt-3 flex items-baseline justify-between gap-2">
-          <p className="text-2xl font-bold tracking-tight text-slate-900">
+          <p className="font-display text-4xl leading-none font-extrabold tabular-nums">
             {new Intl.NumberFormat('vi-VN').format(kpi.totalActiveMembers)}
           </p>
           {kpi.activeMembersGrowthPct !== null ? (
             <GrowthBadge value={kpi.activeMembersGrowthPct} />
           ) : kpi.newMembersInPeriod !== undefined ? (
-            <span className="text-xs font-medium text-emerald-700">
+            <span className="text-sm font-medium text-ok">
               +{new Intl.NumberFormat('vi-VN').format(kpi.newMembersInPeriod)} mới
             </span>
           ) : null}
         </div>
         {kpi.newMembersInPeriod !== undefined && kpi.activeMembersGrowthPct !== null && (
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-1 text-xs text-muted">
             +{new Intl.NumberFormat('vi-VN').format(kpi.newMembersInPeriod)} hội viên mới trong kỳ
           </p>
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="rounded-lg border border-line bg-surface p-5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-slate-500">{REVENUE_LABELS[period]}</p>
-          <CircleDollarSign className="h-4 w-4 text-slate-400" />
+          <p className="text-sm text-muted">{REVENUE_LABELS[period]}</p>
+          <CircleDollarSign className="h-4 w-4 text-muted" />
         </div>
         <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-2xl font-bold tracking-tight text-slate-900">
+          <p className="font-display text-4xl leading-none font-extrabold tabular-nums">
             {formatCurrencyVND(kpi.monthlyRevenueVnd)}
           </p>
           {kpi.revenueGrowthPct !== null ? (
             <GrowthBadge value={kpi.revenueGrowthPct} />
           ) : kpi.paidTransactions !== undefined ? (
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-sm text-muted">
               {new Intl.NumberFormat('vi-VN').format(kpi.paidTransactions)} giao dịch
             </span>
           ) : null}
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="rounded-lg border border-line bg-surface p-5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-slate-500">Tỷ lệ lấp đầy lớp học</p>
-          <Gauge className="h-4 w-4 text-slate-400" />
+          <p className="text-sm text-muted">Tỷ lệ lấp đầy lớp học</p>
+          <Gauge className="h-4 w-4 text-muted" />
         </div>
         <div className="mt-3 flex items-baseline justify-between gap-2">
-          <p className="text-2xl font-bold tracking-tight text-slate-900">
+          <p className="font-display text-4xl leading-none font-extrabold tabular-nums">
             {new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(
               kpi.classOccupancyRatePct,
             )}
             %
           </p>
-          <span className="text-xs font-medium text-slate-500">công suất</span>
+          <span className="text-sm text-muted">công suất</span>
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="rounded-lg border border-line bg-surface p-5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-slate-500">
-            {kpi.sessionsLabel ?? 'Lớp học hoạt động hôm nay'}
-          </p>
-          <CalendarCheck className="h-4 w-4 text-slate-400" />
+          <p className="text-sm text-muted">{kpi.sessionsLabel ?? 'Lớp học hoạt động hôm nay'}</p>
+          <CalendarCheck className="h-4 w-4 text-muted" />
         </div>
         <div className="mt-3 flex items-baseline justify-between gap-2">
-          <p className="text-2xl font-bold tracking-tight text-slate-900">
+          <p className="font-display text-4xl leading-none font-extrabold tabular-nums">
             {new Intl.NumberFormat('vi-VN').format(kpi.activeClassesToday)}
           </p>
-          <span className="text-xs font-medium text-slate-500">
-            {kpi.sessionsUnit ?? 'đã lên lịch'}
-          </span>
+          <span className="text-sm text-muted">{kpi.sessionsUnit ?? 'đã lên lịch'}</span>
         </div>
       </div>
     </div>

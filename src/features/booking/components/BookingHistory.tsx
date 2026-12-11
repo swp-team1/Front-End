@@ -2,11 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { BookingCreditStatus, BookingStatus } from '@/shared/constants/enums';
 import { formatLocalDate, formatLocalTime } from '@/shared/utils/format';
 import { canCancelBooking, STAFF_CANCELLATION_LOCKED } from '@/features/booking/bookingRules';
-import {
-  bookingButton,
-  bookingFocus,
-  bookingInput,
-} from '@/features/booking/components/bookingStyles';
+import { bookingButton, bookingInput } from '@/features/booking/components/bookingStyles';
 import type { BookingRecord } from '@/features/booking/types';
 
 export function BookingHistory({
@@ -51,36 +47,36 @@ export function BookingHistory({
     <section
       id="booking-history"
       aria-labelledby={headingId}
-      className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+      className="space-y-3 rounded-lg border border-line bg-surface p-4 sm:p-5"
     >
-      <h2 id={headingId} className="font-semibold text-slate-900">
+      <h2 id={headingId} className="text-lg font-bold">
         Chỗ đã đặt
       </h2>
       {!canWrite && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+        <p className="rounded-md border border-warn/40 bg-warn-soft p-3 text-sm text-warn">
           {STAFF_CANCELLATION_LOCKED}
         </p>
       )}
-      {records.length === 0 && <p className="text-sm text-slate-600">Chưa có chỗ đã đặt.</p>}
+      {records.length === 0 && <p className="text-sm text-muted">Chưa có chỗ đã đặt.</p>}
       {records.length > 0 && (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-line">
           {records.map((item) => {
             const cancelled = item.status === BookingStatus.CANCELLED;
             const isWithinWindow = canCancelBooking(item, now);
             return (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <p className="font-medium text-slate-900">{item.className}</p>
-                  <p className="text-sm text-slate-600 tabular-nums">
+                  <p className="font-medium text-content">{item.className}</p>
+                  <p className="text-sm text-muted tabular-nums">
                     {formatLocalDate(item.sessionDate)} · {formatLocalTime(item.startTime)}–
                     {formatLocalTime(item.endTime)}
                   </p>
                   {item.cancellationReason && (
-                    <p className="text-sm break-words text-slate-600">{item.cancellationReason}</p>
+                    <p className="text-sm break-words text-muted">{item.cancellationReason}</p>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className={cancelled ? 'text-slate-700' : 'font-medium text-emerald-800'}>
+                  <span className={cancelled ? 'text-muted' : 'font-semibold text-ok'}>
                     {cancelled ? 'Đã hủy' : 'Đã đặt'}
                     {item.creditStatus === BookingCreditStatus.REFUNDED && ' · Đã hoàn 1 buổi'}
                   </span>
@@ -108,7 +104,7 @@ export function BookingHistory({
                         Hủy chỗ
                       </button>
                     ) : (
-                      <span className="text-slate-600">Đã quá hạn hủy</span>
+                      <span className="text-muted">Đã quá hạn hủy</span>
                     ))}
                 </div>
               </li>
@@ -123,13 +119,13 @@ export function BookingHistory({
         onCancel={(event) => {
           if (submitting.current) event.preventDefault();
         }}
-        className="m-auto max-h-[90svh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 backdrop:bg-slate-900/45"
+        className="m-auto max-h-[90svh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border border-line bg-surface p-5 text-content shadow-2xl backdrop:bg-black/70"
       >
         <form className="space-y-4" onSubmit={(event) => void confirm(event)}>
-          <h3 id={dialogId} className="text-lg font-semibold text-slate-900">
+          <h3 id={dialogId} className="text-lg font-semibold text-content">
             Xác nhận hủy chỗ
           </h3>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-content">
             {booking?.className}{' '}
             {booking &&
               ' · ' +
@@ -137,7 +133,7 @@ export function BookingHistory({
                 ' ' +
                 formatLocalTime(booking.startTime)}
           </p>
-          <label className="block text-sm font-medium text-slate-900">
+          <label className="block text-sm font-medium text-content">
             Lý do hủy (không bắt buộc)
             <textarea
               key={target}
@@ -148,9 +144,9 @@ export function BookingHistory({
               className={bookingInput + ' mt-1 block'}
             />
           </label>
-          {!canWrite && <p className="text-sm text-amber-900">{STAFF_CANCELLATION_LOCKED}</p>}
+          {!canWrite && <p className="text-sm text-warn">{STAFF_CANCELLATION_LOCKED}</p>}
           {failure && (
-            <p role="alert" className="text-sm text-rose-800">
+            <p role="alert" className="text-sm text-danger">
               {failure}
             </p>
           )}
@@ -167,10 +163,7 @@ export function BookingHistory({
             <button
               type="submit"
               disabled={busy || !canWrite || !booking || !canCancelBooking(booking, now)}
-              className={
-                'min-h-10 rounded-lg bg-rose-700 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-55 ' +
-                bookingFocus
-              }
+              className="btn btn-danger-solid"
             >
               {busy ? 'Đang xác nhận…' : 'Xác nhận hủy'}
             </button>

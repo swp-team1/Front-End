@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { Modal } from '@/shared/components/Modal';
 import { ApiClientError } from '@/shared/types/api';
 import type { Room, RoomPayload } from '@/features/classes/types';
 
@@ -129,136 +130,109 @@ export function RoomFormModal({
   });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="room-form-modal-title"
+    <Modal
+      title={isEditMode ? 'Chỉnh sửa phòng tập' : 'Thêm phòng tập / sân mới'}
+      description={
+        isEditMode
+          ? 'Cập nhật thông tin phòng, sức chứa tối đa hoặc trạng thái sử dụng.'
+          : 'Khai báo phòng tập hoặc sân mới để bố trí lịch học tại trung tâm.'
+      }
+      onClose={onClose}
+      busy={isSubmitting}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div>
-            <h3 id="room-form-modal-title" className="text-base font-semibold text-slate-900">
-              {isEditMode ? 'Chỉnh sửa phòng tập' : 'Thêm phòng tập / sân mới'}
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {isEditMode
-                ? 'Cập nhật thông tin phòng, sức chứa tối đa hoặc trạng thái sử dụng.'
-                : 'Khai báo phòng tập hoặc sân mới để bố trí lịch học tại trung tâm.'}
-            </p>
+      <form onSubmit={handleFormSubmit} className="space-y-4" noValidate>
+        {serverError && (
+          <div
+            role="alert"
+            className="rounded-md border border-danger/40 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            {serverError}
           </div>
+        )}
+
+        <div>
+          <label htmlFor="room-name" className="mb-1.5 block text-sm font-medium text-content">
+            Tên phòng tập / sân <span className="text-danger">*</span>
+          </label>
+          <input
+            id="room-name"
+            type="text"
+            maxLength={100}
+            placeholder="Ví dụ: Studio A — Tầng 2, Sân Cầu lông 01..."
+            {...register('name')}
+            className="field w-full"
+          />
+          {errors.name && (
+            <p className="mt-1 text-xs font-medium text-danger">{errors.name.message}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="room-capacity" className="mb-1.5 block text-sm font-medium text-content">
+            Sức chứa tối đa (người) <span className="text-danger">*</span>
+          </label>
+          <input
+            id="room-capacity"
+            type="number"
+            min={1}
+            step={1}
+            placeholder="Ví dụ: 25"
+            {...register('capacity')}
+            className="field w-full"
+          />
+          {errors.capacity && (
+            <p className="mt-1 text-xs font-medium text-danger">{errors.capacity.message}</p>
+          )}
+        </div>
+
+        <div>
+          <label
+            htmlFor="room-description"
+            className="mb-1.5 block text-sm font-medium text-content"
+          >
+            Mô tả trang thiết bị & vị trí
+          </label>
+          <textarea
+            id="room-description"
+            rows={3}
+            placeholder="Ví dụ: Sàn gỗ chống trượt, trang bị gương toàn tường, máy lạnh, âm thanh..."
+            {...register('description')}
+            className="field w-full"
+          />
+          {errors.description && (
+            <p className="mt-1 text-xs font-medium text-danger">{errors.description.message}</p>
+          )}
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-raised p-3.5">
+          <input
+            type="checkbox"
+            {...register('isActive')}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
+          />
+          <span className="text-sm">
+            <span className="block font-medium text-content">Sẵn sàng sử dụng</span>
+            <span className="block text-xs text-muted">
+              Bỏ chọn nếu phòng đang bảo trì hoặc tạm ngừng xếp lịch buổi tập.
+            </span>
+          </span>
+        </label>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-line pt-4">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            aria-label="Đóng hộp thoại"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+            className="btn btn-secondary"
           >
-            <X className="h-4 w-4" />
+            Hủy
+          </button>
+          <button type="submit" disabled={isSubmitting} className="btn btn-primary">
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isEditMode ? 'Lưu thay đổi' : 'Tạo phòng tập'}
           </button>
         </div>
-
-        <form onSubmit={handleFormSubmit} className="space-y-4 px-6 py-5" noValidate>
-          {serverError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
-            >
-              {serverError}
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="room-name" className="mb-1.5 block text-sm font-medium text-slate-700">
-              Tên phòng tập / sân <span className="text-rose-500">*</span>
-            </label>
-            <input
-              id="room-name"
-              type="text"
-              maxLength={100}
-              placeholder="Ví dụ: Studio A — Tầng 2, Sân Cầu lông 01..."
-              {...register('name')}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100"
-            />
-            {errors.name && (
-              <p className="mt-1 text-xs font-medium text-rose-600">{errors.name.message}</p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="room-capacity"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
-            >
-              Sức chứa tối đa (người) <span className="text-rose-500">*</span>
-            </label>
-            <input
-              id="room-capacity"
-              type="number"
-              min={1}
-              step={1}
-              placeholder="Ví dụ: 25"
-              {...register('capacity')}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100"
-            />
-            {errors.capacity && (
-              <p className="mt-1 text-xs font-medium text-rose-600">{errors.capacity.message}</p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="room-description"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
-            >
-              Mô tả trang thiết bị & vị trí
-            </label>
-            <textarea
-              id="room-description"
-              rows={3}
-              placeholder="Ví dụ: Sàn gỗ chống trượt, trang bị gương toàn tường, máy lạnh, âm thanh..."
-              {...register('description')}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100"
-            />
-            {errors.description && (
-              <p className="mt-1 text-xs font-medium text-rose-600">{errors.description.message}</p>
-            )}
-          </div>
-
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <input
-              type="checkbox"
-              {...register('isActive')}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span className="text-sm">
-              <span className="block font-medium text-slate-800">Sẵn sàng sử dụng</span>
-              <span className="block text-xs text-slate-500">
-                Bỏ chọn nếu phòng đang bảo trì hoặc tạm ngừng xếp lịch buổi tập.
-              </span>
-            </span>
-          </label>
-
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEditMode ? 'Lưu thay đổi' : 'Tạo phòng tập'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

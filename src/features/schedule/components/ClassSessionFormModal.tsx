@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X } from 'lucide-react';
+import { Modal } from '@/shared/components/Modal';
 import { ClassSessionStatus } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { formatLocalTime, toDateKeyVN } from '@/shared/utils/format';
@@ -26,9 +26,7 @@ const sessionFormSchema = z
     coachId: z.string().min(1, 'Vui lòng chọn huấn luyện viên chính'),
     substituteCoachId: z.string(),
     roomId: z.string().min(1, 'Vui lòng chọn phòng tập'),
-    sessionDate: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn ngày học hợp lệ'),
+    sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn ngày học hợp lệ'),
     startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Vui lòng nhập giờ bắt đầu'),
     endTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Vui lòng nhập giờ kết thúc'),
     capacity: z
@@ -78,8 +76,7 @@ const MAPPABLE_FIELDS: readonly SessionFieldName[] = [
   'status',
 ];
 
-const inputClass =
-  'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15';
+const inputClass = 'field mt-1 w-full';
 
 interface ClassSessionFormModalProps {
   open: boolean;
@@ -134,9 +131,7 @@ export function ClassSessionFormModal({
         sportClassId: String(editingSession.sportClassId),
         coachId: String(editingSession.coachId),
         substituteCoachId:
-          editingSession.substituteCoachId !== null
-            ? String(editingSession.substituteCoachId)
-            : '',
+          editingSession.substituteCoachId !== null ? String(editingSession.substituteCoachId) : '',
         roomId: String(editingSession.roomId),
         sessionDate: editingSession.sessionDate,
         startTime: formatLocalTime(editingSession.startTime),
@@ -252,263 +247,220 @@ export function ClassSessionFormModal({
   const sportClassRegister = register('sportClassId');
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="class-session-modal-title"
+    <Modal
+      title={
+        <>{editingSession ? `Chỉnh sửa buổi học #${editingSession.id}` : 'Tạo buổi học mới'}</>
+      }
+      description={
+        editingSession
+          ? 'Cập nhật phòng tập, khung giờ, sức chứa, HLV dạy thay hoặc trạng thái buổi học.'
+          : 'Thêm một buổi học đơn lẻ trực tiếp vào lịch trung tâm.'
+      }
+      onClose={onClose}
+      busy={isSubmitting}
+      className="max-w-xl"
     >
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <h2 id="class-session-modal-title" className="text-lg font-bold text-slate-900">
-              {editingSession ? `Chỉnh sửa buổi học #${editingSession.id}` : 'Tạo buổi học mới'}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {editingSession
-                ? 'Cập nhật phòng tập, khung giờ, sức chứa, HLV dạy thay hoặc trạng thái buổi học.'
-                : 'Thêm một buổi học đơn lẻ trực tiếp vào lịch trung tâm.'}
-            </p>
+            <label
+              htmlFor="session-sport-class"
+              className="block text-xs font-semibold text-content"
+            >
+              Lớp học <span className="text-danger">*</span>
+            </label>
+            <select
+              id="session-sport-class"
+              {...sportClassRegister}
+              onChange={(e) => {
+                void sportClassRegister.onChange(e);
+                if (!editingSession) {
+                  const matched = sportClasses.find((c) => String(c.id) === e.target.value);
+                  if (matched) {
+                    setValue('capacity', String(matched.maxCapacity));
+                  }
+                }
+              }}
+              className={inputClass}
+            >
+              <option value="">-- Chọn lớp học --</option>
+              {sportClasses.map((item) => (
+                <option key={item.id} value={String(item.id)}>
+                  {item.name} ({item.disciplineName})
+                </option>
+              ))}
+            </select>
+            {errors.sportClassId && (
+              <p className="mt-1 text-xs text-danger">{errors.sportClassId.message}</p>
+            )}
           </div>
-          <button
-            type="button"
-            aria-label="Đóng hộp thoại"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-          >
-            <X className="h-5 w-5" />
-          </button>
+
+          <div>
+            <label htmlFor="session-room" className="block text-xs font-semibold text-content">
+              Phòng tập <span className="text-danger">*</span>
+            </label>
+            <select id="session-room" {...register('roomId')} className={inputClass}>
+              <option value="">-- Chọn phòng tập --</option>
+              {rooms.map((room) => (
+                <option key={room.id} value={String(room.id)}>
+                  {room.name} (tối đa {room.capacity})
+                </option>
+              ))}
+            </select>
+            {errors.roomId && <p className="mt-1 text-xs text-danger">{errors.roomId.message}</p>}
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="session-sport-class"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Lớp học <span className="text-rose-500">*</span>
-              </label>
-              <select
-                id="session-sport-class"
-                {...sportClassRegister}
-                onChange={(e) => {
-                  void sportClassRegister.onChange(e);
-                  if (!editingSession) {
-                    const matched = sportClasses.find((c) => String(c.id) === e.target.value);
-                    if (matched) {
-                      setValue('capacity', String(matched.maxCapacity));
-                    }
-                  }
-                }}
-                className={inputClass}
-              >
-                <option value="">-- Chọn lớp học --</option>
-                {sportClasses.map((item) => (
-                  <option key={item.id} value={String(item.id)}>
-                    {item.name} ({item.disciplineName})
-                  </option>
-                ))}
-              </select>
-              {errors.sportClassId && (
-                <p className="mt-1 text-xs text-rose-600">{errors.sportClassId.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="session-room" className="block text-xs font-semibold text-slate-700">
-                Phòng tập <span className="text-rose-500">*</span>
-              </label>
-              <select id="session-room" {...register('roomId')} className={inputClass}>
-                <option value="">-- Chọn phòng tập --</option>
-                {rooms.map((room) => (
-                  <option key={room.id} value={String(room.id)}>
-                    {room.name} (tối đa {room.capacity})
-                  </option>
-                ))}
-              </select>
-              {errors.roomId && (
-                <p className="mt-1 text-xs text-rose-600">{errors.roomId.message}</p>
-              )}
-            </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="session-coach" className="block text-xs font-semibold text-content">
+              Huấn luyện viên chính <span className="text-danger">*</span>
+            </label>
+            <select id="session-coach" {...register('coachId')} className={inputClass}>
+              <option value="">-- Chọn huấn luyện viên --</option>
+              {coaches.map((coach) => (
+                <option key={coach.id} value={String(coach.id)}>
+                  {coach.fullName}
+                </option>
+              ))}
+            </select>
+            {errors.coachId && <p className="mt-1 text-xs text-danger">{errors.coachId.message}</p>}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="session-coach" className="block text-xs font-semibold text-slate-700">
-                Huấn luyện viên chính <span className="text-rose-500">*</span>
-              </label>
-              <select id="session-coach" {...register('coachId')} className={inputClass}>
-                <option value="">-- Chọn huấn luyện viên --</option>
-                {coaches.map((coach) => (
-                  <option key={coach.id} value={String(coach.id)}>
-                    {coach.fullName}
-                  </option>
-                ))}
-              </select>
-              {errors.coachId && (
-                <p className="mt-1 text-xs text-rose-600">{errors.coachId.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="session-sub-coach"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                HLV dạy thay (tùy chọn)
-              </label>
-              <select
-                id="session-sub-coach"
-                {...register('substituteCoachId')}
-                className={inputClass}
-              >
-                <option value="">Không có</option>
-                {coaches.map((coach) => (
-                  <option key={coach.id} value={String(coach.id)}>
-                    {coach.fullName}
-                  </option>
-                ))}
-              </select>
-              {errors.substituteCoachId && (
-                <p className="mt-1 text-xs text-rose-600">{errors.substituteCoachId.message}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label htmlFor="session-date" className="block text-xs font-semibold text-slate-700">
-                Ngày học <span className="text-rose-500">*</span>
-              </label>
-              <input id="session-date" type="date" {...register('sessionDate')} className={inputClass} />
-              {errors.sessionDate && (
-                <p className="mt-1 text-xs text-rose-600">{errors.sessionDate.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="session-start-time"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Giờ bắt đầu <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="session-start-time"
-                type="time"
-                {...register('startTime')}
-                className={inputClass}
-              />
-              {errors.startTime && (
-                <p className="mt-1 text-xs text-rose-600">{errors.startTime.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="session-end-time"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Giờ kết thúc <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="session-end-time"
-                type="time"
-                {...register('endTime')}
-                className={inputClass}
-              />
-              {errors.endTime && (
-                <p className="mt-1 text-xs text-rose-600">{errors.endTime.message}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="session-capacity"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Sức chứa (học viên) <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="session-capacity"
-                type="number"
-                min={editingSession ? Math.max(1, editingSession.currentBookings) : 1}
-                {...register('capacity')}
-                className={inputClass}
-              />
-              {errors.capacity && (
-                <p className="mt-1 text-xs text-rose-600">{errors.capacity.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="session-status"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Trạng thái
-              </label>
-              <select
-                id="session-status"
-                disabled={!editingSession || isLockedEdit}
-                {...register('status')}
-                className={inputClass}
-              >
-                {SESSION_STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              {errors.status && (
-                <p className="mt-1 text-xs text-rose-600">{errors.status.message}</p>
-              )}
-            </div>
-          </div>
-
-          {isLockedEdit && editingGuard?.reason && (
-            <p
-              role="alert"
-              className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800"
+          <div>
+            <label htmlFor="session-sub-coach" className="block text-xs font-semibold text-content">
+              HLV dạy thay (tùy chọn)
+            </label>
+            <select
+              id="session-sub-coach"
+              {...register('substituteCoachId')}
+              className={inputClass}
             >
-              {editingGuard.reason}
-            </p>
-          )}
-
-          {serverError && (
-            <p
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-600"
-            >
-              {serverError}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || isLockedEdit}
-              className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isSubmitting
-                ? 'Đang lưu...'
-                : editingSession
-                  ? 'Lưu thay đổi'
-                  : 'Tạo buổi học'}
-            </button>
+              <option value="">Không có</option>
+              {coaches.map((coach) => (
+                <option key={coach.id} value={String(coach.id)}>
+                  {coach.fullName}
+                </option>
+              ))}
+            </select>
+            {errors.substituteCoachId && (
+              <p className="mt-1 text-xs text-danger">{errors.substituteCoachId.message}</p>
+            )}
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="session-date" className="block text-xs font-semibold text-content">
+              Ngày học <span className="text-danger">*</span>
+            </label>
+            <input
+              id="session-date"
+              type="date"
+              {...register('sessionDate')}
+              className={inputClass}
+            />
+            {errors.sessionDate && (
+              <p className="mt-1 text-xs text-danger">{errors.sessionDate.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="session-start-time"
+              className="block text-xs font-semibold text-content"
+            >
+              Giờ bắt đầu <span className="text-danger">*</span>
+            </label>
+            <input
+              id="session-start-time"
+              type="time"
+              {...register('startTime')}
+              className={inputClass}
+            />
+            {errors.startTime && (
+              <p className="mt-1 text-xs text-danger">{errors.startTime.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="session-end-time" className="block text-xs font-semibold text-content">
+              Giờ kết thúc <span className="text-danger">*</span>
+            </label>
+            <input
+              id="session-end-time"
+              type="time"
+              {...register('endTime')}
+              className={inputClass}
+            />
+            {errors.endTime && <p className="mt-1 text-xs text-danger">{errors.endTime.message}</p>}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="session-capacity" className="block text-xs font-semibold text-content">
+              Sức chứa (học viên) <span className="text-danger">*</span>
+            </label>
+            <input
+              id="session-capacity"
+              type="number"
+              min={editingSession ? Math.max(1, editingSession.currentBookings) : 1}
+              {...register('capacity')}
+              className={inputClass}
+            />
+            {errors.capacity && (
+              <p className="mt-1 text-xs text-danger">{errors.capacity.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="session-status" className="block text-xs font-semibold text-content">
+              Trạng thái
+            </label>
+            <select
+              id="session-status"
+              disabled={!editingSession || isLockedEdit}
+              {...register('status')}
+              className={inputClass}
+            >
+              {SESSION_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            {errors.status && <p className="mt-1 text-xs text-danger">{errors.status.message}</p>}
+          </div>
+        </div>
+
+        {isLockedEdit && editingGuard?.reason && (
+          <p
+            role="alert"
+            className="rounded-md border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-xs font-medium text-warn"
+          >
+            {editingGuard.reason}
+          </p>
+        )}
+
+        {serverError && (
+          <p
+            role="alert"
+            className="rounded-md border border-danger/40 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            {serverError}
+          </p>
+        )}
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-line pt-4">
+          <button type="button" onClick={onClose} className="btn btn-secondary">
+            Hủy
+          </button>
+          <button type="submit" disabled={isSubmitting || isLockedEdit} className="btn btn-primary">
+            {isSubmitting ? 'Đang lưu...' : editingSession ? 'Lưu thay đổi' : 'Tạo buổi học'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

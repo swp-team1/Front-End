@@ -17,17 +17,6 @@ import type {
   RevenueSummaryDto,
 } from '@/features/reports/types';
 
-const PACKAGE_SLICE_COLORS = [
-  '#059669',
-  '#2563eb',
-  '#8b5cf6',
-  '#d97706',
-  '#0891b2',
-  '#e11d48',
-  '#4f46e5',
-  '#64748b',
-] as const;
-
 export interface ReportDateRange {
   startDate: string;
   endDate: string;
@@ -58,7 +47,10 @@ function formatRangeLabel(startDate: string, endDate: string): string {
   return `${sd}/${sm}/${sy} – ${ed}/${em}/${ey}`;
 }
 
-export function resolveReportPeriod(period: ReportPeriod, now: Date = new Date()): ResolvedReportPeriod {
+export function resolveReportPeriod(
+  period: ReportPeriod,
+  now: Date = new Date(),
+): ResolvedReportPeriod {
   const todayKey = toDateKeyVN(now);
   const [yearStr, monthStr] = todayKey.split('-');
   const year = Number(yearStr);
@@ -171,7 +163,7 @@ function mapPackageDistribution(items: RevenueByPackageDto[]): {
   const totalTransactions = items.reduce((sum, item) => sum + item.transactionCount, 0);
   const totalRevenue = items.reduce((sum, item) => sum + item.revenue, 0);
 
-  const slices: MembershipPlanSlice[] = items.map((item, idx) => {
+  const slices: MembershipPlanSlice[] = items.map((item) => {
     const ratio =
       totalTransactions > 0
         ? item.transactionCount / totalTransactions
@@ -184,7 +176,6 @@ function mapPackageDistribution(items: RevenueByPackageDto[]): {
       membersCount: item.transactionCount,
       revenueVnd: item.revenue,
       percentage: Math.round(ratio * 100),
-      color: PACKAGE_SLICE_COLORS[idx % PACKAGE_SLICE_COLORS.length],
     };
   });
 

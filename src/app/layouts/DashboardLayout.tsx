@@ -1,184 +1,216 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Dumbbell, LogOut, Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Bell, LogOut, Menu, X } from 'lucide-react';
 import { USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
+import { Logo } from '@/shared/components/Logo';
+import { PageTitleSlotContext } from '@/shared/components/pageTitleSlot';
+import { ThemeSwitch } from '@/shared/components/ThemeSwitch';
+import { useThemeScope } from '@/shared/theme/themeStore';
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { cn } from '@/shared/utils/cn';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { NAV_ITEMS, type NavItem } from '@/app/navigation';
 
+const NAV_LINK =
+  'flex min-h-11 items-center gap-3 rounded-md px-3 font-medium text-shell-muted transition-colors hover:bg-shell-raised hover:text-shell-content';
+
 export function DashboardLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  useThemeScope('app');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const drawerOpen = menuOpen && !isDesktop;
   const navigate = useNavigate();
-  const location = useLocation();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const switchDemoRole = useAuthStore((s) => s.switchDemoRole);
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    requestAnimationFrame(() => menuButtonRef.current?.focus());
+  };
+
+  useEffect(() => {
+    if (isDesktop) setMenuOpen(false);
+  }, [isDesktop]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const frame = requestAnimationFrame(() => closeButtonRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [drawerOpen]);
 
   if (!user) return null;
 
   const visibleItems = NAV_ITEMS.filter(
     (item) => item.roles.includes(user.role) && (USE_MOCK_API || item.to !== ROUTES.AUDIT_LOGS),
   );
-  const currentNav = visibleItems.find((item) => item.to === location.pathname);
-  const pageTitle = currentNav?.label ?? 'SportCore';
-  const userInitials = user.fullName
-    .trim()
-    .split(/\s+/)
-    .slice(-2)
-    .map((p) => p[0])
-    .join('')
-    .toUpperCase();
-  const sections: NavItem['section'][] = [
-    'Tổng quan',
-    'Must-have (Flow 1–3)',
-    'Mở rộng (Flow 4–6)',
-  ];
 
   const handleLogout = () => {
     void logout();
     navigate(ROUTES.LOGIN, { replace: true });
   };
 
+  const renderItem = (item: NavItem) => {
+    const Icon = item.icon;
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        onClick={drawerOpen ? closeMenu : undefined}
+        className={({ isActive }) =>
+          cn(
+            NAV_LINK,
+            isActive && 'bg-brand font-bold text-on-brand hover:bg-brand hover:text-on-brand',
+          )
+        }
+      >
+        <Icon className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span>{item.roleLabels?.[user.role] ?? item.label}</span>
+      </NavLink>
+    );
+  };
+
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      {sidebarOpen && (
+    <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+      <a
+        href="#main"
+        inert={drawerOpen}
+        className="fixed -top-16 left-4 z-50 bg-brand px-4 py-3 font-semibold text-on-brand focus:top-4"
+      >
+        Tới nội dung chính
+      </a>
+
+      {drawerOpen && (
         <div
-          className="fixed inset-0 z-20 bg-slate-900/40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+          onClick={closeMenu}
+          aria-hidden="true"
         />
       )}
 
+      {/* invisible khi đóng trên mobile: menu ẩn không nhận focus bằng phím Tab. */}
       <aside
+        ref={menuRef}
+        id="dashboard-navigation"
+        role={drawerOpen ? 'dialog' : undefined}
+        aria-modal={drawerOpen || undefined}
+        aria-label="Điều hướng chính"
+        onKeyDown={(event) => {
+          if (!drawerOpen) return;
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            closeMenu();
+          } else if (event.key === 'Tab') {
+            const controls = Array.from(
+              menuRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)') ??
+                [],
+            ).filter((control) => control.getClientRects().length > 0);
+            const first = controls[0];
+            const last = controls.at(-1);
+            if (event.shiftKey && event.target === first) {
+              event.preventDefault();
+              last?.focus();
+            } else if (!event.shiftKey && event.target === last) {
+              event.preventDefault();
+              first?.focus();
+            }
+          }
+        }}
         className={cn(
-          'fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0',
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+          'fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col overflow-y-auto bg-shell px-3 py-5 text-shell-content transition-transform duration-200 [--focus:var(--shell-focus)] motion-reduce:transition-none',
+          'lg:visible lg:sticky lg:top-0 lg:h-screen lg:w-auto lg:translate-x-0 lg:transition-none',
+          menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full',
         )}
       >
-        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
-              <Dumbbell className="h-5 w-5" />
-            </div>
-            <span className="text-base font-bold tracking-tight text-slate-900">SportCore</span>
-          </div>
+        <div className="flex items-center justify-between pb-5 pl-3">
+          <Link to={ROUTES.HOME} aria-label="Về trang chủ SportCore">
+            <Logo />
+          </Link>
           <button
+            ref={closeButtonRef}
             type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
+            onClick={closeMenu}
+            className="icon-btn text-shell-muted hover:bg-shell-raised hover:text-shell-content lg:hidden"
             aria-label="Đóng menu"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-          {sections.map((section) => {
-            const items = visibleItems.filter((i) => i.section === section);
-            if (items.length === 0) return null;
-            return (
-              <div key={section}>
-                <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                  {section}
-                </p>
-                <div className="space-y-0.5">
-                  {items.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        onClick={() => setSidebarOpen(false)}
-                        className={({ isActive }) =>
-                          cn(
-                            'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition',
-                            isActive
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-                          )
-                        }
-                      >
-                        <Icon className="h-4 w-4 shrink-0" />
-                        <span>{item.label}</span>
-                      </NavLink>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+        <nav className="grid gap-0.5">
+          {visibleItems.filter((item) => !item.upcoming).map(renderItem)}
+          <p className="mt-5 mb-1 px-3 text-xs text-shell-muted">Đang phát triển</p>
+          {visibleItems.filter((item) => item.upcoming).map(renderItem)}
         </nav>
 
-        <div className="border-t border-slate-200 p-3">
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 transition hover:bg-rose-50"
-          >
-            <LogOut className="h-4 w-4" />
+        <div className="mt-auto grid gap-2 pt-6">
+          <ThemeSwitch />
+          <button type="button" onClick={handleLogout} className={NAV_LINK}>
+            <LogOut className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             Đăng xuất
           </button>
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-8">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-              aria-label="Mở menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <span className="text-base font-semibold text-slate-900">{pageTitle}</span>
-          </div>
+      <div className="min-w-0" inert={drawerOpen}>
+        <header className="flex min-h-16 items-center gap-2 border-b border-line bg-surface px-4 py-2 md:min-h-[72px] md:gap-4 md:px-6 lg:px-8">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            className="icon-btn -ml-2 lg:hidden"
+            aria-label="Mở menu"
+            aria-expanded={drawerOpen}
+            aria-controls="dashboard-navigation"
+          >
+            <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
 
-          <div className="ml-auto flex items-center gap-3">
-            {USE_MOCK_API && (
-              <label className="flex items-center gap-2 text-xs text-slate-500">
-                <span className="hidden sm:inline">Vai trò Mock:</span>
-                <select
-                  aria-label="Chuyển vai trò demo"
-                  value={user.role}
-                  onChange={(e) => {
-                    switchDemoRole(e.target.value as UserRole);
-                    navigate(ROUTES.DASHBOARD);
-                  }}
-                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500"
-                >
-                  {Object.values(UserRole).map((role) => (
-                    <option key={role} value={role}>
-                      {USER_ROLE_LABELS[role]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button
-              type="button"
-              onClick={() => navigate(ROUTES.NOTIFICATIONS)}
-              aria-label="Thông báo"
-              className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+          {/* PageHeader của từng trang đặt <h1> vào đây. */}
+          <div ref={setTitleSlot} className="flex min-w-0 flex-1" />
+
+          {USE_MOCK_API && (
+            <select
+              aria-label="Chuyển vai trò demo"
+              title="Chỉ có ở chế độ Mock"
+              value={user.role}
+              onChange={(e) => {
+                switchDemoRole(e.target.value as UserRole);
+                navigate(ROUTES.DASHBOARD);
+              }}
+              className="field field-sm max-md:max-w-28"
             >
-              <Bell className="h-4 w-4" />
-            </button>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-700">
-                {userInitials}
-              </div>
-              <div className="hidden text-right sm:block">
-                <p className="text-sm font-semibold text-slate-900">{user.fullName}</p>
-                <p className="text-xs text-slate-500">{user.email}</p>
-              </div>
-            </div>
+              {Object.values(UserRole).map((role) => (
+                <option key={role} value={role}>
+                  {USER_ROLE_LABELS[role]}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.NOTIFICATIONS)}
+            aria-label="Thông báo"
+            className="icon-btn"
+          >
+            <Bell className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <div className="hidden text-right leading-tight md:block">
+            <p className="font-bold">{user.fullName}</p>
+            <p className="text-xs text-muted">{USER_ROLE_LABELS[user.role]}</p>
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8">
-          <Outlet />
+        <main id="main" tabIndex={-1} className="p-4 pb-12 outline-none md:p-6 lg:px-8">
+          <PageTitleSlotContext value={titleSlot}>
+            <Outlet />
+          </PageTitleSlotContext>
         </main>
       </div>
     </div>

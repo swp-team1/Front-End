@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X } from 'lucide-react';
+import { Modal } from '@/shared/components/Modal';
 import { ApiClientError } from '@/shared/types/api';
 import { toDateKeyVN } from '@/shared/utils/format';
 import {
@@ -38,9 +38,7 @@ const scheduleRuleSchema = z
     startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Vui lòng nhập giờ bắt đầu'),
     endTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Vui lòng nhập giờ kết thúc'),
     effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn ngày bắt đầu hiệu lực'),
-    effectiveUntil: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn ngày kết thúc hiệu lực'),
+    effectiveUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng chọn ngày kết thúc hiệu lực'),
     coachId: z.string().min(1, 'Vui lòng chọn huấn luyện viên'),
     roomId: z.string().min(1, 'Vui lòng chọn phòng tập'),
     isActive: z.boolean(),
@@ -81,8 +79,7 @@ const MAPPABLE_FIELDS: readonly RuleFieldName[] = [
   'isActive',
 ];
 
-const inputClass =
-  'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15';
+const inputClass = 'field mt-1 w-full';
 
 interface ScheduleRuleFormModalProps {
   open: boolean;
@@ -90,11 +87,7 @@ interface ScheduleRuleFormModalProps {
   onCreated?: (created: ClassScheduleRule) => void;
 }
 
-export function ScheduleRuleFormModal({
-  open,
-  onClose,
-  onCreated,
-}: ScheduleRuleFormModalProps) {
+export function ScheduleRuleFormModal({ open, onClose, onCreated }: ScheduleRuleFormModalProps) {
   const createRule = useCreateScheduleRule();
   const { data: sportClasses = [] } = useScheduleSportClasses();
   const { data: rooms = [] } = useScheduleRooms();
@@ -199,203 +192,172 @@ export function ScheduleRuleFormModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="schedule-rule-modal-title"
+    <Modal
+      title="Tạo quy tắc lịch học mới"
+      description="Thiết lập lịch lặp cố định theo thứ trong tuần để sinh buổi học hàng loạt."
+      onClose={onClose}
+      busy={createRule.isPending}
+      closeLabel="Đóng hộp thoại quy tắc lịch"
+      className="max-w-xl"
     >
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <h2 id="schedule-rule-modal-title" className="text-lg font-bold text-slate-900">
-              Tạo quy tắc lịch học mới
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Thiết lập lịch lặp cố định theo thứ trong tuần để sinh buổi học hàng loạt.
-            </p>
+            <label htmlFor="rule-sport-class" className="block text-xs font-semibold text-content">
+              Lớp học <span className="text-danger">*</span>
+            </label>
+            <select id="rule-sport-class" {...register('sportClassId')} className={inputClass}>
+              <option value="">-- Chọn lớp học --</option>
+              {sportClasses.map((item) => (
+                <option key={item.id} value={String(item.id)}>
+                  {item.name} ({item.disciplineName})
+                </option>
+              ))}
+            </select>
+            {errors.sportClassId && (
+              <p className="mt-1 text-xs text-danger">{errors.sportClassId.message}</p>
+            )}
           </div>
-          <button
-            type="button"
-            aria-label="Đóng hộp thoại quy tắc lịch"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-          >
-            <X className="h-5 w-5" />
-          </button>
+
+          <div>
+            <label htmlFor="rule-day-of-week" className="block text-xs font-semibold text-content">
+              Thứ lặp hàng tuần <span className="text-danger">*</span>
+            </label>
+            <select id="rule-day-of-week" {...register('dayOfWeek')} className={inputClass}>
+              {DAY_OF_WEEK_ORDER.map((day) => (
+                <option key={day} value={day}>
+                  {DAY_OF_WEEK_LABELS[day]}
+                </option>
+              ))}
+            </select>
+            {errors.dayOfWeek && (
+              <p className="mt-1 text-xs text-danger">{errors.dayOfWeek.message}</p>
+            )}
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="rule-sport-class"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Lớp học <span className="text-rose-500">*</span>
-              </label>
-              <select id="rule-sport-class" {...register('sportClassId')} className={inputClass}>
-                <option value="">-- Chọn lớp học --</option>
-                {sportClasses.map((item) => (
-                  <option key={item.id} value={String(item.id)}>
-                    {item.name} ({item.disciplineName})
-                  </option>
-                ))}
-              </select>
-              {errors.sportClassId && (
-                <p className="mt-1 text-xs text-rose-600">{errors.sportClassId.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="rule-day-of-week" className="block text-xs font-semibold text-slate-700">
-                Thứ lặp hàng tuần <span className="text-rose-500">*</span>
-              </label>
-              <select id="rule-day-of-week" {...register('dayOfWeek')} className={inputClass}>
-                {DAY_OF_WEEK_ORDER.map((day) => (
-                  <option key={day} value={day}>
-                    {DAY_OF_WEEK_LABELS[day]}
-                  </option>
-                ))}
-              </select>
-              {errors.dayOfWeek && (
-                <p className="mt-1 text-xs text-rose-600">{errors.dayOfWeek.message}</p>
-              )}
-            </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="rule-coach" className="block text-xs font-semibold text-content">
+              Huấn luyện viên <span className="text-danger">*</span>
+            </label>
+            <select id="rule-coach" {...register('coachId')} className={inputClass}>
+              <option value="">-- Chọn huấn luyện viên --</option>
+              {coaches.map((coach) => (
+                <option key={coach.id} value={String(coach.id)}>
+                  {coach.fullName}
+                </option>
+              ))}
+            </select>
+            {errors.coachId && <p className="mt-1 text-xs text-danger">{errors.coachId.message}</p>}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="rule-coach" className="block text-xs font-semibold text-slate-700">
-                Huấn luyện viên <span className="text-rose-500">*</span>
-              </label>
-              <select id="rule-coach" {...register('coachId')} className={inputClass}>
-                <option value="">-- Chọn huấn luyện viên --</option>
-                {coaches.map((coach) => (
-                  <option key={coach.id} value={String(coach.id)}>
-                    {coach.fullName}
-                  </option>
-                ))}
-              </select>
-              {errors.coachId && (
-                <p className="mt-1 text-xs text-rose-600">{errors.coachId.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="rule-room" className="block text-xs font-semibold text-slate-700">
-                Phòng tập <span className="text-rose-500">*</span>
-              </label>
-              <select id="rule-room" {...register('roomId')} className={inputClass}>
-                <option value="">-- Chọn phòng tập --</option>
-                {rooms.map((room) => (
-                  <option key={room.id} value={String(room.id)}>
-                    {room.name} (tối đa {room.capacity})
-                  </option>
-                ))}
-              </select>
-              {errors.roomId && (
-                <p className="mt-1 text-xs text-rose-600">{errors.roomId.message}</p>
-              )}
-            </div>
+          <div>
+            <label htmlFor="rule-room" className="block text-xs font-semibold text-content">
+              Phòng tập <span className="text-danger">*</span>
+            </label>
+            <select id="rule-room" {...register('roomId')} className={inputClass}>
+              <option value="">-- Chọn phòng tập --</option>
+              {rooms.map((room) => (
+                <option key={room.id} value={String(room.id)}>
+                  {room.name} (tối đa {room.capacity})
+                </option>
+              ))}
+            </select>
+            {errors.roomId && <p className="mt-1 text-xs text-danger">{errors.roomId.message}</p>}
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="rule-start-time" className="block text-xs font-semibold text-slate-700">
-                Giờ bắt đầu <span className="text-rose-500">*</span>
-              </label>
-              <input id="rule-start-time" type="time" {...register('startTime')} className={inputClass} />
-              {errors.startTime && (
-                <p className="mt-1 text-xs text-rose-600">{errors.startTime.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="rule-end-time" className="block text-xs font-semibold text-slate-700">
-                Giờ kết thúc <span className="text-rose-500">*</span>
-              </label>
-              <input id="rule-end-time" type="time" {...register('endTime')} className={inputClass} />
-              {errors.endTime && (
-                <p className="mt-1 text-xs text-rose-600">{errors.endTime.message}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="rule-effective-from"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Hiệu lực từ ngày <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="rule-effective-from"
-                type="date"
-                {...register('effectiveFrom')}
-                className={inputClass}
-              />
-              {errors.effectiveFrom && (
-                <p className="mt-1 text-xs text-rose-600">{errors.effectiveFrom.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="rule-effective-until"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Hiệu lực đến ngày <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="rule-effective-until"
-                type="date"
-                {...register('effectiveUntil')}
-                className={inputClass}
-              />
-              {errors.effectiveUntil && (
-                <p className="mt-1 text-xs text-rose-600">{errors.effectiveUntil.message}</p>
-              )}
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="rule-start-time" className="block text-xs font-semibold text-content">
+              Giờ bắt đầu <span className="text-danger">*</span>
+            </label>
             <input
-              type="checkbox"
-              {...register('isActive')}
-              className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              id="rule-start-time"
+              type="time"
+              {...register('startTime')}
+              className={inputClass}
             />
-            Kích hoạt quy tắc ngay sau khi tạo
-          </label>
-
-          {serverError && (
-            <p
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-600"
-            >
-              {serverError}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={createRule.isPending}
-              className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {createRule.isPending ? 'Đang tạo...' : 'Tạo quy tắc'}
-            </button>
+            {errors.startTime && (
+              <p className="mt-1 text-xs text-danger">{errors.startTime.message}</p>
+            )}
           </div>
-        </form>
-      </div>
-    </div>
+
+          <div>
+            <label htmlFor="rule-end-time" className="block text-xs font-semibold text-content">
+              Giờ kết thúc <span className="text-danger">*</span>
+            </label>
+            <input id="rule-end-time" type="time" {...register('endTime')} className={inputClass} />
+            {errors.endTime && <p className="mt-1 text-xs text-danger">{errors.endTime.message}</p>}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="rule-effective-from"
+              className="block text-xs font-semibold text-content"
+            >
+              Hiệu lực từ ngày <span className="text-danger">*</span>
+            </label>
+            <input
+              id="rule-effective-from"
+              type="date"
+              {...register('effectiveFrom')}
+              className={inputClass}
+            />
+            {errors.effectiveFrom && (
+              <p className="mt-1 text-xs text-danger">{errors.effectiveFrom.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="rule-effective-until"
+              className="block text-xs font-semibold text-content"
+            >
+              Hiệu lực đến ngày <span className="text-danger">*</span>
+            </label>
+            <input
+              id="rule-effective-until"
+              type="date"
+              {...register('effectiveUntil')}
+              className={inputClass}
+            />
+            {errors.effectiveUntil && (
+              <p className="mt-1 text-xs text-danger">{errors.effectiveUntil.message}</p>
+            )}
+          </div>
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-medium text-content">
+          <input
+            type="checkbox"
+            {...register('isActive')}
+            className="h-5 w-5 shrink-0 accent-brand"
+          />
+          Kích hoạt quy tắc ngay sau khi tạo
+        </label>
+
+        {serverError && (
+          <p
+            role="alert"
+            className="rounded-md border border-danger/40 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            {serverError}
+          </p>
+        )}
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-line pt-4">
+          <button type="button" onClick={onClose} className="btn btn-secondary">
+            Hủy
+          </button>
+          <button type="submit" disabled={createRule.isPending} className="btn btn-primary">
+            {createRule.isPending ? 'Đang tạo...' : 'Tạo quy tắc'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

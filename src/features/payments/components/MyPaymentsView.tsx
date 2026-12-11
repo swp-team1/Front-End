@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { paymentCheckoutPath } from '@/shared/constants/routes';
 import { PaymentStatus } from '@/shared/constants/enums';
 import { formatCurrencyVND, formatDateTimeVN } from '@/shared/utils/format';
+import { PageHeader } from '@/shared/components/PageHeader';
 import { useMyPayments } from '@/features/payments/hooks/usePayments';
 import {
   canContinueCheckout,
@@ -17,27 +18,26 @@ import {
 
 /** Màn "Thanh toán của tôi" cho Member. */
 export function MyPaymentsView({ memberId }: { memberId: number }) {
+  const location = useLocation();
   const paymentsQuery = useMyPayments(memberId);
   const payments = paymentsQuery.data ?? [];
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Thanh toán của tôi</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Lịch sử thanh toán gói tập. Thanh toán PayOS đang chờ có thể tiếp tục trong 15 phút.
-        </p>
-      </div>
+      <PageHeader
+        title="Thanh toán của tôi"
+        description="Lịch sử thanh toán gói tập. Thanh toán PayOS đang chờ có thể tiếp tục trong 15 phút."
+      />
 
       <MockDataNotice />
 
       {paymentsQuery.error ? (
         <PaymentErrorState error={paymentsQuery.error} />
       ) : (
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <section className="overflow-hidden rounded-lg border border-line bg-surface">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-600">
+            <table className="table-cards w-full text-left text-sm sm:min-w-[680px]">
+              <thead className="bg-raised text-xs text-muted">
                 <tr>
                   <th scope="col" className="whitespace-nowrap px-3 py-2 font-medium">
                     Gói
@@ -59,10 +59,10 @@ export function MyPaymentsView({ memberId }: { memberId: number }) {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {paymentsQuery.isPending && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-6 text-center text-slate-600">
+                    <td colSpan={6} className="px-4 py-6 text-center text-muted">
                       <span role="status" aria-live="polite">
                         Đang tải…
                       </span>
@@ -71,38 +71,48 @@ export function MyPaymentsView({ memberId }: { memberId: number }) {
                 )}
                 {!paymentsQuery.isPending && payments.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-6 text-center text-slate-600">
+                    <td colSpan={6} className="px-4 py-6 text-center text-muted">
                       Bạn chưa có thanh toán nào.
                     </td>
                   </tr>
                 )}
                 {payments.map((payment) => (
-                  <tr key={payment.id} className="hover:bg-slate-50">
-                    <td className="min-w-[160px] px-3 py-3 text-slate-900">
+                  <tr key={payment.id} className="hover:bg-raised">
+                    <td data-label="Gói" className="min-w-[160px] px-3 py-3 text-content">
                       {payment.packageName}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right text-slate-900 tabular-nums">
+                    <td
+                      data-label="Số tiền"
+                      className="whitespace-nowrap px-3 py-3 text-right text-content tabular-nums"
+                    >
                       {formatCurrencyVND(payment.amount)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-slate-700">
+                    <td
+                      data-label="Phương thức"
+                      className="whitespace-nowrap px-3 py-3 text-content"
+                    >
                       {PAYMENT_METHOD_LABELS[payment.method]}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3">
+                    <td data-label="Trạng thái" className="whitespace-nowrap px-3 py-3">
                       <PaymentStatusBadge payment={payment} />
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-slate-600 tabular-nums">
+                    <td
+                      data-label="Thời gian"
+                      className="whitespace-nowrap px-3 py-3 text-muted tabular-nums"
+                    >
                       {formatDateTimeVN(payment.createdAt)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3">
+                    <td data-label="Thao tác" className="whitespace-nowrap px-3 py-3">
                       {canContinueCheckout(payment) ? (
                         <Link
                           to={paymentCheckoutPath(payment.id)}
-                          className="inline-flex items-center whitespace-nowrap rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                          state={{ background: location }}
+                          className="btn btn-primary btn-sm whitespace-nowrap"
                         >
                           Tiếp tục thanh toán
                         </Link>
                       ) : getPaymentDisplayState(payment) === PaymentStatus.PAID ? (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-600">
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">
                           Hóa đơn <NotSupportedTag />
                         </span>
                       ) : (

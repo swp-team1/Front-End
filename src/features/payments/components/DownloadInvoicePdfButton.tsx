@@ -62,13 +62,13 @@ export function DownloadInvoicePdfButton({
         type="button"
         onClick={() => void handleDownload()}
         disabled={isDownloading}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-md border border-line bg-surface py-2.5 text-sm font-medium text-content hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
       >
         <Download className="h-4 w-4" aria-hidden="true" />
         {isDownloading ? 'Đang tải hóa đơn PDF…' : 'Tải hóa đơn PDF'}
       </button>
       {errorMessage && (
-        <p role="alert" className="text-xs text-rose-700">
+        <p role="alert" className="text-xs text-danger">
           {errorMessage}
         </p>
       )}

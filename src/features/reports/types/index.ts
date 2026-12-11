@@ -81,7 +81,6 @@ export interface MembershipPlanSlice {
   membersCount: number;
   revenueVnd?: number;
   percentage: number;
-  color: string;
 }
 
 export interface PaymentMethodBreakdownItem {

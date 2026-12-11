@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { FileSpreadsheet } from 'lucide-react';
 import { PaymentMethod, PaymentStatus, UserRole } from '@/shared/constants/enums';
 import { formatCurrencyVND, formatDateTimeVN } from '@/shared/utils/format';
+import { PageHeader } from '@/shared/components/PageHeader';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
@@ -13,15 +14,10 @@ import { getRealPaymentMethodLabel } from '@/features/payments/payosCheckout';
 import type { StaffPaymentFilters } from '@/features/payments/types';
 
 const focusRing =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700';
-const fieldClass =
-  'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm ' + focusRing;
-const primaryButtonClass =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 ' +
-  focusRing;
-const buttonClass =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60 ' +
-  focusRing;
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+const fieldClass = 'field mt-1 w-full';
+const primaryButtonClass = 'btn btn-primary';
+const buttonClass = 'btn btn-secondary';
 const columns = ['Mã', 'Thành viên', 'Số tiền', 'Phương thức', 'Trạng thái', 'Thời gian'];
 
 export function StaffPaymentsApiView({
@@ -112,22 +108,22 @@ export function StaffPaymentsApiView({
 
   return (
     <section className="min-w-0 space-y-4">
-      <h1 className="text-2xl font-bold text-slate-900">Thanh toán &amp; Hóa đơn</h1>
+      <PageHeader title="Thanh toán & Hóa đơn" />
       {counterPanel}
       <form
         onSubmit={submitFilters}
         onReset={() => applyFilters({})}
-        className="grid grid-cols-2 items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex sm:flex-wrap"
+        className="grid grid-cols-2 items-end gap-3 rounded-lg border border-line bg-surface p-4 sm:flex sm:flex-wrap"
       >
-        <label className="text-xs font-medium text-slate-700">
+        <label className="text-xs font-medium text-content">
           Từ ngày
           <input type="date" name="fromDate" max="9999-12-31" className={fieldClass} />
         </label>
-        <label className="text-xs font-medium text-slate-700">
+        <label className="text-xs font-medium text-content">
           Đến ngày
           <input type="date" name="toDate" max="9999-12-31" className={fieldClass} />
         </label>
-        <label className="text-xs font-medium text-slate-700">
+        <label className="text-xs font-medium text-content">
           Trạng thái
           <select name="status" className={fieldClass}>
             <option value="">Tất cả</option>
@@ -138,7 +134,7 @@ export function StaffPaymentsApiView({
             ))}
           </select>
         </label>
-        <label className="text-xs font-medium text-slate-700">
+        <label className="text-xs font-medium text-content">
           Phương thức
           <select name="method" className={fieldClass}>
             <option value="">Tất cả</option>
@@ -149,7 +145,7 @@ export function StaffPaymentsApiView({
             ))}
           </select>
         </label>
-        <label className="text-xs font-medium text-slate-700 sm:w-28">
+        <label className="text-xs font-medium text-content sm:w-28">
           Mã thành viên
           <input
             type="number"
@@ -179,7 +175,7 @@ export function StaffPaymentsApiView({
       {filterError && (
         <p
           role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          className="rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger"
         >
           {filterError}
         </p>
@@ -189,18 +185,18 @@ export function StaffPaymentsApiView({
       <div className="grid min-w-0 items-start gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_320px]">
         <section
           aria-labelledby="staff-payment-list"
-          className="min-w-0 rounded-xl border border-slate-200 bg-white"
+          className="min-w-0 rounded-md border border-line bg-surface"
         >
           <div className="flex flex-wrap justify-between gap-2 px-4 py-3">
-            <h2 id="staff-payment-list" className="font-semibold text-slate-900">
+            <h2 id="staff-payment-list" className="font-semibold text-content">
               Danh sách giao dịch
             </h2>
-            <p aria-live="polite" className="text-sm text-slate-600 tabular-nums">
+            <p aria-live="polite" className="text-sm text-muted tabular-nums">
               {data ? data.totalElements.toLocaleString('vi-VN') + ' giao dịch' : ''}
             </p>
           </div>
           {query.isPending && (
-            <p role="status" className="px-4 pb-4 text-sm text-slate-600">
+            <p role="status" className="px-4 pb-4 text-sm text-muted">
               Đang tải giao dịch…
             </p>
           )}
@@ -213,9 +209,7 @@ export function StaffPaymentsApiView({
             </div>
           )}
           {data && data.items.length === 0 && (
-            <p className="px-4 pb-4 text-sm text-slate-600">
-              Trang này không có giao dịch phù hợp.
-            </p>
+            <p className="px-4 pb-4 text-sm text-muted">Trang này không có giao dịch phù hợp.</p>
           )}
           {data && data.items.length > 0 && (
             <div
@@ -228,7 +222,7 @@ export function StaffPaymentsApiView({
                 aria-labelledby="staff-payment-list"
                 className="w-full min-w-[680px] text-left text-sm"
               >
-                <thead className="bg-slate-50 text-xs text-slate-600">
+                <thead className="bg-raised text-xs text-muted">
                   <tr>
                     {columns.map((label) => (
                       <th
@@ -241,12 +235,9 @@ export function StaffPaymentsApiView({
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-800">
+                <tbody className="divide-y divide-line text-content">
                   {data.items.map((payment) => (
-                    <tr
-                      key={payment.id}
-                      className={selectedId === payment.id ? 'bg-emerald-50' : ''}
-                    >
+                    <tr key={payment.id} className={selectedId === payment.id ? 'bg-brand/12' : ''}>
                       <td className="px-3">
                         <button
                           type="button"
@@ -255,7 +246,7 @@ export function StaffPaymentsApiView({
                           aria-controls="staff-payment-detail"
                           onClick={() => selectPayment(payment.id)}
                           className={
-                            'min-h-10 rounded font-semibold text-emerald-800 tabular-nums ' +
+                            'min-h-10 rounded font-semibold text-brand-ink tabular-nums ' +
                             focusRing
                           }
                         >
@@ -284,7 +275,7 @@ export function StaffPaymentsApiView({
           {data && (page > 0 || !data.last) && (
             <nav
               aria-label="Phân trang giao dịch"
-              className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 p-3"
+              className="flex flex-wrap items-center justify-end gap-2 border-t border-line p-3"
             >
               <button
                 type="button"
@@ -294,7 +285,7 @@ export function StaffPaymentsApiView({
               >
                 Trang trước
               </button>
-              <span className="px-1 text-sm text-slate-600 tabular-nums">
+              <span className="px-1 text-sm text-muted tabular-nums">
                 Trang {page + 1} / {Math.max(1, data.totalPages)}
               </span>
               <button
@@ -311,18 +302,18 @@ export function StaffPaymentsApiView({
         <aside
           id="staff-payment-detail"
           aria-labelledby="staff-payment-detail-heading"
-          className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4"
+          className="min-w-0 space-y-4 rounded-lg border border-line bg-surface p-4"
         >
           <h2
             id="staff-payment-detail-heading"
             ref={headingRef}
             tabIndex={-1}
-            className={'rounded font-semibold text-slate-900 tabular-nums ' + focusRing}
+            className={'rounded font-semibold text-content tabular-nums ' + focusRing}
           >
             Chi tiết giao dịch{selectedId !== null ? ' #' + selectedId : ''}
           </h2>
           {selectedId === null ? (
-            <p className="text-sm text-slate-600">Chọn một mã giao dịch trong bảng.</p>
+            <p className="text-sm text-muted">Chọn một mã giao dịch trong bảng.</p>
           ) : (
             <StaffPaymentDetails
               key={selectedId}

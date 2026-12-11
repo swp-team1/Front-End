@@ -18,6 +18,7 @@ export const SCHEDULE_QUERY_KEYS = {
   rooms: () => ['schedule', 'rooms'] as const,
   sportClasses: () => ['schedule', 'sport-classes'] as const,
   coaches: () => ['schedule', 'coaches'] as const,
+  myBookings: (memberId: number) => ['schedule', 'my-bookings', memberId] as const,
 };
 
 export function useScheduleRules(sportClassId?: number, enabled = true) {
@@ -82,6 +83,16 @@ export function useScheduleCoaches(enabled: boolean) {
     queryFn: ({ signal }) => scheduleApi.listCoaches(signal),
     enabled,
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** Buổi học viên đã đặt. staleTime 0 để vừa đặt xong quay lại lịch là thấy ngay. */
+export function useMyBookedSessionIds(memberId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: SCHEDULE_QUERY_KEYS.myBookings(memberId),
+    queryFn: ({ signal }) => scheduleApi.listMyBookedSessionIds(memberId, signal),
+    enabled,
+    staleTime: 0,
   });
 }
 

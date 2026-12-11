@@ -1,32 +1,6 @@
-import type { CSSProperties } from 'react';
 import { PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
 import { ProgressStepper, type ProgressStepItem } from '@/shared/components/ProgressStepper';
 import type { MemberPaymentRecord } from '@/features/payments/types';
-
-// Khai báo cục bộ các semantic token của ProgressStepper để không sửa src/index.css (tránh xung đột với PR #22).
-const PAYMENT_STEPPER_STYLE = {
-  '--stepper-completed-bg': '#047857',
-  '--stepper-completed-fg': '#ffffff',
-  '--stepper-completed-border': '#047857',
-  '--stepper-current-bg': '#ecfdf5',
-  '--stepper-current-fg': '#064e3b',
-  '--stepper-current-border': '#047857',
-  '--stepper-upcoming-bg': '#ffffff',
-  '--stepper-upcoming-fg': '#64748b',
-  '--stepper-upcoming-border': '#cbd5e1',
-  '--stepper-error-bg': '#fff1f2',
-  '--stepper-error-fg': '#be123c',
-  '--stepper-error-border': '#e11d48',
-  '--stepper-connector': '#e2e8f0',
-  '--stepper-connector-completed': '#059669',
-  '--stepper-connector-error': '#fda4af',
-  '--stepper-label': '#0f172a',
-  '--stepper-label-current': '#020617',
-  '--stepper-label-upcoming': '#475569',
-  '--stepper-label-error': '#9f1239',
-  '--stepper-desc': '#475569',
-  '--stepper-hover-bg': 'rgba(15, 23, 42, 0.05)',
-} as CSSProperties;
 
 interface PaymentFlowStepperProps {
   payment?: Pick<MemberPaymentRecord, 'status' | 'checkoutUrl' | 'canRetryOnline'> | null;
@@ -80,26 +54,26 @@ function buildPaymentFlowSteps({
     {
       id: 'subscription',
       label: 'Tạo đăng ký',
-      description: 'Đã chốt giá & thời hạn gói',
+      description: 'Đã chốt giá và thời hạn gói',
       status: 'completed',
     },
     {
       id: 'checkout',
       label: 'Khởi tạo PayOS',
       description: isReconciliation
-        ? 'Cần đối soát trạng thái cổng'
+        ? 'Cần đối soát với PayOS'
         : isPending && !hasSafeCheckoutUrl
           ? 'Đang chờ liên kết xác nhận'
-          : 'Tạo liên kết chống trùng lặp',
+          : 'Tạo mã thanh toán',
       status: step2Status,
     },
     {
       id: 'confirm',
       label: 'Xác nhận thanh toán',
       description: isPaid
-        ? 'BE đã nhận webhook hợp lệ'
+        ? 'Đã nhận được tiền'
         : isReconciliation
-          ? 'Đang chờ đối soát — không trả lại'
+          ? 'Đang đối soát, đừng trả lại'
           : isFailed
             ? payment?.canRetryOnline === true
               ? 'Liên kết cũ đã đóng, có thể thử lại'
@@ -110,23 +84,25 @@ function buildPaymentFlowSteps({
     {
       id: 'activate',
       label: 'Kích hoạt & hóa đơn',
-      description: isPaid ? 'Đã kích hoạt gói & sẵn sàng PDF' : 'Tự động kích hoạt sau khi PAID',
+      description: isPaid ? 'Hóa đơn đã sẵn sàng' : 'Tự động sau khi trả tiền',
       status: step4Status,
     },
   ];
 }
 
 export function PaymentFlowStepper(props: PaymentFlowStepperProps) {
-  const steps = buildPaymentFlowSteps(props);
+  // Chỉ bước đang làm hoặc bước lỗi mới cần mô tả, để thanh này gọn trên điện thoại.
+  const steps = buildPaymentFlowSteps(props).map((step) => ({
+    ...step,
+    description:
+      step.status === 'current' || step.status === 'error' ? step.description : undefined,
+  }));
   return (
-    <div
-      style={PAYMENT_STEPPER_STYLE}
-      className="rounded-xl border border-slate-200 bg-white px-4 py-4 sm:px-6"
-    >
+    <div className="border-b border-line pb-5">
       <ProgressStepper
         ariaLabel="Tiến trình thanh toán gói tập"
         steps={steps}
-        orientation="responsive"
+        orientation="horizontal"
         size="sm"
       />
     </div>

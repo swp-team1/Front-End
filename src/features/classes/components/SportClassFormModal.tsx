@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AlertTriangle, Info, Loader2, X } from 'lucide-react';
+import { AlertTriangle, Info, Loader2 } from 'lucide-react';
+import { Modal } from '@/shared/components/Modal';
 import { ApiClientError } from '@/shared/types/api';
 import { useFutureScheduledSessions } from '@/features/classes/hooks/useClasses';
 import type { Discipline, SportClass, SportClassPayload } from '@/features/classes/types';
@@ -83,20 +84,13 @@ export function SportClassFormModal({
   const futureSessionsQuery = useFutureScheduledSessions(
     open && editingClass ? editingClass.id : null,
   );
-  const futureSessions = useMemo(
-    () => futureSessionsQuery.data ?? [],
-    [futureSessionsQuery.data],
-  );
+  const futureSessions = useMemo(() => futureSessionsQuery.data ?? [], [futureSessionsQuery.data]);
   const maxFutureBookedCount = useMemo(
     () =>
-      futureSessions.reduce(
-        (highest, session) => Math.max(highest, session.currentBookings),
-        0,
-      ),
+      futureSessions.reduce((highest, session) => Math.max(highest, session.currentBookings), 0),
     [futureSessions],
   );
-  const isCheckingFutureBookings =
-    open && editingClass !== null && futureSessionsQuery.isLoading;
+  const isCheckingFutureBookings = open && editingClass !== null && futureSessionsQuery.isLoading;
 
   useEffect(() => {
     if (!open) return;
@@ -190,221 +184,194 @@ export function SportClassFormModal({
   });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="sport-class-form-modal-title"
+    <Modal
+      title={isEditMode ? 'Chỉnh sửa lớp học' : 'Thêm lớp học mới'}
+      description={
+        isEditMode
+          ? 'Cập nhật tên lớp, bộ môn, sĩ số tối đa hoặc trạng thái mở lớp.'
+          : 'Tạo mẫu lớp học theo bộ môn để lập lịch học và phân công HLV.'
+      }
+      onClose={onClose}
+      busy={isSubmitting}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div>
-            <h3
-              id="sport-class-form-modal-title"
-              className="text-base font-semibold text-slate-900"
-            >
-              {isEditMode ? 'Chỉnh sửa lớp học' : 'Thêm lớp học mới'}
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {isEditMode
-                ? 'Cập nhật tên lớp, bộ môn, sĩ số tối đa hoặc trạng thái mở lớp.'
-                : 'Tạo mẫu lớp học theo bộ môn để lập lịch học và phân công HLV.'}
-            </p>
+      <form onSubmit={handleFormSubmit} className="space-y-4" noValidate>
+        {serverError && (
+          <div
+            role="alert"
+            className="rounded-md border border-danger/40 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+          >
+            {serverError}
           </div>
+        )}
+
+        {noActiveDisciplines && (
+          <div className="flex items-start gap-2.5 rounded-md border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-xs text-warn">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            <span>
+              Chưa có bộ môn nào đang hoạt động. Vui lòng tạo hoặc kích hoạt ít nhất một bộ môn ở
+              tab <strong>Bộ môn</strong> trước khi lưu lớp học.
+            </span>
+          </div>
+        )}
+
+        <div>
+          <label
+            htmlFor="sport-class-name"
+            className="mb-1.5 block text-sm font-medium text-content"
+          >
+            Tên lớp học <span className="text-danger">*</span>
+          </label>
+          <input
+            id="sport-class-name"
+            type="text"
+            maxLength={150}
+            placeholder="Ví dụ: Hatha Yoga Cơ Bản, HIIT Đốt Mỡ Toàn Thân..."
+            {...register('name')}
+            className="field w-full"
+          />
+          {errors.name && (
+            <p className="mt-1 text-xs font-medium text-danger">{errors.name.message}</p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="sport-class-discipline"
+              className="mb-1.5 block text-sm font-medium text-content"
+            >
+              Bộ môn <span className="text-danger">*</span>
+            </label>
+            <select
+              id="sport-class-discipline"
+              disabled={noActiveDisciplines}
+              {...register('disciplineId')}
+              className="field w-full"
+            >
+              <option value="">-- Chọn bộ môn --</option>
+              {activeDisciplines.map((discipline) => (
+                <option key={discipline.id} value={discipline.id}>
+                  {discipline.name}
+                </option>
+              ))}
+            </select>
+            {errors.disciplineId && (
+              <p className="mt-1 text-xs font-medium text-danger">{errors.disciplineId.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="sport-class-capacity"
+              className="mb-1.5 block text-sm font-medium text-content"
+            >
+              Sĩ số tối đa (học viên) <span className="text-danger">*</span>
+            </label>
+            <input
+              id="sport-class-capacity"
+              type="number"
+              min={isEditMode ? Math.max(1, maxFutureBookedCount) : 1}
+              step={1}
+              placeholder="Ví dụ: 20"
+              {...register('maxCapacity')}
+              className="field w-full"
+            />
+            {errors.maxCapacity && (
+              <p className="mt-1 text-xs font-medium text-danger">{errors.maxCapacity.message}</p>
+            )}
+          </div>
+        </div>
+
+        {isEditMode && isCheckingFutureBookings && (
+          <div className="flex items-center gap-2 rounded-md border border-line bg-raised px-3.5 py-2.5 text-xs text-muted">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-ink" />
+            <span>Đang kiểm tra số học viên đã đặt ở các buổi học tương lai...</span>
+          </div>
+        )}
+
+        {isEditMode && !isCheckingFutureBookings && maxFutureBookedCount > 0 && (
+          <div
+            role="note"
+            className="flex items-start gap-2.5 rounded-md border border-info/40 bg-info-soft px-3.5 py-2.5 text-xs text-info"
+          >
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" />
+            <span>
+              Lớp hiện có <strong>{futureSessions.length}</strong> buổi học sắp tới (nhiều nhất{' '}
+              <strong>{maxFutureBookedCount}</strong> học viên đã đặt chỗ). Sĩ số tối đa không thể
+              thấp hơn <strong>{maxFutureBookedCount}</strong> để giữ tính nhất quán với booking
+              hiện có.
+            </span>
+          </div>
+        )}
+
+        {isEditMode && !currentDisciplineIsActive && (
+          <div className="flex items-start gap-2.5 rounded-md border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-xs text-warn">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            <span>
+              Bộ môn cũ của lớp (<strong>{editingClass.disciplineName}</strong>) hiện đang tạm ngưng
+              hoặc đã bị xóa. Vui lòng chọn một bộ môn đang hoạt động để lưu thay đổi.
+            </span>
+          </div>
+        )}
+
+        <div>
+          <label
+            htmlFor="sport-class-description"
+            className="mb-1.5 block text-sm font-medium text-content"
+          >
+            Mô tả lớp học
+          </label>
+          <textarea
+            id="sport-class-description"
+            rows={3}
+            placeholder="Mô tả trình độ phù hợp, nội dung buổi tập hoặc yêu cầu chuẩn bị..."
+            {...register('description')}
+            className="field w-full"
+          />
+          {errors.description && (
+            <p className="mt-1 text-xs font-medium text-danger">{errors.description.message}</p>
+          )}
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-raised p-3.5">
+          <input
+            type="checkbox"
+            {...register('isActive')}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
+          />
+          <span className="text-sm">
+            <span className="block font-medium text-content">Đang mở lớp</span>
+            <span className="block text-xs text-muted">
+              Lớp đang mở sẽ xuất hiện trong danh sách xếp lịch định kỳ và tạo buổi học.
+            </span>
+          </span>
+        </label>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-line pt-4">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            aria-label="Đóng hộp thoại"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+            className="btn btn-secondary"
           >
-            <X className="h-4 w-4" />
+            Hủy
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting || noActiveDisciplines || isCheckingFutureBookings}
+            className="btn btn-primary"
+          >
+            {(isSubmitting || isCheckingFutureBookings) && (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            )}
+            {isCheckingFutureBookings
+              ? 'Đang kiểm tra...'
+              : isEditMode
+                ? 'Lưu thay đổi'
+                : 'Tạo lớp học'}
           </button>
         </div>
-
-        <form onSubmit={handleFormSubmit} className="space-y-4 px-6 py-5" noValidate>
-          {serverError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
-            >
-              {serverError}
-            </div>
-          )}
-
-          {noActiveDisciplines && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <span>
-                Chưa có bộ môn nào đang hoạt động. Vui lòng tạo hoặc kích hoạt ít nhất một bộ môn ở
-                tab <strong>Bộ môn</strong> trước khi lưu lớp học.
-              </span>
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="sport-class-name"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
-            >
-              Tên lớp học <span className="text-rose-500">*</span>
-            </label>
-            <input
-              id="sport-class-name"
-              type="text"
-              maxLength={150}
-              placeholder="Ví dụ: Hatha Yoga Cơ Bản, HIIT Đốt Mỡ Toàn Thân..."
-              {...register('name')}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100"
-            />
-            {errors.name && (
-              <p className="mt-1 text-xs font-medium text-rose-600">{errors.name.message}</p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="sport-class-discipline"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
-                Bộ môn <span className="text-rose-500">*</span>
-              </label>
-              <select
-                id="sport-class-discipline"
-                disabled={noActiveDisciplines}
-                {...register('disciplineId')}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100 disabled:bg-slate-100 disabled:text-slate-400"
-              >
-                <option value="">-- Chọn bộ môn --</option>
-                {activeDisciplines.map((discipline) => (
-                  <option key={discipline.id} value={discipline.id}>
-                    {discipline.name}
-                  </option>
-                ))}
-              </select>
-              {errors.disciplineId && (
-                <p className="mt-1 text-xs font-medium text-rose-600">
-                  {errors.disciplineId.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="sport-class-capacity"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
-                Sĩ số tối đa (học viên) <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="sport-class-capacity"
-                type="number"
-                min={isEditMode ? Math.max(1, maxFutureBookedCount) : 1}
-                step={1}
-                placeholder="Ví dụ: 20"
-                {...register('maxCapacity')}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100"
-              />
-              {errors.maxCapacity && (
-                <p className="mt-1 text-xs font-medium text-rose-600">
-                  {errors.maxCapacity.message}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {isEditMode && isCheckingFutureBookings && (
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
-              <span>Đang kiểm tra số học viên đã đặt ở các buổi học tương lai...</span>
-            </div>
-          )}
-
-          {isEditMode && !isCheckingFutureBookings && maxFutureBookedCount > 0 && (
-            <div
-              role="note"
-              className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50/80 px-3.5 py-2.5 text-xs text-sky-900"
-            >
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-              <span>
-                Lớp hiện có <strong>{futureSessions.length}</strong> buổi học sắp tới (nhiều nhất{' '}
-                <strong>{maxFutureBookedCount}</strong> học viên đã đặt chỗ). Sĩ số tối đa không thể
-                thấp hơn <strong>{maxFutureBookedCount}</strong> để giữ tính nhất quán với booking
-                hiện có.
-              </span>
-            </div>
-          )}
-
-          {isEditMode && !currentDisciplineIsActive && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <span>
-                Bộ môn cũ của lớp (<strong>{editingClass.disciplineName}</strong>) hiện đang tạm
-                ngưng hoặc đã bị xóa. Vui lòng chọn một bộ môn đang hoạt động để lưu thay đổi.
-              </span>
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="sport-class-description"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
-            >
-              Mô tả lớp học
-            </label>
-            <textarea
-              id="sport-class-description"
-              rows={3}
-              placeholder="Mô tả trình độ phù hợp, nội dung buổi tập hoặc yêu cầu chuẩn bị..."
-              {...register('description')}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-100"
-            />
-            {errors.description && (
-              <p className="mt-1 text-xs font-medium text-rose-600">{errors.description.message}</p>
-            )}
-          </div>
-
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <input
-              type="checkbox"
-              {...register('isActive')}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span className="text-sm">
-              <span className="block font-medium text-slate-800">Đang mở lớp</span>
-              <span className="block text-xs text-slate-500">
-                Lớp đang mở sẽ xuất hiện trong danh sách xếp lịch định kỳ và tạo buổi học.
-              </span>
-            </span>
-          </label>
-
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || noActiveDisciplines || isCheckingFutureBookings}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {(isSubmitting || isCheckingFutureBookings) && (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              )}
-              {isCheckingFutureBookings
-                ? 'Đang kiểm tra...'
-                : isEditMode
-                  ? 'Lưu thay đổi'
-                  : 'Tạo lớp học'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

@@ -297,8 +297,8 @@ export function ProgressStepper({
                   onClick={() => onStepSelect?.(step.id, index)}
                   onKeyDown={(e) => handleKeyDown(e, index)}
                   className={cn(
-                    'group relative z-10 flex w-full items-start gap-3 rounded-xl px-1.5 py-1 text-left transition-colors',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600',
+                    'group relative z-10 flex w-full items-start gap-3 rounded-md px-1.5 py-1 text-left transition-colors',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
                     !step.disabled && 'cursor-pointer hover:bg-[var(--stepper-hover-bg)]',
                     step.disabled && 'cursor-not-allowed opacity-60',
                     isHorizontalOnly && 'flex-col items-center gap-3 px-2 py-0 text-center',

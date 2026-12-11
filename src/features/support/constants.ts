@@ -30,23 +30,23 @@ export const SUPPORT_CATEGORY_CONFIG: Record<
 > = {
   FREEZE_PLAN: {
     label: 'Bảo lưu gói',
-    badgeClass: 'bg-blue-50 text-blue-600',
+    badgeClass: 'bg-info-soft text-info',
   },
   LOCKER_ISSUE: {
     label: 'Sự cố tủ đồ',
-    badgeClass: 'bg-slate-100 text-slate-700',
+    badgeClass: 'bg-raised text-content',
   },
   SCHEDULE_CHANGE: {
     label: 'Đổi lịch tập',
-    badgeClass: 'bg-sky-50 text-sky-600',
+    badgeClass: 'bg-info-soft text-info',
   },
   BILLING: {
     label: 'Thanh toán',
-    badgeClass: 'bg-amber-50 text-amber-700',
+    badgeClass: 'bg-warn-soft text-warn',
   },
   OTHER: {
     label: 'Khác',
-    badgeClass: 'bg-slate-100 text-slate-600',
+    badgeClass: 'bg-raised text-muted',
   },
 };
 
@@ -56,15 +56,15 @@ export const SUPPORT_PRIORITY_CONFIG: Record<
 > = {
   HIGH: {
     label: 'Cao',
-    badgeClass: 'bg-rose-50 text-rose-600',
+    badgeClass: 'bg-danger-soft text-danger',
   },
   MEDIUM: {
     label: 'Trung bình',
-    badgeClass: 'bg-amber-50 text-amber-700',
+    badgeClass: 'bg-warn-soft text-warn',
   },
   LOW: {
     label: 'Thấp',
-    badgeClass: 'bg-slate-100 text-slate-600',
+    badgeClass: 'bg-raised text-muted',
   },
 };
 
@@ -74,19 +74,19 @@ export const SUPPORT_STATUS_CONFIG: Record<
 > = {
   [SupportRequestStatus.OPEN]: {
     label: 'Mới',
-    badgeClass: 'bg-blue-50 text-blue-600',
+    badgeClass: 'bg-info-soft text-info',
   },
   [SupportRequestStatus.IN_PROGRESS]: {
     label: 'Đang xử lý',
-    badgeClass: 'bg-amber-50 text-amber-700',
+    badgeClass: 'bg-warn-soft text-warn',
   },
   [SupportRequestStatus.RESOLVED]: {
     label: 'Đã giải quyết',
-    badgeClass: 'bg-emerald-50 text-emerald-700',
+    badgeClass: 'bg-ok-soft text-ok',
   },
   [SupportRequestStatus.CLOSED]: {
     label: 'Đã đóng',
-    badgeClass: 'bg-slate-100 text-slate-600',
+    badgeClass: 'bg-raised text-muted',
   },
 };
 
@@ -150,35 +150,35 @@ export function requiresResolutionNote(status: SupportRequestStatus): boolean {
 export const SUPPORT_API_CATEGORY_META: Record<string, { label: string; badgeClass: string }> = {
   BOOKING: {
     label: 'Đặt lớp / Lịch học',
-    badgeClass: 'bg-sky-50 text-sky-700',
+    badgeClass: 'bg-info-soft text-info',
   },
   FREEZE_PLAN: {
     label: 'Bảo lưu gói',
-    badgeClass: 'bg-blue-50 text-blue-600',
+    badgeClass: 'bg-info-soft text-info',
   },
   MEMBERSHIP: {
     label: 'Gói thành viên',
-    badgeClass: 'bg-emerald-50 text-emerald-700',
+    badgeClass: 'bg-ok-soft text-ok',
   },
   BILLING: {
     label: 'Thanh toán',
-    badgeClass: 'bg-amber-50 text-amber-700',
+    badgeClass: 'bg-warn-soft text-warn',
   },
   LOCKER_ISSUE: {
     label: 'Sự cố tủ đồ',
-    badgeClass: 'bg-slate-100 text-slate-700',
+    badgeClass: 'bg-raised text-content',
   },
   SCHEDULE_CHANGE: {
     label: 'Đổi lịch tập',
-    badgeClass: 'bg-cyan-50 text-cyan-700',
+    badgeClass: 'bg-info-soft text-info',
   },
   FACILITY: {
     label: 'Cơ sở vật chất',
-    badgeClass: 'bg-orange-50 text-orange-700',
+    badgeClass: 'bg-warn-soft text-warn',
   },
   OTHER: {
     label: 'Khác',
-    badgeClass: 'bg-slate-100 text-slate-600',
+    badgeClass: 'bg-raised text-muted',
   },
 };
 
@@ -193,7 +193,10 @@ export const SUPPORT_API_CATEGORY_OPTIONS: readonly { value: string; label: stri
   { value: 'OTHER', label: 'Khác' },
 ];
 
-export const SUPPORT_API_PRIORITY_OPTIONS: readonly { value: SupportTicketPriority; label: string }[] = [
+export const SUPPORT_API_PRIORITY_OPTIONS: readonly {
+  value: SupportTicketPriority;
+  label: string;
+}[] = [
   { value: 'HIGH', label: 'Cao' },
   { value: 'MEDIUM', label: 'Trung bình' },
   { value: 'LOW', label: 'Thấp' },
@@ -204,7 +207,7 @@ export function getSupportCategoryMeta(category: string): { label: string; badge
   return (
     SUPPORT_API_CATEGORY_META[normalized] ?? {
       label: category.trim() || 'Khác',
-      badgeClass: 'bg-slate-100 text-slate-600',
+      badgeClass: 'bg-raised text-muted',
     }
   );
 }
@@ -214,7 +217,7 @@ export function getSupportPriorityMeta(priority: string): { label: string; badge
   return (
     SUPPORT_PRIORITY_CONFIG[normalized] ?? {
       label: priority.trim() || 'Trung bình',
-      badgeClass: 'bg-slate-100 text-slate-600',
+      badgeClass: 'bg-raised text-muted',
     }
   );
 }

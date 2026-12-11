@@ -1,5 +1,5 @@
 import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
-import { AccountStatus, UserRole } from '@/shared/constants/enums';
+import { AccountStatus, BookingStatus, UserRole } from '@/shared/constants/enums';
 import type { ApiResponse, PaginatedData } from '@/shared/types/api';
 import { ensureTimeWithSeconds } from '@/features/schedule/constants';
 import type {
@@ -15,6 +15,12 @@ import type {
   ScheduleSportClassOption,
   WeeklyClassSessionQuery,
 } from '@/features/schedule/types';
+
+/** Phần của BookingResponse (GET /api/v1/bookings/me) cần để đánh dấu buổi đã đặt trên lịch. */
+interface MyBookingDto {
+  classSessionId: number;
+  status: BookingStatus;
+}
 
 interface UserSummaryDto {
   id: number;
@@ -238,6 +244,23 @@ export const scheduleApi = {
       { params: { activeOnly: true }, signal },
     );
     return unwrapApiResponse(data);
+  },
+
+  /** GET /api/v1/bookings/me (MEMBER): id các buổi học viên đang giữ chỗ. */
+  async listMyBookedSessionIds(memberId: number, signal?: AbortSignal): Promise<number[]> {
+    let bookings: MyBookingDto[];
+    if (USE_MOCK_API) {
+      const { mockBookingsForMember } = await import('@/mocks/bookingMock');
+      bookings = unwrapApiResponse(mockBookingsForMember(memberId));
+    } else {
+      const { data } = await httpClient.get<ApiResponse<MyBookingDto[]>>('/api/v1/bookings/me', {
+        signal,
+      });
+      bookings = unwrapApiResponse(data);
+    }
+    return bookings
+      .filter((booking) => booking.status === BookingStatus.CONFIRMED)
+      .map((booking) => booking.classSessionId);
   },
 
   /** Chỉ gọi với MANAGER / RECEPTIONIST vì GET /api/v1/users yêu cầu quyền nhân viên (§2.3). */

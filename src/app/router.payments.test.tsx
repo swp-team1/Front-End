@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { matchRoutes, MemoryRouter, useRoutes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { router } from '@/app/router';
+import { appRoutes, router } from '@/app/router';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
 import {
@@ -68,7 +68,7 @@ describe('các route thanh toán ở chế độ API thật', () => {
     ['/payments/cancel?orderCode=9001', ROUTES.PAYMENT_CANCEL],
     [ROUTES.USERS, ROUTES.USERS],
   ])('phân giải %s đúng route', (url, route) => {
-    expect(matchRoutes(router.routes, url)?.at(-1)?.route.path).toBe(route);
+    expect(matchRoutes(appRoutes, url)?.at(-1)?.route.path).toBe(route);
   });
 
   it.each([UserRole.MANAGER, UserRole.RECEPTIONIST])(

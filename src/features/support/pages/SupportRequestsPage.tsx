@@ -4,6 +4,7 @@ import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { type SupportRequestStatus, UserRole } from '@/shared/constants/enums';
 import { cn } from '@/shared/utils/cn';
 import { ModulePlaceholderPage } from '@/shared/components/ModulePlaceholderPage';
+import { PageHeader } from '@/shared/components/PageHeader';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import {
   SUPPORT_CATEGORY_CONFIG,
@@ -26,7 +27,6 @@ import type {
 } from '@/features/support/types';
 
 const DEFAULT_SELECTED_TICKET_ID = 2047;
-const SUPPORT_ALLOWED_ROLES = [UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER] as const;
 
 interface PanelFeedback {
   ticketId: number;
@@ -152,10 +152,10 @@ function ReceptionistSupportView() {
   return (
     <div className="mx-auto max-w-[1360px] space-y-5">
       {/* Top toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
               value={keyword}
@@ -166,12 +166,12 @@ function ReceptionistSupportView() {
               }}
               placeholder="Tìm mã phiếu hoặc thành viên..."
               aria-label="Tìm mã phiếu hoặc thành viên"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15"
+              className="field w-full pr-3 pl-9"
             />
           </div>
 
           <div
-            className="inline-flex flex-wrap items-center rounded-xl bg-slate-100 p-1"
+            className="inline-flex flex-wrap items-center rounded-md bg-raised p-1"
             role="tablist"
             aria-label="Lọc theo trạng thái yêu cầu"
           >
@@ -185,10 +185,10 @@ function ReceptionistSupportView() {
                   aria-selected={active}
                   onClick={() => handleStatusFilterChange(tab.key)}
                   className={cn(
-                    'rounded-lg px-3 py-1.5 text-xs font-medium transition',
+                    'rounded-md px-3 py-1.5 text-xs font-medium transition',
                     active
-                      ? 'bg-white font-semibold text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900',
+                      ? 'bg-surface font-semibold text-content'
+                      : 'text-muted hover:text-content',
                   )}
                 >
                   {tab.label}
@@ -198,11 +198,7 @@ function ReceptionistSupportView() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenCreate}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
-        >
+        <button type="button" onClick={handleOpenCreate} className="btn btn-primary">
           <Plus className="h-4 w-4" />
           Tạo yêu cầu mới
         </button>
@@ -211,16 +207,16 @@ function ReceptionistSupportView() {
       {pageNotice && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800"
+          className="flex items-center justify-between gap-3 rounded-md border border-ok/40 bg-ok-soft px-4 py-2.5 text-xs font-medium text-ok"
         >
           <span className="inline-flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-ink" />
             {pageNotice}
           </span>
           <button
             type="button"
             onClick={() => setPageNotice(null)}
-            className="font-semibold text-emerald-700 underline hover:text-emerald-900"
+            className="font-semibold text-brand-ink underline hover:text-content"
           >
             Đóng
           </button>
@@ -232,17 +228,17 @@ function ReceptionistSupportView() {
         {/* Support Tickets Table */}
         <section
           aria-label="Danh sách yêu cầu hỗ trợ"
-          className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+          className="overflow-hidden rounded-lg border border-line bg-surface"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-            <h1 className="text-base font-bold text-slate-900">Danh sách yêu cầu hỗ trợ</h1>
-            <span className="text-xs font-medium text-slate-500">{tickets.length} yêu cầu</span>
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <PageHeader title="Danh sách yêu cầu hỗ trợ" />
+            <span className="text-xs font-medium text-muted">{tickets.length} yêu cầu</span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60 text-xs font-semibold text-slate-500">
+                <tr className="border-b border-line bg-raised text-xs font-semibold text-muted">
                   <th className="px-5 py-3">Mã phiếu</th>
                   <th className="px-4 py-3">Thành viên</th>
                   <th className="px-4 py-3">Phân loại</th>
@@ -251,16 +247,16 @@ function ReceptionistSupportView() {
                   <th className="px-5 py-3 text-right">Trạng thái</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-muted">
                       Đang tải danh sách yêu cầu hỗ trợ...
                     </td>
                   </tr>
                 ) : tickets.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-muted">
                       Không có yêu cầu hỗ trợ nào phù hợp bộ lọc hiện tại.
                     </td>
                   </tr>
@@ -278,22 +274,20 @@ function ReceptionistSupportView() {
                         aria-selected={isSelected}
                         className={cn(
                           'cursor-pointer transition',
-                          isSelected ? 'bg-emerald-50/75' : 'bg-white hover:bg-slate-50/80',
+                          isSelected ? 'bg-brand/12' : 'bg-surface hover:bg-raised',
                         )}
                       >
-                        <td className="px-5 py-3.5 text-xs font-semibold text-slate-800">
+                        <td className="px-5 py-3.5 text-xs font-semibold text-content">
                           {ticket.ticketCode}
                         </td>
                         <td className="px-4 py-3.5">
-                          <p className="text-sm font-semibold text-slate-900">
-                            {ticket.memberName}
-                          </p>
-                          <p className="text-xs text-slate-400">{ticket.memberCode}</p>
+                          <p className="text-sm font-semibold text-content">{ticket.memberName}</p>
+                          <p className="text-xs text-muted">{ticket.memberCode}</p>
                         </td>
                         <td className="px-4 py-3.5">
                           <span
                             className={cn(
-                              'inline-flex rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap',
+                              'inline-flex rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap',
                               categoryMeta.badgeClass,
                             )}
                           >
@@ -303,20 +297,20 @@ function ReceptionistSupportView() {
                         <td className="px-4 py-3.5">
                           <span
                             className={cn(
-                              'inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
+                              'inline-flex rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
                               priorityMeta.badgeClass,
                             )}
                           >
                             {priorityMeta.label}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-xs font-medium whitespace-nowrap text-slate-500">
+                        <td className="px-4 py-3.5 text-xs font-medium whitespace-nowrap text-muted">
                           {ticket.createdDisplay}
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           <span
                             className={cn(
-                              'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
+                              'inline-flex rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
                               statusMeta.badgeClass,
                             )}
                           >
@@ -367,11 +361,7 @@ export function SupportRequestsPage() {
     }
     if (role === UserRole.MANAGER || role === UserRole.RECEPTIONIST) {
       return (
-        <StaffSupportApiView
-          key={`${role}:${user.id}`}
-          viewerId={user.id}
-          viewerRole={role}
-        />
+        <StaffSupportApiView key={`${role}:${user.id}`} viewerId={user.id} viewerRole={role} />
       );
     }
     return null;
@@ -381,11 +371,7 @@ export function SupportRequestsPage() {
     return (
       <ModulePlaceholderPage
         title="Quản lý yêu cầu hỗ trợ"
-        flow="Flow 3 — Payment & Report"
-        priority="Must-have"
-        description="Giao diện xem và theo dõi phân công yêu cầu hỗ trợ cho Quản lý trung tâm chưa được triển khai. Quản lý không thao tác chỉnh sửa trực tiếp phiếu xử lý tại quầy lễ tân ở màn hình này."
-        beEntities={['SupportRequest']}
-        allowedRoles={SUPPORT_ALLOWED_ROLES}
+        description="Chế độ Mock chỉ có màn hình của lễ tân. Bật API thật để xem và phân công yêu cầu hỗ trợ."
       />
     );
   }
@@ -394,11 +380,7 @@ export function SupportRequestsPage() {
     return (
       <ModulePlaceholderPage
         title="Yêu cầu hỗ trợ của tôi"
-        flow="Flow 3 — Payment & Report"
-        priority="Must-have"
-        description="Giao diện xem danh sách yêu cầu hỗ trợ cá nhân của Học viên chưa được triển khai. Học viên không có quyền tạo hoặc chỉnh sửa phiếu xử lý của lễ tân."
-        beEntities={['SupportRequest']}
-        allowedRoles={SUPPORT_ALLOWED_ROLES}
+        description="Chế độ Mock chỉ có màn hình của lễ tân. Bật API thật để gửi và theo dõi yêu cầu của bạn."
       />
     );
   }

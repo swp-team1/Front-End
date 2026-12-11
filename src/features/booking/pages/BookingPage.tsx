@@ -4,6 +4,7 @@ import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { BookingCreditStatus, BookingStatus, UserRole } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { formatLocalDate, formatLocalTime, toDateKeyVN } from '@/shared/utils/format';
+import { PageHeader } from '@/shared/components/PageHeader';
 import {
   bookingIssue,
   bookingRealWrites,
@@ -33,7 +34,7 @@ function ErrorNotice({ error }: { error: Error | null }) {
     error && (
       <p
         role="alert"
-        className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950"
+        className="rounded-md border border-danger/40 bg-danger-soft p-3 text-sm text-danger"
       >
         {error.message}
       </p>
@@ -183,27 +184,29 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
 
   return (
     <div className="min-w-0 space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-900">Đặt chỗ buổi học</h1>
-        {entries && (
-          <a href="#booking-history" className={bookingButton}>
-            Xem chỗ đã đặt
-          </a>
-        )}
-      </header>
+      <PageHeader
+        title="Đặt chỗ buổi học"
+        actions={
+          entries && (
+            <a href="#booking-history" className={bookingButton}>
+              Xem chỗ đã đặt
+            </a>
+          )
+        }
+      />
       {!canCreate && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+        <p className="rounded-md border border-warn/40 bg-warn-soft p-3 text-sm text-warn">
           {CREATE_BOOKING_LOCKED}
         </p>
       )}
       {USE_MOCK_API && (
-        <p className="text-sm text-slate-600">Lịch và thao tác đang dùng dữ liệu mô phỏng.</p>
+        <p className="text-sm text-muted">Lịch và thao tác đang dùng dữ liệu mô phỏng.</p>
       )}
 
       {isStaff && (
         <section
           aria-label="Chọn hội viên"
-          className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+          className="space-y-3 rounded-lg border border-line bg-surface p-4"
         >
           <form
             className="flex flex-wrap items-end gap-2"
@@ -214,7 +217,7 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
               else setKeyword(value);
             }}
           >
-            <label className="min-w-40 flex-1 text-sm font-medium text-slate-900">
+            <label className="min-w-40 flex-1 text-sm font-medium text-content">
               Tên hoặc email hội viên
               <input
                 type="search"
@@ -228,18 +231,18 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
             </button>
           </form>
           {keyword !== null && members.isPending && (
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-muted">
               Đang tìm hội viên…
             </p>
           )}
           <ErrorNotice error={members.error} />
           {members.data?.length === 0 && (
-            <p className="text-sm text-slate-600">Không tìm thấy hội viên phù hợp.</p>
+            <p className="text-sm text-muted">Không tìm thấy hội viên phù hợp.</p>
           )}
           {members.data && members.data.length > 0 && (
             <ul
               aria-label="Kết quả tìm hội viên"
-              className="max-h-36 divide-y divide-slate-100 overflow-y-auto"
+              className="max-h-36 divide-y divide-line overflow-y-auto"
             >
               {members.data.map((item) => (
                 <li key={item.id}>
@@ -249,18 +252,18 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
                     onClick={() => chooseMember(item)}
                     aria-pressed={member?.id === item.id}
                     className={
-                      'w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-emerald-50 ' +
+                      'w-full rounded-md px-3 py-2 text-left text-sm hover:bg-raised ' +
                       bookingFocus
                     }
                   >
-                    <span className="font-semibold text-slate-900">{item.fullName}</span>{' '}
-                    <span className="break-all text-slate-600">{item.email}</span>
+                    <span className="font-semibold text-content">{item.fullName}</span>{' '}
+                    <span className="break-all text-muted">{item.email}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          <p role="status" className="text-sm text-slate-800">
+          <p role="status" className="text-sm text-content">
             {member
               ? 'Hội viên đã chọn: ' + member.fullName
               : 'Chọn hội viên để xem gói tập và chỗ đã đặt.'}
@@ -281,7 +284,7 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
             onSession={chooseSession}
           />
           {weekQuery.isPending && (
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-muted">
               Đang tải lịch tuần…
             </p>
           )}
@@ -298,34 +301,32 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
         </div>
 
         <section
-          className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+          className="min-w-0 space-y-3 rounded-lg border border-line bg-surface p-4 sm:p-5"
           aria-labelledby="booking-detail-heading"
         >
           <h2
             ref={detailHeading}
             id="booking-detail-heading"
             tabIndex={-1}
-            className={'rounded font-semibold text-slate-900 ' + bookingFocus}
+            className={'rounded font-semibold text-content ' + bookingFocus}
           >
             Chi tiết buổi học
           </h2>
           {sessionId === undefined && (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-muted">
               Chọn một buổi trong lịch để xem thông tin và gói đủ điều kiện.
             </p>
           )}
           {sessionId !== undefined && session.isPending && (
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-muted">
               Đang tải chi tiết…
             </p>
           )}
           <ErrorNotice error={session.error} />
           {pickedSession && (
             <>
-              <h3 className="text-lg font-semibold text-slate-900">
-                {pickedSession.sportClassName}
-              </h3>
-              <dl className="space-y-1 text-sm text-slate-700">
+              <h3 className="text-lg font-semibold text-content">{pickedSession.sportClassName}</h3>
+              <dl className="space-y-1 text-sm text-content">
                 <div className="flex flex-wrap justify-between gap-x-3">
                   <dt>Thời gian</dt>
                   <dd className="tabular-nums">
@@ -351,10 +352,10 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
               </dl>
               {member && (
                 <form
-                  className="space-y-3 border-t border-slate-100 pt-3"
+                  className="space-y-3 border-t border-line pt-3"
                   onSubmit={(event) => void reserve(event)}
                 >
-                  <label className="block text-sm font-medium text-slate-900">
+                  <label className="block text-sm font-medium text-content">
                     Gói tập
                     <select
                       value={selected?.id ?? ''}
@@ -376,18 +377,18 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
                     </select>
                   </label>
                   {subscriptions.isPending || bookings.isPending ? (
-                    <p role="status" className="text-sm text-slate-600">
+                    <p role="status" className="text-sm text-muted">
                       Đang kiểm tra gói tập và chỗ đã đặt…
                     </p>
                   ) : (
                     subscriptions.isSuccess &&
                     packages.length === 0 && (
-                      <p className="text-sm text-slate-600">
+                      <p className="text-sm text-muted">
                         Không có gói còn hiệu lực và còn lượt cho buổi này.
                       </p>
                     )
                   )}
-                  {issue && <p className="text-sm text-amber-900">{issue}</p>}
+                  {issue && <p className="text-sm text-warn">{issue}</p>}
                   <ErrorNotice error={subscriptions.error} />
                   <button
                     type="submit"
@@ -411,7 +412,7 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
           )}
         </section>
       </div>
-      <p role="status" className="text-sm font-medium text-emerald-800">
+      <p role="status" className="text-sm font-medium text-brand-ink">
         {notice}
       </p>
       <ErrorNotice error={error} />
@@ -422,7 +423,7 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
         </button>
       )}
       {member && bookings.isPending && (
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-sm text-muted">
           Đang tải chỗ đã đặt…
         </p>
       )}

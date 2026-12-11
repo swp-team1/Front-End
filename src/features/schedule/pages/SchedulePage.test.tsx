@@ -50,6 +50,16 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
     ).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Quy tắc lặp lịch học/i })).toBeInTheDocument();
 
+    const weekTab = screen.getByRole('tab', { name: /Lịch học theo tuần/i });
+    const rulesTab = screen.getByRole('tab', { name: /Quy tắc lặp lịch học/i });
+    weekTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(rulesTab).toHaveFocus();
+    expect(rulesTab).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Home}');
+    expect(weekTab).toHaveFocus();
+    expect(weekTab).toHaveAttribute('aria-selected', 'true');
+
     // Tạo buổi học đơn lẻ
     await user.click(screen.getByRole('button', { name: /Tạo buổi học/i }));
     const dialog = await screen.findByRole('dialog');
@@ -87,7 +97,7 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
     expect(await screen.findByText(/Đã xóa quy tắc lịch #5/i)).toBeInTheDocument();
   });
 
-  it('MEMBER chọn buổi học sắp tới sẽ chuyển sang /bookings?week=YYYY-MM-DD&sessionId=ID, còn buổi đã hoàn thành chỉ xem chi tiết', async () => {
+  it('MEMBER bấm vào buổi học chỉ xem chi tiết, bấm nút đặt mới chuyển sang /bookings?week=YYYY-MM-DD&sessionId=ID', async () => {
     const user = userEvent.setup();
     useAuthStore.getState().switchDemoRole(UserRole.MEMBER);
     renderSchedulePage();
@@ -102,8 +112,15 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
     expect(screen.queryByTestId('booking-target')).toBeNull();
     expect(screen.getByRole('button', { name: 'Buổi học đã hoàn thành' })).toBeDisabled();
 
-    // Chọn buổi SCHEDULED sắp tới (#101) → chuyển sang /bookings?week=...&sessionId=101
+    // Chọn buổi SCHEDULED sắp tới (#101) → vẫn ở lịch, chi tiết đổi sang buổi đó
     await user.click(screen.getByRole('button', { name: /Morning Vinyasa Yoga/i }));
+    expect(screen.queryByTestId('booking-target')).toBeNull();
+    expect(
+      await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
+    ).toBeInTheDocument();
+
+    // Nút trong bảng chi tiết mới đưa sang /bookings?week=...&sessionId=101
+    await user.click(screen.getByRole('button', { name: 'Đặt lịch buổi học này' }));
 
     expect(await screen.findByTestId('booking-target')).toHaveTextContent(
       `${ROUTES.BOOKINGS}?week=${monday}&sessionId=101`,
