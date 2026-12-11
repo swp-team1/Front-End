@@ -13,7 +13,13 @@ import { WorkoutBuilder } from '@/features/training/components/WorkoutBuilder';
 import { useSavePlan } from '@/features/training/hooks/useTraining';
 import { TRAINING_ERRORS } from '@/features/training/trainingRules';
 import type { TrainingClass, TrainingPlan } from '@/features/training/types';
-import { emptyExercise, parseWorkout, serializeWorkout } from '@/features/training/workoutText';
+import {
+  emptyExercise,
+  hasUnnamedExercise,
+  isBlankExercise,
+  parseWorkout,
+  serializeWorkout,
+} from '@/features/training/workoutText';
 
 // Độ dài khớp TrainingPlanRequest của BE.
 const planSchema = z
@@ -63,6 +69,9 @@ export function PlanForm({ coachId, plan, classes, onSaved, onCancel }: PlanForm
     plan ? initial.days : [{ name: '', exercises: [emptyExercise()] }],
   );
   const save = useSavePlan(coachId, plan?.id ?? null);
+  const [submitted, setSubmitted] = useState(false);
+  const workoutChanged = !plan || days !== initial.days;
+  const unnamed = workoutChanged && hasUnnamedExercise(days);
   const {
     register,
     handleSubmit,
@@ -84,6 +93,8 @@ export function PlanForm({ coachId, plan, classes, onSaved, onCancel }: PlanForm
   const target = watch('target');
 
   const onSubmit = handleSubmit(async (values) => {
+    setSubmitted(true);
+    if (unnamed) return;
     try {
       const saved = await save.mutateAsync({
         memberId: values.target === 'member' ? Number(values.memberId) : null,
@@ -92,10 +103,19 @@ export function PlanForm({ coachId, plan, classes, onSaved, onCancel }: PlanForm
         goal: values.goal || null,
         startDate: values.startDate || null,
         endDate: values.endDate || null,
+        // Không đổi nội dung thì gửi lại đúng chuỗi cũ.
         description:
-          plan && values.notes === initial.notes && days === initial.days
+          !workoutChanged && values.notes === initial.notes
             ? originalDescription
-            : serializeWorkout({ notes: values.notes, days }),
+            : serializeWorkout({
+                notes: values.notes,
+                days: workoutChanged
+                  ? days.map((day) => ({
+                      ...day,
+                      exercises: day.exercises.filter((item) => !isBlankExercise(item)),
+                    }))
+                  : days,
+              }),
       });
       onSaved(saved);
     } catch {
@@ -216,6 +236,11 @@ export function PlanForm({ coachId, plan, classes, onSaved, onCancel }: PlanForm
 
       <WorkoutBuilder days={days} onChange={setDays} />
 
+      {submitted && unnamed && (
+        <Notice tone="danger">
+          Có bài tập chưa nhập tên. Nhập tên hoặc xóa dòng đó rồi lưu lại.
+        </Notice>
+      )}
       {save.isError && <Notice tone="danger">{serverMessage(save.error, TRAINING_ERRORS)}</Notice>}
       <div className="flex flex-wrap gap-3 border-t border-line pt-5">
         <Button type="submit" disabled={save.isPending}>

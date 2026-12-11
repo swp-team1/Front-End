@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ClipboardList, Plus } from 'lucide-react';
 import { TrainingPlanStatus } from '@/shared/constants/enums';
+import { cn } from '@/shared/utils/cn';
 import { serverMessage } from '@/shared/utils/serverMessage';
 import { Button } from '@/shared/components/Button';
 import { Notice } from '@/shared/components/Notice';
@@ -10,6 +11,7 @@ import { EmptyState, ErrorState, LoadingRows } from '@/shared/components/StateBl
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { Tabs } from '@/shared/components/Tabs';
 import { CoachPlanDetail } from '@/features/training/components/CoachPlanDetail';
+import { ExerciseLibrary } from '@/features/training/components/ExerciseLibrary';
 import { PlanForm } from '@/features/training/components/PlanForm';
 import { PlanMeta } from '@/features/training/components/PlanMeta';
 import { RecordList } from '@/features/training/components/RecordList';
@@ -18,7 +20,7 @@ import { PLAN_STATUS } from '@/features/training/trainingRules';
 import type { TrainingClass, TrainingPlan } from '@/features/training/types';
 import { parseWorkout, workoutTotals } from '@/features/training/workoutText';
 
-type Tab = 'plans' | 'archived' | 'records';
+type Tab = 'plans' | 'archived' | 'records' | 'library';
 
 export function CoachTraining({ coachId }: { coachId: number }) {
   // ?plan=12 mở giáo án 12, ?plan=new mở form tạo: nút Quay lại của trình duyệt dùng được.
@@ -129,6 +131,7 @@ export function CoachTraining({ coachId }: { coachId: number }) {
           { id: 'plans', label: 'Giáo án', count: active.length },
           { id: 'archived', label: 'Đã lưu trữ', count: archived.length },
           { id: 'records', label: 'Nhận xét đã ghi', count: records.data?.length },
+          { id: 'library', label: 'Thư viện bài tập' },
         ]}
         value={tab}
         onChange={setTab}
@@ -137,9 +140,14 @@ export function CoachTraining({ coachId }: { coachId: number }) {
         role="tabpanel"
         id={`training-panel-${tab}`}
         aria-labelledby={`training-tab-${tab}`}
-        className="rounded-lg border border-line bg-surface px-5 py-2"
+        className={cn(
+          'rounded-lg border border-line bg-surface px-5',
+          tab === 'library' ? 'py-5' : 'py-2',
+        )}
       >
-        {tab === 'records' ? (
+        {tab === 'library' ? (
+          <ExerciseLibrary />
+        ) : tab === 'records' ? (
           records.isPending ? (
             <LoadingRows rows={4} label="Đang tải nhận xét…" />
           ) : records.isError && !records.data ? (

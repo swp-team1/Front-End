@@ -77,6 +77,12 @@
   --info-soft: #d2e5f7;
   --bar: #e04a12;
   --focus: #12171a;
+  --body-base: #4b5557;
+  --body-figure: #4b5557;
+  --body-muscle: #b9c2bf;
+  --body-neutral: #8d9896;
+  --body-hover: #dfe5e2;
+  --body-fiber: rgb(0 0 0 / 0.24);
 }
 
 :root[data-theme='dark'] {
@@ -98,6 +104,12 @@
   --info-soft: #17314a;
   --bar: #e8602f;
   --focus: #ffb08f;
+  --body-base: #0b0e10;
+  --body-figure: #c3cbc7;
+  --body-muscle: #5c676e;
+  --body-neutral: #3d464b;
+  --body-hover: #87939a;
+  --body-fiber: rgb(0 0 0 / 0.38);
 }
 
 /* Giáng sinh: lớp phủ lên theme tối, chỉ bật ở trang công khai. */
@@ -186,6 +198,11 @@
 }
 
 @layer components {
+  /* Ô chú thích "cơ phụ", cùng kiểu sọc với pattern trong BodyMap.tsx. */
+  .body-map-stripes {
+    background: repeating-linear-gradient(135deg, var(--brand) 0 2px, var(--body-muscle) 2px 4px);
+  }
+
   /* ---- Nút: dùng qua <Button> hoặc buttonClass() ---- */
   .btn {
     display: inline-flex;

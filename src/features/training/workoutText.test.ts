@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   emptyExercise,
+  hasUnnamedExercise,
   parseWorkout,
   serializeWorkout,
   workoutTotals,
@@ -42,6 +43,12 @@ it('ký tự dùng để tách cột, tách dòng trong ô nhập không làm h�
   expect(parseWorkout(serializeWorkout(special))).toEqual(special);
 });
 
+it('phát hiện bài có số liệu nhưng chưa có tên, bỏ qua dòng trống', () => {
+  const day = (sets: string) => [{ name: 'A', exercises: [{ ...emptyExercise(), sets }] }];
+  expect(hasUnnamedExercise(day('4'))).toBe(true);
+  expect(hasUnnamedExercise(day(' '))).toBe(false);
+});
+
 it('vẫn đọc được giáo án đã lưu theo định dạng cũ', () => {
   expect(parseWorkout('Ghi chú\n\n# Thân dưới\n- Squat | hiệp: 4 | lần: 8')).toEqual({
     notes: 'Ghi chú',
@@ -53,6 +60,9 @@ it('nội dung nhập từ nơi khác được giữ nguyên thành ghi chú', (
   expect(parseWorkout('Tuần 1: chạy 5 km')).toEqual({ notes: 'Tuần 1: chạy 5 km', days: [] });
   const foreign = '# Buổi 1\nchạy bộ tự do\n- Squat';
   expect(parseWorkout(foreign)).toEqual({ notes: foreign, days: [] });
+  // Thêm một buổi rồi lưu: chữ cũ vẫn còn nguyên trong ghi chú.
+  const edited = { notes: foreign, days: [{ name: 'Mới', exercises: [emptyExercise('Plank')] }] };
+  expect(parseWorkout(serializeWorkout(edited))).toEqual(edited);
   expect(parseWorkout(null)).toEqual({ notes: '', days: [] });
   const corrupt = '<!-- sportcore-workout:v2 -->\r\n{"notes":2}  ';
   expect(parseWorkout(corrupt)).toEqual({ notes: corrupt, days: [] });
