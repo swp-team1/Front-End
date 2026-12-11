@@ -23,7 +23,10 @@ export function App() {
   useEffect(
     () =>
       useAuthStore.subscribe((session, previous) => {
-        if (session.sessionId !== previous.sessionId || session.user?.role !== previous.user?.role) {
+        if (
+          session.sessionId !== previous.sessionId ||
+          session.user?.role !== previous.user?.role
+        ) {
           queryClient.clear();
         }
       }),

@@ -1,12 +1,430 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
+/* ==========================================================================
+   Design system "Phòng sắt" (xem phase0-design/DESIGN.md).
+   Component chỉ dùng token: bg-surface, text-muted, border-line, bg-brand...
+   Đổi theme = đổi giá trị biến ở các khối html[data-*] bên dưới.
+   ========================================================================== */
 @theme {
-  --font-sans:
-    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Big Shoulders Display', 'Be Vietnam Pro', sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+
+  --radius-md: 4px;
+  --radius-lg: 6px;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-content: var(--content);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-bar: var(--bar);
+  --color-focus: var(--focus);
+  --color-shell: var(--shell);
+  --color-shell-raised: var(--shell-raised);
+  --color-shell-content: var(--shell-content);
+  --color-shell-muted: var(--shell-muted);
+}
+
+/* Menu trái và header công khai luôn tối ở mọi theme. */
+:root {
+  --shell: #0b0e10;
+  --shell-raised: #1b2125;
+  --shell-content: #f2f4f1;
+  --shell-muted: #a7b0ac;
+  --shell-focus: #ffb08f;
+  --brand: #ff5a1f;
+  --brand-hover: #ff7442;
+  --on-brand: #1a0800; /* không dùng chữ trắng trên cam: không đủ tương phản */
+}
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #dfe3e0;
+  --surface: #f8f9f7;
+  --raised: #ffffff;
+  --line: #bcc4bf;
+  --content: #12171a;
+  --muted: #4d5753;
+  --brand-ink: #b03203;
+  --ok: #125c3e;
+  --ok-soft: #cfe9dc;
+  --warn: #6d4a00;
+  --warn-soft: #f6e3b4;
+  --danger: #a3201b;
+  --danger-soft: #f8d6d2;
+  --info: #134f86;
+  --info-soft: #d2e5f7;
+  --bar: #e04a12;
+  --focus: #12171a;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #121619;
+  --surface: #1a1f23;
+  --raised: #242a2f;
+  --line: #353d42;
+  --content: #f2f4f1;
+  --muted: #a7b0ac;
+  --brand-ink: #ff8253;
+  --ok: #63cf9b;
+  --ok-soft: #15352a;
+  --warn: #f2bd4b;
+  --warn-soft: #3a2e10;
+  --danger: #ff8a80;
+  --danger-soft: #43201f;
+  --info: #86bdf2;
+  --info-soft: #17314a;
+  --bar: #e8602f;
+  --focus: #ffb08f;
+}
+
+/* Giáng sinh: lớp phủ lên theme tối, chỉ bật ở trang công khai. */
+:root[data-holiday='christmas'] {
+  --canvas: #130d0e;
+  --surface: #1d1416;
+  --raised: #281c1e;
+  --line: #43302f;
+  --muted: #bdaeaa;
+  --shell: #0e0809;
+  --shell-raised: #2b1c1e;
+  --shell-muted: #bdaeaa;
+  --brand: #d42b2b;
+  --brand-hover: #b92222;
+  --on-brand: #ffffff;
+  --brand-ink: #f3bf5f;
+  --focus: #f3bf5f;
+}
+
+/* ProgressStepper đọc các biến này để tự đổi theo theme. */
+:root {
+  --stepper-completed-bg: var(--ok-soft);
+  --stepper-completed-fg: var(--ok);
+  --stepper-completed-border: var(--ok);
+  --stepper-current-bg: var(--content);
+  --stepper-current-fg: var(--canvas);
+  --stepper-current-border: var(--content);
+  --stepper-upcoming-bg: var(--surface);
+  --stepper-upcoming-fg: var(--muted);
+  --stepper-upcoming-border: var(--muted);
+  --stepper-error-bg: var(--danger-soft);
+  --stepper-error-fg: var(--danger);
+  --stepper-error-border: var(--danger);
+  --stepper-connector: var(--line);
+  --stepper-connector-completed: var(--ok);
+  --stepper-connector-error: var(--danger);
+  --stepper-label: var(--content);
+  --stepper-label-current: var(--content);
+  --stepper-label-upcoming: var(--muted);
+  --stepper-label-error: var(--danger);
+  --stepper-desc: var(--muted);
+  --stepper-hover-bg: var(--raised);
 }
 
 @layer base {
+  html {
+    background: var(--canvas);
+    scroll-padding-top: 88px;
+  }
+
   body {
     font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--content);
+    background: var(--canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+}
+
+@layer components {
+  /* ---- Nút: dùng qua <Button> hoặc buttonClass() ---- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1.5px solid transparent;
+    border-radius: 4px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .btn-lg {
+    min-height: 60px;
+    padding: 0 28px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .btn-primary {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--brand-hover);
+  }
+  .btn-secondary {
+    border-color: var(--line);
+    background: var(--raised);
+    color: var(--content);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--content);
+  }
+  .btn-danger {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: var(--danger-soft);
+  }
+  .btn-danger-solid {
+    background: var(--danger);
+    color: var(--surface);
+  }
+  .btn-ghost {
+    border-color: currentColor;
+    color: var(--shell-content);
+  }
+  .btn-ghost:hover {
+    background: var(--shell-content);
+    color: var(--shell);
+  }
+
+  /* Bảng của học viên trên điện thoại: mỗi dòng thành một thẻ, tên cột lấy từ data-label. */
+  @media (max-width: 639px) {
+    .table-cards {
+      min-width: 0;
+    }
+    .table-cards thead {
+      display: none;
+    }
+    .table-cards tr,
+    .table-cards tbody {
+      display: block;
+    }
+    .table-cards tr {
+      padding-block: 8px;
+    }
+    .table-cards td[data-label] {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 5px 16px;
+      text-align: right;
+    }
+    .table-cards td[data-label]::before {
+      content: attr(data-label);
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .table-cards td:not([data-label]) {
+      display: block;
+    }
+  }
+
+  .icon-btn {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 4px;
+    color: var(--muted);
+  }
+  .icon-btn:hover {
+    background: var(--raised);
+    color: var(--content);
+  }
+
+  /* ---- Ô nhập ---- */
+  .field {
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1.5px solid var(--muted);
+    border-radius: 4px;
+    background: var(--raised);
+    color: var(--content);
+    font-size: 15px;
+  }
+  .field:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 0;
+    border-color: var(--focus);
+  }
+  .field[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  .field:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .field-sm {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 14px;
+  }
+  .field-lg {
+    min-height: 52px;
+  }
+
+  .page-title {
+    font-family: var(--font-display);
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+
+  .home-section {
+    padding: clamp(64px, 9vw, 120px) clamp(16px, 4vw, 64px);
+  }
+  .home-heading {
+    font-family: var(--font-display);
+    font-size: clamp(40px, 5.6vw, 76px);
+    font-weight: 900;
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+  }
+
+  .text-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    color: var(--brand-ink);
+    font-weight: 600;
+  }
+  .text-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+/* ==========================================================================
+   Giáng sinh: dây đèn (hai lớp ảnh SVG, lớp sáng mờ dần rồi sáng lại)
+   ========================================================================== */
+.christmas-lights {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  height: 52px;
+  pointer-events: none;
+  background: var(--lights-wire) 0 0 / 288px 52px repeat-x;
+}
+.christmas-lights::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--lights-bulb) 0 0 / 288px 52px repeat-x;
+  animation: christmas-lights 5s ease-in-out infinite alternate;
+}
+@keyframes christmas-lights {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.35;
+  }
+}
+
+/* ==========================================================================
+   Hộp thoại (<Modal>, modal thanh toán)
+   ========================================================================== */
+.modal {
+  margin: auto;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--content);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.modal::backdrop {
+  background: rgb(6 10 9 / 0.72);
+}
+.modal[open] {
+  animation: modal-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes modal-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
   }
 }

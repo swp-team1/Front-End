@@ -1,11 +1,17 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  PaymentMethod,
+  PaymentStatus,
+  SubscriptionStatus,
+  UserRole,
+} from '@/shared/constants/enums';
 import { paymentCheckoutPath, paymentSubscriptionCheckoutPath } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { cn } from '@/shared/utils/cn';
 import { formatCurrencyVND, formatDateTimeVN, formatLocalDate } from '@/shared/utils/format';
 import { StatusBadge } from '@/shared/components/StatusBadge';
+import { PageHeader } from '@/shared/components/PageHeader';
 import {
   useMyInvoices,
   useMyRealPayments,
@@ -13,10 +19,14 @@ import {
   usePaymentInvoice,
   useRealPaymentDetail,
 } from '@/features/payments/hooks/usePayments';
-import { SUBSCRIPTION_STATUS_META } from '@/features/payments/paymentStatus';
+import {
+  getReconciliationGuidance,
+  SUBSCRIPTION_STATUS_META,
+} from '@/features/payments/paymentStatus';
 import {
   detectOnlineGateway,
   findBlockingFailedOnlinePayment,
+  findReconciliationPayment,
   getRealPaymentMethodLabel,
 } from '@/features/payments/payosCheckout';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
@@ -30,6 +40,7 @@ import type { SubscriptionResponseDto } from '@/features/payments/types';
  * /invoices/me, /invoices/payments/{paymentId}.
  */
 export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
+  const location = useLocation();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -60,6 +71,15 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
               p.method === PaymentMethod.ONLINE,
           )
         : undefined,
+    [payments, pendingSubscription],
+  );
+  const pendingSubReconciliation = useMemo(
+    () =>
+      pendingSubscription
+        ? findReconciliationPayment(
+            payments.filter((p) => p.subscriptionId === pendingSubscription.id),
+          )
+        : null,
     [payments, pendingSubscription],
   );
   const pendingSubBlockingFailedOnline = useMemo(
@@ -97,12 +117,10 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Thanh toán của tôi</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Lịch sử thanh toán, thông tin gói đăng ký và hóa đơn của bạn.
-        </p>
-      </div>
+      <PageHeader
+        title="Thanh toán của tôi"
+        description="Lịch sử thanh toán, thông tin gói đăng ký và hóa đơn của bạn."
+      />
 
       {subscriptionsQuery.error && (
         <ErrorWithRetry
@@ -116,61 +134,75 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
       {pendingSubscription && (
         <section
           aria-label="Gói đăng ký chờ thanh toán"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warn/40 bg-warn-soft px-4 py-3"
         >
           <div className="space-y-0.5 text-sm">
-            <p className="font-semibold text-amber-950">
+            <p className="font-semibold text-warn">
               Gói đang chờ thanh toán: {pendingSubscription.membershipPackageName}
             </p>
-            <p className="text-xs text-amber-900 tabular-nums">
+            <p className="text-xs text-warn tabular-nums">
               Mã đăng ký #{pendingSubscription.id} · {formatCurrencyVND(pendingSubscription.price)}{' '}
               · {formatLocalDate(pendingSubscription.startDate)} –{' '}
               {formatLocalDate(pendingSubscription.endDate)}
             </p>
           </div>
           {paymentsQuery.isPending ? (
-            <span className="rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs text-amber-900">
+            <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs text-warn">
               Đang kiểm tra giao dịch…
             </span>
           ) : paymentsQuery.error ? (
-            <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
+            <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
               Cần tải lại lịch sử giao dịch trước khi tạo PayOS
             </span>
           ) : pendingSubOnlinePayment &&
             detectOnlineGateway(pendingSubOnlinePayment) === 'VNPAY' ? (
-            <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
+            <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
               Đang chờ qua VNPAY (chưa hỗ trợ Phase 2)
             </span>
           ) : pendingSubOnlinePayment &&
             detectOnlineGateway(pendingSubOnlinePayment) === 'PAYOS' ? (
             <Link
               to={paymentCheckoutPath(pendingSubOnlinePayment.id)}
-              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              state={{ background: location }}
+              className="btn btn-primary btn-sm shrink-0 whitespace-nowrap"
             >
               Tiếp tục thanh toán
             </Link>
           ) : pendingSubOnlinePayment ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
+              <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
                 Giao dịch #{pendingSubOnlinePayment.id} chưa xác định cổng thanh toán
               </span>
               <button
                 type="button"
                 onClick={() => selectPayment(pendingSubOnlinePayment.id)}
-                className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                className="btn btn-secondary btn-sm"
               >
                 Xem giao dịch #{pendingSubOnlinePayment.id}
               </button>
             </div>
+          ) : pendingSubReconciliation ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
+                Cần đối soát giao dịch #{pendingSubReconciliation.id} — không thanh toán lại
+              </span>
+              <button
+                type="button"
+                onClick={() => selectPayment(pendingSubReconciliation.id)}
+                className="btn btn-secondary btn-sm"
+              >
+                Xem giao dịch #{pendingSubReconciliation.id}
+              </button>
+            </div>
           ) : pendingSubBlockingFailedOnline ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900">
+              <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
                 Tạm khóa tạo PayOS mới — cần đối soát giao dịch #{pendingSubBlockingFailedOnline.id}
               </span>
               <button
                 type="button"
                 onClick={() => selectPayment(pendingSubBlockingFailedOnline.id)}
-                className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                className="btn btn-secondary btn-sm"
               >
                 Xem giao dịch #{pendingSubBlockingFailedOnline.id}
               </button>
@@ -178,8 +210,8 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
           ) : (
             <Link
               to={paymentSubscriptionCheckoutPath(pendingSubscription.id)}
-              state={{ from: 'payments', subscription: pendingSubscription }}
-              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              state={{ from: 'payments', subscription: pendingSubscription, background: location }}
+              className="btn btn-primary btn-sm shrink-0 whitespace-nowrap"
             >
               Thanh toán qua PayOS
             </Link>
@@ -199,18 +231,16 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
             onRetry={() => void paymentsQuery.refetch()}
           />
         ) : (
-          <section className="h-fit overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-              <h2 className="font-semibold text-slate-900">Lịch sử thanh toán</h2>
+          <section className="h-fit overflow-hidden rounded-lg border border-line bg-surface">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <h2 className="font-semibold text-content">Lịch sử thanh toán</h2>
               {!paymentsQuery.isPending && (
-                <span className="text-sm text-slate-600 tabular-nums">
-                  {payments.length} giao dịch
-                </span>
+                <span className="text-sm text-muted tabular-nums">{payments.length} giao dịch</span>
               )}
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[620px] text-left text-sm">
-                <thead className="bg-slate-50 text-xs text-slate-600">
+              <table className="table-cards w-full text-left text-sm sm:min-w-[620px]">
+                <thead className="bg-raised text-xs text-muted">
                   <tr>
                     <th scope="col" className="whitespace-nowrap px-3 py-2 font-medium">
                       Mã
@@ -232,10 +262,10 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {paymentsQuery.isPending && (
                     <tr>
-                      <td colSpan={6} className="px-4 py-6 text-center text-slate-600">
+                      <td colSpan={6} className="px-4 py-6 text-center text-muted">
                         <span role="status" aria-live="polite">
                           Đang tải lịch sử thanh toán…
                         </span>
@@ -244,7 +274,7 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
                   )}
                   {!paymentsQuery.isPending && payments.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-4 py-6 text-center text-slate-600">
+                      <td colSpan={6} className="px-4 py-6 text-center text-muted">
                         Bạn chưa có thanh toán nào.
                       </td>
                     </tr>
@@ -253,34 +283,46 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
                     <tr
                       key={payment.id}
                       className={cn(
-                        'hover:bg-slate-50',
-                        selectedPaymentId === payment.id && 'bg-emerald-50/60',
+                        'hover:bg-raised',
+                        selectedPaymentId === payment.id && 'bg-brand/12',
                       )}
                     >
-                      <td className="whitespace-nowrap px-3 py-3 font-medium tabular-nums">
+                      <td
+                        data-label="Mã"
+                        className="whitespace-nowrap px-3 py-3 font-medium tabular-nums"
+                      >
                         <button
                           type="button"
                           onClick={() => selectPayment(payment.id)}
                           aria-label={`Xem giao dịch #${payment.id}`}
                           aria-pressed={selectedPaymentId === payment.id}
-                          className="rounded text-emerald-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                          className="rounded text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
                           #{payment.id}
                         </button>
                       </td>
-                      <td className="min-w-[140px] px-3 py-3 text-slate-900">
+                      <td data-label="Gói" className="min-w-[140px] px-3 py-3 text-content">
                         {resolvePackageLabel(payment.subscriptionId)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-right text-slate-900 tabular-nums">
+                      <td
+                        data-label="Số tiền"
+                        className="whitespace-nowrap px-3 py-3 text-right text-content tabular-nums"
+                      >
                         {formatCurrencyVND(payment.amount)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-slate-700">
+                      <td
+                        data-label="Phương thức"
+                        className="whitespace-nowrap px-3 py-3 text-content"
+                      >
                         {getRealPaymentMethodLabel(payment)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3">
+                      <td data-label="Trạng thái" className="whitespace-nowrap px-3 py-3">
                         <PaymentStatusBadge payment={payment} />
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-slate-600 tabular-nums">
+                      <td
+                        data-label="Thời gian"
+                        className="whitespace-nowrap px-3 py-3 text-muted tabular-nums"
+                      >
                         {formatDateTimeVN(payment.createdAt)}
                       </td>
                     </tr>
@@ -301,11 +343,11 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
         )}
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-          <h2 className="font-semibold text-slate-900">Hóa đơn của tôi</h2>
+      <section className="overflow-hidden rounded-lg border border-line bg-surface">
+        <div className="flex items-center justify-between border-b border-line px-4 py-3">
+          <h2 className="font-semibold text-content">Hóa đơn của tôi</h2>
           {!invoicesQuery.isPending && !invoicesQuery.error && (
-            <span className="text-sm text-slate-600 tabular-nums">{invoices.length} hóa đơn</span>
+            <span className="text-sm text-muted tabular-nums">{invoices.length} hóa đơn</span>
           )}
         </div>
 
@@ -318,8 +360,8 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-600">
+            <table className="table-cards w-full text-left text-sm sm:min-w-[640px]">
+              <thead className="bg-raised text-xs text-muted">
                 <tr>
                   <th scope="col" className="whitespace-nowrap px-3 py-2 font-medium">
                     Số hóa đơn
@@ -338,10 +380,10 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {invoicesQuery.isPending && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-slate-600">
+                    <td colSpan={5} className="px-4 py-6 text-center text-muted">
                       <span role="status" aria-live="polite">
                         Đang tải hóa đơn…
                       </span>
@@ -350,34 +392,43 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
                 )}
                 {!invoicesQuery.isPending && invoices.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-slate-600">
+                    <td colSpan={5} className="px-4 py-6 text-center text-muted">
                       Bạn chưa có hóa đơn nào.
                     </td>
                   </tr>
                 )}
                 {invoices.map((invoice) => (
-                  <tr key={invoice.id} className="hover:bg-slate-50">
-                    <td className="whitespace-nowrap px-3 py-3 font-medium text-slate-900 tabular-nums">
+                  <tr key={invoice.id} className="hover:bg-raised">
+                    <td
+                      data-label="Số hóa đơn"
+                      className="whitespace-nowrap px-3 py-3 font-medium text-content tabular-nums"
+                    >
                       {invoice.invoiceNumber}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                    <td data-label="Giao dịch" className="whitespace-nowrap px-3 py-3 tabular-nums">
                       <button
                         type="button"
                         onClick={() => selectPayment(invoice.paymentId)}
                         aria-pressed={selectedPaymentId === invoice.paymentId}
                         aria-label={`Xem giao dịch #${invoice.paymentId} từ hóa đơn ${invoice.invoiceNumber}`}
-                        className="rounded text-emerald-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                        className="rounded text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       >
                         #{invoice.paymentId}
                       </button>
                     </td>
-                    <td className="min-w-[150px] px-3 py-3 text-slate-700">
+                    <td data-label="Gói" className="min-w-[150px] px-3 py-3 text-content">
                       {resolvePackageLabel(invoice.subscriptionId)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right text-slate-900 tabular-nums">
+                    <td
+                      data-label="Tổng tiền"
+                      className="whitespace-nowrap px-3 py-3 text-right text-content tabular-nums"
+                    >
                       {formatCurrencyVND(invoice.totalAmount)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-slate-600 tabular-nums">
+                    <td
+                      data-label="Ngày phát hành"
+                      className="whitespace-nowrap px-3 py-3 text-muted tabular-nums"
+                    >
                       {formatDateTimeVN(invoice.issuedAt)}
                     </td>
                   </tr>
@@ -402,6 +453,7 @@ function MemberPaymentDetailPanel({
   subscriptionsById: Map<number, SubscriptionResponseDto>;
   headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
+  const location = useLocation();
   const detailQuery = useRealPaymentDetail(memberId, paymentId);
   const detailError = detailQuery.error;
   const detail = detailError ? undefined : detailQuery.data;
@@ -415,17 +467,15 @@ function MemberPaymentDetailPanel({
   return (
     <aside
       aria-label="Chi tiết giao dịch"
-      className="h-fit space-y-4 rounded-xl border border-slate-200 bg-white p-4"
+      className="h-fit space-y-4 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
-            Chi tiết giao dịch
-          </p>
+          <p className="text-xs font-semibold text-muted">Chi tiết giao dịch</p>
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className="mt-1 rounded text-lg font-semibold text-slate-900 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            className="mt-1 rounded text-lg font-semibold text-content tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             #{paymentId}
           </h2>
@@ -434,7 +484,7 @@ function MemberPaymentDetailPanel({
       </div>
 
       {detailQuery.isPending && (
-        <p role="status" aria-live="polite" className="text-sm text-slate-600">
+        <p role="status" aria-live="polite" className="text-sm text-muted">
           Đang tải chi tiết giao dịch…
         </p>
       )}
@@ -455,7 +505,7 @@ function MemberPaymentDetailPanel({
 
       {detail && (
         <>
-          <dl className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm tabular-nums">
+          <dl className="space-y-2 rounded-md bg-raised p-3 text-sm tabular-nums">
             <DetailRow label="Mã đăng ký" value={`#${detail.subscriptionId}`} />
             <DetailRow label="Số tiền" value={formatCurrencyVND(detail.amount)} />
             <DetailRow label="Phương thức" value={getRealPaymentMethodLabel(detail)} />
@@ -474,27 +524,53 @@ function MemberPaymentDetailPanel({
             {detail.failureReason && <DetailRow label="Lý do" value={detail.failureReason} />}
           </dl>
 
+          {detail.status === PaymentStatus.RECONCILIATION_REQUIRED && (
+            <div
+              role="alert"
+              className="space-y-1 rounded-md border border-warn/40 bg-warn-soft p-3 text-xs text-warn"
+            >
+              <p className="font-semibold">{getReconciliationGuidance(UserRole.MEMBER).title}</p>
+              <p className="leading-relaxed text-warn">
+                {getReconciliationGuidance(UserRole.MEMBER).body}
+              </p>
+            </div>
+          )}
+
+          {detail.status === PaymentStatus.FAILED &&
+            detail.method === PaymentMethod.ONLINE &&
+            detail.canRetryOnline === true &&
+            linkedSubscription?.status === SubscriptionStatus.PENDING_PAYMENT && (
+              <Link
+                to={paymentSubscriptionCheckoutPath(detail.subscriptionId)}
+                state={{ from: 'payments', subscription: linkedSubscription, background: location }}
+                className="btn btn-primary w-full whitespace-nowrap"
+              >
+                Tạo link thanh toán PayOS mới
+              </Link>
+            )}
+
           {detail.status === PaymentStatus.PENDING &&
             (detail.method === PaymentMethod.ONLINE ? (
               detectOnlineGateway(detail) === 'VNPAY' ? (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <p className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn">
                   Giao dịch đang chờ qua VNPAY. Hiện tại chỉ hỗ trợ tiếp tục thanh toán qua PayOS.
                 </p>
               ) : detectOnlineGateway(detail) === 'PAYOS' ? (
                 <Link
                   to={paymentCheckoutPath(detail.id)}
-                  className="inline-flex w-full items-center justify-center rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                  state={{ background: location }}
+                  className="btn btn-primary w-full whitespace-nowrap"
                 >
                   Tiếp tục thanh toán
                 </Link>
               ) : (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <p className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn">
                   Chưa xác định được cổng thanh toán cho giao dịch #{detail.id}. Vui lòng kiểm tra
                   trạng thái hoặc liên hệ quầy lễ tân.
                 </p>
               )
             ) : (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn">
                 Giao dịch đang chờ xác nhận từ hệ thống.
               </p>
             ))}
@@ -502,16 +578,14 @@ function MemberPaymentDetailPanel({
           {linkedSubscription && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
-                  Thông tin gói đăng ký
-                </h3>
+                <h3 className="text-xs font-semibold text-muted">Thông tin gói đăng ký</h3>
                 <StatusBadge
                   label={SUBSCRIPTION_STATUS_META[linkedSubscription.status].label}
                   tone={SUBSCRIPTION_STATUS_META[linkedSubscription.status].tone}
                   className="whitespace-nowrap"
                 />
               </div>
-              <dl className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm tabular-nums">
+              <dl className="space-y-2 rounded-md border border-line p-3 text-sm tabular-nums">
                 <DetailRow label="Gói tập" value={linkedSubscription.membershipPackageName} />
                 <DetailRow label="Giá chốt" value={formatCurrencyVND(linkedSubscription.price)} />
                 <DetailRow
@@ -532,16 +606,14 @@ function MemberPaymentDetailPanel({
 
           {shouldFetchInvoice && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
-                Hóa đơn
-              </h3>
+              <h3 className="text-xs font-semibold text-muted">Hóa đơn</h3>
               {invoiceQuery.isPending && (
-                <p role="status" aria-live="polite" className="text-sm text-slate-600">
+                <p role="status" aria-live="polite" className="text-sm text-muted">
                   Đang tải hóa đơn…
                 </p>
               )}
               {isInvoiceNotFound && (
-                <p className="text-sm text-slate-600">Chưa có hóa đơn cho giao dịch này.</p>
+                <p className="text-sm text-muted">Chưa có hóa đơn cho giao dịch này.</p>
               )}
               {invoiceQuery.error && !isInvoiceNotFound && (
                 <ErrorWithRetry
@@ -551,7 +623,7 @@ function MemberPaymentDetailPanel({
               )}
               {invoice && (
                 <>
-                  <dl className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm tabular-nums">
+                  <dl className="space-y-2 rounded-md border border-line p-3 text-sm tabular-nums">
                     <DetailRow label="Số hóa đơn" value={invoice.invoiceNumber} />
                     <DetailRow label="Tổng tiền" value={formatCurrencyVND(invoice.totalAmount)} />
                     <DetailRow label="Ngày phát hành" value={formatDateTimeVN(invoice.issuedAt)} />
@@ -575,11 +647,7 @@ function ErrorWithRetry({ error, onRetry }: { error: Error; onRetry: () => void 
   return (
     <div className="space-y-2">
       <PaymentErrorState error={error} />
-      <button
-        type="button"
-        onClick={onRetry}
-        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-      >
+      <button type="button" onClick={onRetry} className="btn btn-secondary btn-sm">
         Thử lại
       </button>
     </div>
@@ -589,8 +657,8 @@ function ErrorWithRetry({ error, onRetry }: { error: Error; onRetry: () => void 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="shrink-0 text-slate-600">{label}</dt>
-      <dd className="text-right text-slate-900">{value}</dd>
+      <dt className="shrink-0 text-muted">{label}</dt>
+      <dd className="text-right text-content">{value}</dd>
     </div>
   );
 }

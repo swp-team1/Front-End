@@ -93,16 +93,41 @@ export function buildPayosIdempotencyKey(
 }
 
 /**
- * Chặn tạo lượt PayOS mới nếu gói đăng ký đã có giao dịch ONLINE ở trạng thái FAILED.
+ * Tìm giao dịch đang ở trạng thái RECONCILIATION_REQUIRED cho gói đăng ký.
+ * Khi tồn tại giao dịch này, mọi hành động tạo PayOS mới hay thu tại quầy đều bị chặn tuyệt đối.
+ */
+export function findReconciliationPayment<
+  T extends Pick<MemberPaymentRecord, 'id' | 'status' | 'createdAt'>,
+>(paymentsForSubscription: readonly T[]): T | null {
+  const items = paymentsForSubscription.filter(
+    (p) => p.status === PaymentStatus.RECONCILIATION_REQUIRED,
+  );
+  if (items.length === 0) return null;
+  return items.reduce((latest, current) => {
+    const latestMs = Date.parse(latest.createdAt);
+    const currentMs = Date.parse(current.createdAt);
+    if (Number.isFinite(currentMs) && Number.isFinite(latestMs) && currentMs !== latestMs) {
+      return currentMs > latestMs ? current : latest;
+    }
+    return current.id > latest.id ? current : latest;
+  });
+}
+
+/**
+ * Chặn tạo lượt PayOS mới nếu gói đăng ký có giao dịch ONLINE FAILED mà BE chưa xác nhận
+ * `canRetryOnline === true` (bảo toàn an toàn ngược nếu payload cũ không có cờ này).
  *
- * BE 379f548 gửi expiresAt và thử đóng link PayOS, nhưng vẫn có thể ghi FAILED khi
- * không xác nhận được việc đóng trên cổng. DTO chưa thể xác minh lần thu trước đã kết thúc.
+ * BE 9dbbe9a / 2885b04 chỉ bật `canRetryOnline = true` khi giao dịch không cần đối soát
+ * và cổng thanh toán đã xác nhận đóng liên kết cũ (CANCELLED/EXPIRED).
  */
 export function findBlockingFailedOnlinePayment<
-  T extends Pick<MemberPaymentRecord, 'id' | 'method' | 'status' | 'createdAt'>,
+  T extends Pick<MemberPaymentRecord, 'id' | 'method' | 'status' | 'createdAt' | 'canRetryOnline'>,
 >(paymentsForSubscription: readonly T[]): T | null {
   const failedOnline = paymentsForSubscription.filter(
-    (p) => p.method === PaymentMethod.ONLINE && p.status === PaymentStatus.FAILED,
+    (p) =>
+      p.method === PaymentMethod.ONLINE &&
+      p.status === PaymentStatus.FAILED &&
+      p.canRetryOnline !== true,
   );
   if (failedOnline.length === 0) return null;
   return failedOnline.reduce((latest, current) => {
@@ -113,6 +138,58 @@ export function findBlockingFailedOnlinePayment<
     }
     return current.id > latest.id ? current : latest;
   });
+}
+
+/**
+ * Đánh giá xem gói PENDING_PAYMENT có đủ điều kiện thu tại quầy hay bị chặn bởi
+ * giao dịch online đang chờ / cần đối soát / chưa có cờ `canPayOffline = true` từ BE.
+ */
+export function evaluateOfflinePaymentEligibility(
+  paymentsForSubscription: readonly Pick<
+    MemberPaymentRecord,
+    'id' | 'method' | 'status' | 'createdAt' | 'canPayOffline' | 'failureReason'
+  >[],
+):
+  | { allowed: true }
+  | {
+      allowed: false;
+      reason: 'RECONCILIATION_REQUIRED' | 'PENDING_PAYMENT' | 'ONLINE_RETRY_BLOCKED';
+      paymentId: number;
+      detail: string | null;
+    } {
+  const reconciliation = findReconciliationPayment(paymentsForSubscription);
+  if (reconciliation) {
+    return {
+      allowed: false,
+      reason: 'RECONCILIATION_REQUIRED',
+      paymentId: reconciliation.id,
+      detail: reconciliation.failureReason,
+    };
+  }
+  const pending = paymentsForSubscription.find((p) => p.status === PaymentStatus.PENDING);
+  if (pending) {
+    return {
+      allowed: false,
+      reason: 'PENDING_PAYMENT',
+      paymentId: pending.id,
+      detail: pending.failureReason,
+    };
+  }
+  const blockingFailedOnline = paymentsForSubscription.find(
+    (p) =>
+      p.method === PaymentMethod.ONLINE &&
+      p.status === PaymentStatus.FAILED &&
+      p.canPayOffline === false,
+  );
+  if (blockingFailedOnline) {
+    return {
+      allowed: false,
+      reason: 'ONLINE_RETRY_BLOCKED',
+      paymentId: blockingFailedOnline.id,
+      detail: blockingFailedOnline.failureReason,
+    };
+  }
+  return { allowed: true };
 }
 
 export function parseExpiresAtMs(expiresAt: string | null | undefined): number | null {

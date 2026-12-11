@@ -1,17 +1,46 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="light" data-holiday="none">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SportCore — Sports Center Management System</title>
+    <title>SportCore</title>
+    <script>
+      // Chạy trước khi vẽ để trang không nháy màu. Luật này phải khớp src/shared/theme/themeStore.ts:
+      // trang công khai luôn tối (có thể có Giáng sinh), khu vực sau đăng nhập theo Sáng/Tối/Hệ thống.
+      (function () {
+        var read = function (key) {
+          try {
+            return localStorage.getItem(key);
+          } catch (e) {
+            return null;
+          }
+        };
+        var root = document.documentElement;
+        var path = location.pathname.replace(/\/+$/, '') || '/';
+        var isPublic =
+          ['/', '/login', '/register', '/forgot-password', '/reset-password'].indexOf(path) >= 0;
+        var mode = read('sportcore_theme_mode');
+        var holiday = read('sportcore_christmas_theme');
+        if (holiday !== 'on' && holiday !== 'off') {
+          holiday = new Date().getMonth() === 11 ? 'on' : 'off';
+        }
+        var dark =
+          isPublic ||
+          mode === 'dark' ||
+          (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        root.dataset.theme = dark ? 'dark' : 'light';
+        root.dataset.holiday = isPublic && holiday === 'on' ? 'christmas' : 'none';
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
