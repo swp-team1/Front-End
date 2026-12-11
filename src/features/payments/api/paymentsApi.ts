@@ -143,11 +143,18 @@ export const paymentsApi = {
     signal: AbortSignal,
   ): Promise<MemberPaymentRecord[]> {
     if (USE_MOCK_API) return [];
-    const { data } = await httpClient.get<ApiResponse<PaginatedData<PaymentResponseDto>>>(
-      '/api/v1/payments',
-      { params: { memberId, page: 0, size: 50 }, signal },
-    );
-    return unwrapApiResponse(data).items.map(mapPaymentResponseDto);
+    const records: MemberPaymentRecord[] = [];
+    let page = 0;
+    for (;;) {
+      const { data } = await httpClient.get<ApiResponse<PaginatedData<PaymentResponseDto>>>(
+        '/api/v1/payments',
+        { params: { memberId, page, size: 50 }, signal },
+      );
+      const result = unwrapApiResponse(data);
+      records.push(...result.items.map(mapPaymentResponseDto));
+      if (result.last || page + 1 >= result.totalPages) return records;
+      page += 1;
+    }
   },
 
   async recordCounterPayment(input: CounterPaymentInput): Promise<MemberPaymentRecord> {

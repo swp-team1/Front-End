@@ -3,9 +3,9 @@ import { AccountStatus, UserRole } from '@/shared/constants/enums';
 import { ApiClientError, type ApiResponse, type PaginatedData } from '@/shared/types/api';
 import {
   bookingRealWrites,
+  CANCEL_BOOKING_LOCKED,
   canCancelBooking,
   CREATE_BOOKING_LOCKED,
-  STAFF_CANCELLATION_LOCKED,
 } from '@/features/booking/bookingRules';
 import type {
   BookingMember,
@@ -96,7 +96,6 @@ export const bookingApi = {
     payload: CreateBookingRequest,
   ): Promise<BookingRecord> {
     assertMemberScope(viewer, member.id);
-    // BR06 requires an atomic overlap check at the server. BE 379f548 only checks the same session.
     if (USE_MOCK_API)
       return unwrapApiResponse(
         await (await import('@/mocks/bookingMock')).mockCreateBooking(member, payload),
@@ -120,10 +119,6 @@ export const bookingApi = {
     if (booking.memberId !== memberId) throw new ApiClientError(404, 'Không tìm thấy chỗ đã đặt.');
     if (!canCancelBooking(booking))
       throw new ApiClientError(409, 'Chỉ hủy chỗ khi còn ít nhất 12 giờ trước buổi học.');
-    const isStaff = viewer.role === UserRole.RECEPTIONIST;
-    if (!USE_MOCK_API && isStaff && !bookingRealWrites.staffCancel) {
-      throw new ApiClientError(503, STAFF_CANCELLATION_LOCKED);
-    }
     const cancellationReason = reason.trim() || undefined;
     if (cancellationReason && cancellationReason.length > 500)
       throw new ApiClientError(400, 'Lý do hủy tối đa 500 ký tự.');
@@ -135,6 +130,8 @@ export const bookingApi = {
           cancellationReason,
         ),
       );
+    if (!bookingRealWrites.cancel) throw new ApiClientError(503, CANCEL_BOOKING_LOCKED);
+    const isStaff = viewer.role === UserRole.RECEPTIONIST;
     const action = isStaff ? '/staff-cancel' : '/cancel';
     const { data } = await httpClient.post<ApiResponse<BookingRecord>>(
       bookingsPath + '/' + booking.id + action,

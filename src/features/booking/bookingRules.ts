@@ -1,14 +1,37 @@
 import { BookingStatus, ClassSessionStatus, SubscriptionStatus } from '@/shared/constants/enums';
-import { toDateKeyVN } from '@/shared/utils/format';
+import { formatLocalDate, toDateKeyVN } from '@/shared/utils/format';
 import type { BookingRecord, BookingSession, BookingSubscription } from '@/features/booking/types';
 
 const DAY_MS = 86_400_000;
 export const CANCELLATION_WINDOW_MS = 12 * 60 * 60 * 1000;
 export const CREATE_BOOKING_LOCKED =
-  'Tạm khóa đặt chỗ trên hệ thống thật vì máy chủ chưa chặn đặt hai buổi trùng giờ.';
-export const STAFF_CANCELLATION_LOCKED =
-  'Tạm khóa xác nhận hủy hộ vì máy chủ chưa áp dụng hạn 12 giờ cho Lễ tân.';
-export const bookingRealWrites = { create: false, staffCancel: false } as const;
+  'Tạm dừng đặt chỗ mới cho đến khi máy chủ tự chọn gói tập hết hạn sớm nhất.';
+export const CANCEL_BOOKING_LOCKED =
+  'Tạm dừng hủy chỗ trong khi máy chủ hoàn thiện kiểm tra để mỗi chỗ chỉ được hoàn buổi một lần.';
+// Reopen writes once the server enforces BR26 for creation and BR25 for concurrent cancellations.
+export const bookingRealWrites = { create: false, cancel: false } as const;
+
+/** Câu từ chối của BookingService (BE) → câu hiện cho người dùng. */
+export const BOOKING_ERRORS: Record<string, string> = {
+  'Subscription is not active': 'Gói tập này chưa kích hoạt hoặc đã hết hiệu lực.',
+  'Class session is not available for booking': 'Buổi học không còn mở đặt chỗ.',
+  'Class or room is not active': 'Lớp hoặc phòng tập đã ngừng hoạt động.',
+  'Class session has already started': 'Buổi học đã bắt đầu.',
+  'Subscription is not valid on the class session date':
+    'Gói tập không còn hiệu lực vào ngày diễn ra buổi học.',
+  'Member already has an active booking for this session': 'Hội viên đã đặt buổi này.',
+  'Member already has a booking that overlaps this session':
+    'Buổi học trùng giờ với một chỗ đã đặt.',
+  'Class session is full': 'Buổi học vừa hết chỗ.',
+  'Subscription has no remaining sessions': 'Gói tập đã hết số buổi.',
+  'Booking is already cancelled': 'Chỗ này đã được hủy trước đó.',
+  'Booking changed concurrently; retry cancellation':
+    'Chỗ đã đặt vừa thay đổi. Kiểm tra lại rồi thử hủy lần nữa.',
+  'Cannot cancel booking after the class session has started':
+    'Buổi học đã bắt đầu nên không hủy được nữa.',
+  'Booking cancellation window (12h before session) has passed':
+    'Chỉ hủy chỗ khi còn ít nhất 12 giờ trước buổi học.',
+};
 
 export function validDateKey(value: string | null): value is string {
   if (value === null || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -38,6 +61,40 @@ export function eligibleSubscription(subscription: BookingSubscription, session:
     session.sessionDate <= subscription.endDate &&
     (subscription.remainingSessions === null || subscription.remainingSessions > 0)
   );
+}
+
+/**
+ * BR26: nhiều gói cùng dùng được thì chọn gói hết hạn sớm nhất.
+ * BE không tự chọn (request bắt buộc có subscriptionId) nên FE chọn rồi gửi lên.
+ */
+export function pickSubscription(
+  subscriptions: BookingSubscription[],
+  session: BookingSession,
+): BookingSubscription | undefined {
+  return subscriptions
+    .filter((subscription) => eligibleSubscription(subscription, session))
+    .sort((a, b) => a.endDate.localeCompare(b.endDate) || a.id - b.id)[0];
+}
+
+/** Giải thích vì sao không có gói nào dùng được cho buổi đang chọn. */
+export function missingSubscriptionReason(
+  subscriptions: BookingSubscription[],
+  session: BookingSession,
+): string {
+  const covers = subscriptions.filter(
+    (item) => item.startDate <= session.sessionDate && session.sessionDate <= item.endDate,
+  );
+  if (covers.some((item) => item.status === SubscriptionStatus.ACTIVE)) {
+    return 'Gói đang dùng đã hết số buổi. Gia hạn gói để đặt tiếp.';
+  }
+  const renewal = covers.find((item) => item.status === SubscriptionStatus.SCHEDULED);
+  if (renewal) {
+    return `${renewal.membershipPackageName} bắt đầu từ ${formatLocalDate(renewal.startDate)}. Từ ngày đó mới đặt được buổi này.`;
+  }
+  if (covers.some((item) => item.status === SubscriptionStatus.PENDING_PAYMENT)) {
+    return 'Gói tập đang chờ thanh toán. Thanh toán xong mới đặt được buổi này.';
+  }
+  return 'Không có gói tập còn hiệu lực vào ngày diễn ra buổi học.';
 }
 
 export function bookingIssue(

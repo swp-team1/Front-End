@@ -9,6 +9,8 @@ import {
   bookingIssue,
   canCancelBooking,
   eligibleSubscription,
+  missingSubscriptionReason,
+  pickSubscription,
   sessionTimeVN,
 } from '@/features/booking/bookingRules';
 import type { BookingRecord, BookingSession, BookingSubscription } from '@/features/booking/types';
@@ -72,6 +74,29 @@ it('kiểm tra ngày hiệu lực, trạng thái gói, hết lượt và gói kh
     eligibleSubscription({ ...subscription, status: SubscriptionStatus.SCHEDULED }, session),
   ).toBe(false);
   expect(eligibleSubscription({ ...subscription, endDate: '2026-12-10' }, session)).toBe(false);
+});
+
+it('BR26 chọn gói hết hạn sớm nhất trong các gói còn hiệu lực và còn buổi', () => {
+  const late = { ...subscription, id: 1, endDate: '2027-03-01', remainingSessions: null };
+  const soon = { ...subscription, id: 2, endDate: '2026-12-20', remainingSessions: 3 };
+  const soonest = { ...subscription, id: 3, endDate: '2026-12-15', remainingSessions: 0 };
+  expect(pickSubscription([late, soon, soonest], session)?.id).toBe(2);
+  expect(pickSubscription([soonest], session)).toBeUndefined();
+});
+
+it('nói rõ vì sao không có gói dùng được', () => {
+  const renewal = { ...subscription, status: SubscriptionStatus.SCHEDULED };
+  expect(missingSubscriptionReason([{ ...subscription, remainingSessions: 0 }], session)).toMatch(
+    /hết số buổi/,
+  );
+  expect(missingSubscriptionReason([renewal], session)).toMatch(/bắt đầu từ 11\/12\/2026/);
+  expect(
+    missingSubscriptionReason(
+      [{ ...subscription, status: SubscriptionStatus.PENDING_PAYMENT }],
+      session,
+    ),
+  ).toMatch(/chờ thanh toán/);
+  expect(missingSubscriptionReason([], session)).toMatch(/Không có gói tập/);
 });
 
 it('phân biệt trùng buổi, chồng giờ, giáp mép và chỗ đã hủy', () => {

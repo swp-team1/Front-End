@@ -50,7 +50,10 @@ export function CounterPaymentPanel({
       ? (memberPayments.data ?? []).filter((item) => item.subscriptionId === selected.id)
       : [];
   const offlineEligibility = evaluateOfflinePaymentEligibility(selectedSubPayments);
-  const isBlockedByOnlinePayment = !USE_MOCK_API && !offlineEligibility.allowed;
+  // Chưa đọc được giao dịch của hội viên thì chưa biết có link PayOS đang mở hay không: khóa thu tiền.
+  const isBlockedByOnlinePayment =
+    !USE_MOCK_API &&
+    (!memberPayments.isSuccess || memberPayments.isFetching || !offlineEligibility.allowed);
   const result = payment.data;
 
   useEffect(() => {
@@ -105,18 +108,17 @@ export function CounterPaymentPanel({
           'Gói đã thay đổi. Kiểm tra danh sách giao dịch trước khi thu tiền.',
         );
       }
-      if (!USE_MOCK_API && latestPayments?.data) {
+      if (!USE_MOCK_API) {
+        if (!latestPayments?.isSuccess || !latestPayments.data) {
+          setError(
+            new Error('Chưa xác minh được danh sách giao dịch. Tải lại trước khi thu tiền.'),
+          );
+          return;
+        }
         const freshCheck = evaluateOfflinePaymentEligibility(
           latestPayments.data.filter((item) => item.subscriptionId === current.id),
         );
-        if (!freshCheck.allowed) {
-          throw new ApiClientError(
-            409,
-            freshCheck.reason === 'RECONCILIATION_REQUIRED'
-              ? `Giao dịch #${freshCheck.paymentId} đang ở trạng thái Cần đối soát. Không được thu tại quầy.`
-              : `Giao dịch #${freshCheck.paymentId} đang xử lý trực tuyến hoặc chưa được phép thu tại quầy.`,
-          );
-        }
+        if (!freshCheck.allowed) return;
       }
       await payment.mutateAsync({
         viewerId,
@@ -212,6 +214,22 @@ export function CounterPaymentPanel({
       )}
       {member.error && <PaymentErrorState error={member.error} />}
       {subscriptions.error && <PaymentErrorState error={subscriptions.error} />}
+      {memberPayments.error && (
+        <div className="space-y-2">
+          <PaymentErrorState error={memberPayments.error} />
+          <button
+            type="button"
+            disabled={busy || memberPayments.isFetching}
+            onClick={() => {
+              setError(null);
+              void memberPayments.refetch();
+            }}
+            className={button}
+          >
+            Tải lại giao dịch hội viên
+          </button>
+        </div>
+      )}
       {member.data && (
         <form
           aria-label="Ghi nhận tại quầy"
@@ -301,6 +319,10 @@ export function CounterPaymentPanel({
                             {getReconciliationGuidance(UserRole.RECEPTIONIST).body}
                           </p>
                         </>
+                      ) : offlineEligibility.reason === 'ALREADY_PAID' ? (
+                        <p className="font-semibold">
+                          Gói đã có giao dịch thành công (#{offlineEligibility.paymentId})
+                        </p>
                       ) : offlineEligibility.reason === 'PENDING_PAYMENT' ? (
                         <>
                           <p className="font-semibold">
@@ -318,8 +340,8 @@ export function CounterPaymentPanel({
                             {offlineEligibility.paymentId}
                           </p>
                           <p className="leading-relaxed text-warn">
-                            Hệ thống chưa xác nhận liên kết trực tuyến đã đóng hoàn toàn
-                            (canPayOffline = false). Báo Quản lý đối soát trước khi thu tiền.
+                            Hệ thống chưa xác nhận liên kết trực tuyến đã đóng hoàn toàn. Báo Quản
+                            lý đối soát trước khi thu tiền.
                           </p>
                         </>
                       )}

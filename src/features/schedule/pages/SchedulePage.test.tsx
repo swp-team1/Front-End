@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -36,9 +36,11 @@ function renderSchedulePage(initialEntry: string = ROUTES.SCHEDULE) {
 
 describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () => {
   beforeEach(() => {
+    vi.setSystemTime(new Date('2026-12-11T12:00:00+07:00'));
     resetMockScheduleData();
     useAuthStore.getState().switchDemoRole(UserRole.MANAGER);
   });
+  afterEach(() => vi.useRealTimers());
 
   it('MANAGER xem lịch tuần, mở modal tạo buổi học mới, hủy buổi học và sinh buổi học từ quy tắc', async () => {
     const user = userEvent.setup();

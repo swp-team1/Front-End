@@ -74,15 +74,26 @@ export const TrainingPlanStatus = {
 } as const;
 export type TrainingPlanStatus = (typeof TrainingPlanStatus)[keyof typeof TrainingPlanStatus];
 
+export const TrainingAssignmentStatus = {
+  ASSIGNED: 'ASSIGNED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+} as const;
+export type TrainingAssignmentStatus =
+  (typeof TrainingAssignmentStatus)[keyof typeof TrainingAssignmentStatus];
+
 export const NotificationType = {
   CLASS_SCHEDULE: 'CLASS_SCHEDULE',
   CLASS_RESCHEDULED: 'CLASS_RESCHEDULED',
   CLASS_CANCELLED: 'CLASS_CANCELLED',
   SUBSCRIPTION_EXPIRING: 'SUBSCRIPTION_EXPIRING',
+  SUBSCRIPTION_ACTIVATED: 'SUBSCRIPTION_ACTIVATED',
   SUBSCRIPTION_EXPIRED: 'SUBSCRIPTION_EXPIRED',
   PAYMENT_CONFIRMED: 'PAYMENT_CONFIRMED',
   PAYMENT_FAILED: 'PAYMENT_FAILED',
   PAYMENT_RECONCILIATION_REQUIRED: 'PAYMENT_RECONCILIATION_REQUIRED',
+  SUPPORT_REQUEST_CREATED: 'SUPPORT_REQUEST_CREATED',
+  SUPPORT_REQUEST_UPDATED: 'SUPPORT_REQUEST_UPDATED',
   GENERAL: 'GENERAL',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
@@ -101,6 +112,12 @@ export const AIMessageSenderType = {
   SYSTEM: 'SYSTEM',
 } as const;
 export type AIMessageSenderType = (typeof AIMessageSenderType)[keyof typeof AIMessageSenderType];
+
+export const AIConversationType = {
+  RECOMMENDATION: 'RECOMMENDATION',
+  ASSISTANT: 'ASSISTANT',
+} as const;
+export type AIConversationType = (typeof AIConversationType)[keyof typeof AIConversationType];
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   MANAGER: 'Quản lý trung tâm',

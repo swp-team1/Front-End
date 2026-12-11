@@ -43,7 +43,7 @@ function openPanel(target = handoff) {
     accountStatus: AccountStatus.ACTIVE,
   });
   vi.spyOn(paymentsApi, 'listCounterMemberPayments').mockResolvedValue([]);
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <CounterPaymentPanel viewerId={8} handoff={target} />
@@ -55,6 +55,23 @@ function openPanel(target = handoff) {
 afterEach(() => {
   enabled.offline = false;
   vi.restoreAllMocks();
+});
+
+it('không ghi nhận tiền khi đọc lại giao dịch thất bại dù cache trước đó rỗng', async () => {
+  enabled.offline = true;
+  vi.spyOn(paymentsApi, 'listCounterSubscriptions').mockResolvedValue([awaitingPayment]);
+  const record = vi.spyOn(paymentsApi, 'recordCounterPayment');
+  const user = userEvent.setup();
+  openPanel();
+  vi.mocked(paymentsApi.listCounterMemberPayments)
+    .mockResolvedValueOnce([])
+    .mockRejectedValue(new ApiClientError(503, 'Tạm thời không đọc được giao dịch'));
+  await user.type(await screen.findByLabelText('Xác nhận số tiền (VND)'), '50000');
+  const submit = screen.getByRole('button', { name: 'Xác nhận đã thu tiền' });
+  await waitFor(() => expect(submit).toBeEnabled());
+  await user.click(submit);
+  expect(await screen.findByText(/Chưa xác minh được danh sách giao dịch/)).toBeVisible();
+  expect(record).not.toHaveBeenCalled();
 });
 
 it('khi BE xác nhận PAID, đồng bộ cache Payment và Membership rồi hiện nút tải PDF', async () => {
@@ -252,4 +269,19 @@ it('cho phép thu tiền tại quầy khi giao dịch online FAILED có canPayOf
   await user.click(screen.getByRole('button', { name: 'Xác nhận đã thu tiền' }));
   expect(await screen.findByText(/Đã ghi nhận giao dịch #93/)).toBeInTheDocument();
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it('khóa thu tiền tới khi biết chắc hội viên không còn giao dịch online đang mở', async () => {
+  enabled.offline = true;
+  openPanel();
+  vi.spyOn(paymentsApi, 'listCounterSubscriptions').mockResolvedValue([awaitingPayment]);
+  let answer: (payments: []) => void = () => {};
+  vi.spyOn(paymentsApi, 'listCounterMemberPayments').mockReturnValue(
+    new Promise((resolve) => (answer = resolve)),
+  );
+
+  const submit = await screen.findByRole('button', { name: 'Xác nhận đã thu tiền' });
+  expect(submit).toBeDisabled();
+  answer([]);
+  await waitFor(() => expect(submit).toBeEnabled());
 });

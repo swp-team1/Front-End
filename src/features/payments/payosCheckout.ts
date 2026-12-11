@@ -153,7 +153,8 @@ export function evaluateOfflinePaymentEligibility(
   | { allowed: true }
   | {
       allowed: false;
-      reason: 'RECONCILIATION_REQUIRED' | 'PENDING_PAYMENT' | 'ONLINE_RETRY_BLOCKED';
+      reason:
+        'RECONCILIATION_REQUIRED' | 'PENDING_PAYMENT' | 'ONLINE_RETRY_BLOCKED' | 'ALREADY_PAID';
       paymentId: number;
       detail: string | null;
     } {
@@ -175,11 +176,15 @@ export function evaluateOfflinePaymentEligibility(
       detail: pending.failureReason,
     };
   }
+  const paid = paymentsForSubscription.find((p) => p.status === PaymentStatus.PAID);
+  if (paid) {
+    return { allowed: false, reason: 'ALREADY_PAID', paymentId: paid.id, detail: null };
+  }
   const blockingFailedOnline = paymentsForSubscription.find(
     (p) =>
       p.method === PaymentMethod.ONLINE &&
       p.status === PaymentStatus.FAILED &&
-      p.canPayOffline === false,
+      p.canPayOffline !== true,
   );
   if (blockingFailedOnline) {
     return {
