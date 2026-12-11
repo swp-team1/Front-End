@@ -55,3 +55,16 @@ export function weekdayLabel(dateKey: string): string {
 export function vietnamTime(dateKey: string, time: string): number {
   return Date.parse(`${dateKey}T${time}+07:00`);
 }
+
+/** Đếm số ngày rơi vào từng tuần (Thứ 2 → Chủ nhật), tuần cũ trước, tuần hiện tại cuối cùng. */
+export function countPerWeek(dateKeys: string[], todayKey: string, weeks = 8) {
+  const thisMonday = getMondayOfDateKey(todayKey);
+  return Array.from({ length: weeks }, (_, index) => {
+    const weekStart = addDaysToDateKey(thisMonday, (index - weeks + 1) * 7);
+    const weekEnd = addDaysToDateKey(weekStart, 6);
+    return {
+      weekStart,
+      count: dateKeys.filter((key) => key >= weekStart && key <= weekEnd).length,
+    };
+  });
+}

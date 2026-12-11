@@ -7,7 +7,8 @@ import type {
   CreateBookingRequest,
 } from '@/features/booking/types';
 
-const queryOptions = { retry: false } as const;
+// staleTime 0: số chỗ, số buổi còn lại đổi theo thao tác của người khác nên mở lại là tải lại.
+const queryOptions = { retry: false, staleTime: 0 } as const;
 
 export function useBookingData(
   viewer: BookingViewer,

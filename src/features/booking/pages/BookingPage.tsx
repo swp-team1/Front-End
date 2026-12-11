@@ -5,12 +5,15 @@ import { BookingCreditStatus, BookingStatus, UserRole } from '@/shared/constants
 import { ApiClientError } from '@/shared/types/api';
 import { formatLocalDate, formatLocalTime, toDateKeyVN } from '@/shared/utils/format';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { serverMessage } from '@/shared/utils/serverMessage';
 import {
+  BOOKING_ERRORS,
   bookingIssue,
   bookingRealWrites,
   CREATE_BOOKING_LOCKED,
-  eligibleSubscription,
+  missingSubscriptionReason,
   mondayOf,
+  pickSubscription,
   validDateKey,
 } from '@/features/booking/bookingRules';
 import { BookingHistory } from '@/features/booking/components/BookingHistory';
@@ -36,7 +39,7 @@ function ErrorNotice({ error }: { error: Error | null }) {
         role="alert"
         className="rounded-md border border-danger/40 bg-danger-soft p-3 text-sm text-danger"
       >
-        {error.message}
+        {serverMessage(error, BOOKING_ERRORS, error.message)}
       </p>
     )
   );
@@ -54,7 +57,6 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
   const isStaff = viewer.role === UserRole.RECEPTIONIST;
   const [selectedMember, setSelectedMember] = useState<BookingMember | null>(null);
   const member = isStaff ? selectedMember : { id: viewer.id, fullName: viewer.fullName, email: '' };
-  const [selectedSubscription, setSelectedSubscription] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState<Error | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -69,6 +71,7 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
   } = useBookingData(viewer, member?.id, week, sessionId, keyword);
   const { create, cancel } = useBookingActions(viewer);
   const busy = create.isPending || cancel.isPending;
+  const canCreate = USE_MOCK_API || bookingRealWrites.create;
 
   const pickedSession = session.isSuccess ? session.data : undefined;
   const entries = bookings.isSuccess ? bookings.data : undefined;
@@ -77,14 +80,10 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
     weekQuery.data?.find((item) => item.id === sessionId)?.sessionDate ??
     (mondayOf(toDateKeyVN(new Date(now))) === week ? toDateKeyVN(new Date(now)) : week);
   const issue = pickedSession && entries ? bookingIssue(pickedSession, entries, now) : null;
-  const packages =
+  const selected =
     pickedSession && subscriptions.isSuccess
-      ? subscriptions.data.filter((subscription) =>
-          eligibleSubscription(subscription, pickedSession),
-        )
-      : [];
-  const selected = packages.find((subscription) => subscription.id === selectedSubscription);
-  const canCreate = USE_MOCK_API || bookingRealWrites.create;
+      ? pickSubscription(subscriptions.data, pickedSession)
+      : undefined;
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 30_000);
@@ -93,14 +92,12 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
 
   function changeWeek(nextWeek: string) {
     setDay(null);
-    setSelectedSubscription(null);
     setError(null);
     setParams({ week: nextWeek });
   }
 
   function chooseSession(item: BookingSession) {
     setDay(item.sessionDate);
-    setSelectedSubscription(null);
     setError(null);
     setNotice('');
     setParams({ week, sessionId: String(item.id) });
@@ -109,7 +106,6 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
 
   function chooseMember(item: BookingMember) {
     setSelectedMember(item);
-    setSelectedSubscription(null);
     setError(null);
     setNotice('');
   }
@@ -144,11 +140,17 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
         booking.classSessionId !== pickedSession.id ||
         booking.subscriptionId !== selected.id
       )
-        throw new ApiClientError(409, 'Máy chủ chưa xác nhận đúng chỗ đã chọn.');
-      setNotice('Đã đặt chỗ ' + booking.className + ' cho ' + booking.memberName + '.');
+        throw new Error('Máy chủ chưa xác nhận đúng chỗ đã chọn.');
+      setNotice(
+        'Đã đặt chỗ ' +
+          booking.className +
+          ' cho ' +
+          booking.memberName +
+          (booking.creditStatus === BookingCreditStatus.DEDUCTED ? '. Gói tập trừ 1 buổi.' : '.'),
+      );
     } catch (failure) {
-      const ambiguous =
-        !(failure instanceof ApiClientError) || failure.code === 409 || failure.code >= 500;
+      // 4xx: BE đã từ chối và rollback nên nói rõ lý do. Mất mạng hoặc 5xx: có thể đã đặt được.
+      const ambiguous = !(failure instanceof ApiClientError) || failure.code >= 500;
       setError(
         ambiguous
           ? new Error(
@@ -218,7 +220,7 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
             }}
           >
             <label className="min-w-40 flex-1 text-sm font-medium text-content">
-              Tên hoặc email hội viên
+              Tên, email hoặc số điện thoại hội viên
               <input
                 type="search"
                 name="keyword"
@@ -355,36 +357,31 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
                   className="space-y-3 border-t border-line pt-3"
                   onSubmit={(event) => void reserve(event)}
                 >
-                  <label className="block text-sm font-medium text-content">
-                    Gói tập
-                    <select
-                      value={selected?.id ?? ''}
-                      className={bookingInput + ' mt-1'}
-                      disabled={busy || packages.length === 0}
-                      onChange={(event) =>
-                        setSelectedSubscription(Number(event.target.value) || null)
-                      }
-                    >
-                      <option value="">Chọn gói đủ điều kiện</option>
-                      {packages.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.membershipPackageName} ·{' '}
-                          {item.remainingSessions === null
-                            ? 'Không giới hạn'
-                            : 'Còn ' + item.remainingSessions + ' buổi'}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
                   {subscriptions.isPending || bookings.isPending ? (
                     <p role="status" className="text-sm text-muted">
                       Đang kiểm tra gói tập và chỗ đã đặt…
                     </p>
+                  ) : selected ? (
+                    <div className="text-sm">
+                      <p className="text-muted">Dùng gói</p>
+                      <p className="font-semibold text-content">{selected.membershipPackageName}</p>
+                      <p className="text-muted tabular-nums">
+                        Hết hạn {formatLocalDate(selected.endDate)} ·{' '}
+                        {selected.remainingSessions === null
+                          ? 'không giới hạn buổi'
+                          : `còn ${selected.remainingSessions} buổi`}
+                        {canCreate &&
+                          selected.remainingSessions !== null &&
+                          `, đặt xong còn ${selected.remainingSessions - 1}`}
+                      </p>
+                      <p className="mt-1 text-xs text-muted">
+                        Nếu có nhiều gói còn hiệu lực, hệ thống dùng gói hết hạn sớm nhất.
+                      </p>
+                    </div>
                   ) : (
-                    subscriptions.isSuccess &&
-                    packages.length === 0 && (
-                      <p className="text-sm text-muted">
-                        Không có gói còn hiệu lực và còn lượt cho buổi này.
+                    subscriptions.isSuccess && (
+                      <p className="text-sm text-warn">
+                        {missingSubscriptionReason(subscriptions.data, pickedSession)}
                       </p>
                     )
                   )}
@@ -431,10 +428,10 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
         <BookingHistory
           key={member.id}
           records={entries}
-          busy={busy}
+          busy={busy || bookings.isFetching}
+          canWrite={USE_MOCK_API || bookingRealWrites.cancel}
           onCancel={cancelBooking}
           now={now}
-          canWrite={USE_MOCK_API || !isStaff || bookingRealWrites.staffCancel}
         />
       )}
     </div>

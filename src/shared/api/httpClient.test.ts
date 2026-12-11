@@ -6,9 +6,13 @@ import {
   httpClient,
 } from '@/shared/api/httpClient';
 
-function reply(config: InternalAxiosRequestConfig, status: number): AxiosResponse {
+function reply(
+  config: InternalAxiosRequestConfig,
+  status: number,
+  message?: string,
+): AxiosResponse {
   const response = {
-    data: { code: status, message: status === 200 ? 'OK' : 'Rejected', data: null },
+    data: { code: status, message: message ?? (status === 200 ? 'OK' : 'Rejected'), data: null },
     status,
     statusText: '',
     headers: {},
@@ -146,6 +150,32 @@ describe('HTTP session handling', () => {
     expect(onForbidden).toHaveBeenCalledTimes(1);
     expect(refreshSession).not.toHaveBeenCalled();
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('keeps the form open for a known registration rule and redirects on a general 403', async () => {
+    configureHttpClient({
+      getSession: () => ({ id: 1, accessToken: 'valid' }),
+      onUnauthorized: vi.fn(),
+      refreshSession: vi.fn(),
+    });
+    const onForbidden = vi.fn();
+    configureForbiddenNavigation(onForbidden);
+    const enrolled = 'Member is not enrolled in the target sport class';
+    httpClient.defaults.adapter = vi
+      .fn()
+      .mockImplementationOnce((config) => reply(config, 403, enrolled))
+      .mockImplementationOnce((config) => reply(config, 403, 'Access denied'));
+    const request = () =>
+      httpClient.post(
+        '/api/v1/training/plans/1/records',
+        {},
+        { formForbiddenMessages: [enrolled] },
+      );
+
+    await expect(request()).rejects.toMatchObject({ code: 403, message: enrolled });
+    expect(onForbidden).not.toHaveBeenCalled();
+    await expect(request()).rejects.toMatchObject({ code: 403, message: 'Access denied' });
+    expect(onForbidden).toHaveBeenCalledTimes(1);
   });
 
   it('skips auth errors and does not attach tokens to a different origin', async () => {

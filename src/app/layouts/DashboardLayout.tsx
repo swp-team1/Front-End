@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Bell, LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
 import { USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
@@ -11,6 +11,7 @@ import { useThemeScope } from '@/shared/theme/themeStore';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { cn } from '@/shared/utils/cn';
 import { useAuthStore } from '@/features/auth/store/authStore';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { NAV_ITEMS, type NavItem } from '@/app/navigation';
 
 const NAV_LINK =
@@ -50,6 +51,8 @@ export function DashboardLayout() {
   const visibleItems = NAV_ITEMS.filter(
     (item) => item.roles.includes(user.role) && (USE_MOCK_API || item.to !== ROUTES.AUDIT_LOGS),
   );
+
+  const upcomingItems = visibleItems.filter((item) => item.upcoming);
 
   const handleLogout = () => {
     void logout();
@@ -145,8 +148,10 @@ export function DashboardLayout() {
 
         <nav className="grid gap-0.5">
           {visibleItems.filter((item) => !item.upcoming).map(renderItem)}
-          <p className="mt-5 mb-1 px-3 text-xs text-shell-muted">Đang phát triển</p>
-          {visibleItems.filter((item) => item.upcoming).map(renderItem)}
+          {upcomingItems.length > 0 && (
+            <p className="mt-5 mb-1 px-3 text-xs text-shell-muted">Đang phát triển</p>
+          )}
+          {upcomingItems.map(renderItem)}
         </nav>
 
         <div className="mt-auto grid gap-2 pt-6">
@@ -193,18 +198,15 @@ export function DashboardLayout() {
               ))}
             </select>
           )}
-          <button
-            type="button"
-            onClick={() => navigate(ROUTES.NOTIFICATIONS)}
-            aria-label="Thông báo"
-            className="icon-btn"
+          <NotificationBell userId={user.id} />
+          <Link
+            to={ROUTES.PROFILE}
+            title="Mở hồ sơ cá nhân"
+            className="hidden rounded-md px-2 py-1 text-right leading-tight transition-colors hover:bg-raised md:block"
           >
-            <Bell className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          </button>
-          <div className="hidden text-right leading-tight md:block">
-            <p className="font-bold">{user.fullName}</p>
-            <p className="text-xs text-muted">{USER_ROLE_LABELS[user.role]}</p>
-          </div>
+            <span className="block font-bold">{user.fullName}</span>
+            <span className="block text-xs text-muted">{USER_ROLE_LABELS[user.role]}</span>
+          </Link>
         </header>
 
         <main id="main" tabIndex={-1} className="p-4 pb-12 outline-none md:p-6 lg:px-8">

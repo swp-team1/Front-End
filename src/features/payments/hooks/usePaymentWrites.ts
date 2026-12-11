@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
-import { PAYMENT_QUERY_KEYS, SUBSCRIPTION_QUERY_KEYS } from '@/features/payments/hooks/usePayments';
+import { PaymentStatus } from '@/shared/constants/enums';
+import {
+  PAYMENT_POLL_MS,
+  PAYMENT_QUERY_KEYS,
+  SUBSCRIPTION_QUERY_KEYS,
+} from '@/features/payments/hooks/usePayments';
 import type { CounterPaymentInput } from '@/features/payments/types';
 
 export function useCounterMembers(
@@ -24,12 +29,19 @@ export function useCounterMembers(
     queryKey: ['subscriptions', 'counter', viewerId, memberId],
     queryFn: ({ signal }) => paymentsApi.listCounterSubscriptions(memberId ?? 0, signal),
     enabled: member.isSuccess,
+    staleTime: 0,
     retry: false,
   });
   const memberPayments = useQuery({
     queryKey: ['payments', 'counter', viewerId, 'member-payments', memberId],
     queryFn: ({ signal }) => paymentsApi.listCounterMemberPayments(memberId ?? 0, signal),
     enabled: member.isSuccess,
+    // Hội viên có thể hủy hoặc trả xong PayOS trên máy của họ khi lễ tân đang mở quầy.
+    staleTime: 0,
+    refetchInterval: (query) =>
+      query.state.data?.some((item) => item.status === PaymentStatus.PENDING)
+        ? PAYMENT_POLL_MS
+        : false,
     retry: false,
   });
   return { lookup, member, subscriptions, memberPayments };

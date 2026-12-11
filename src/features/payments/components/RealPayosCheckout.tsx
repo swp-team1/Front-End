@@ -115,6 +115,8 @@ interface CreatedPayosBridge {
 export function RealPayosCheckout(props: RealPayosCheckoutProps) {
   const navigate = useNavigate();
   const submittingRef = useRef(false);
+  const mountedRef = useRef(false);
+  const [verifyingCheckout, setVerifyingCheckout] = useState(false);
   const [createdBridge, setCreatedBridge] = useState<CreatedPayosBridge | null>(null);
   const [verifiedPayosIds, setVerifiedPayosIds] = useState<ReadonlySet<number>>(() => new Set());
   const [recoveryMarker, setRecoveryMarker] = useState<PayosRecoveryMarker | null>(() =>
@@ -135,6 +137,13 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
     { enabled: props.entry === 'payment', pollWhilePending: true },
   );
   const createCheckout = useCreatePayosCheckout();
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const subscriptions = useMemo(() => subscriptionsQuery.data ?? [], [subscriptionsQuery.data]);
   const payments = useMemo(() => paymentsQuery.data ?? [], [paymentsQuery.data]);
@@ -460,6 +469,14 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
   const isSubscriptionPending =
     matchedSubscription === undefined ||
     matchedSubscription.status === SubscriptionStatus.PENDING_PAYMENT;
+  const checkoutReadConfirmed =
+    subscriptionsQuery.isSuccess &&
+    !subscriptionsQuery.isFetching &&
+    paymentsQuery.isSuccess &&
+    !paymentsQuery.isFetching &&
+    (props.entry !== 'payment' || (paymentDetailQuery.isSuccess && !paymentDetailQuery.isFetching));
+  const checkoutStateReady =
+    checkoutReadConfirmed && matchedSubscription?.status === SubscriptionStatus.PENDING_PAYMENT;
 
   const idempotencyKey =
     targetSubscriptionId !== undefined
@@ -471,8 +488,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
     if (
       submittingRef.current ||
       createCheckout.isPending ||
-      paymentsQuery.isPending ||
-      Boolean(paymentsQuery.error) ||
+      !checkoutStateReady ||
       targetSubscriptionId === undefined ||
       !idempotencyKey ||
       isVnpayPayment ||
@@ -496,6 +512,69 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
 
     submittingRef.current = true;
     setCheckoutError(null);
+    setVerifyingCheckout(true);
+    try {
+      const [latestPayments, latestSubscriptions] = await Promise.all([
+        paymentsQuery.refetch({ throwOnError: true }),
+        subscriptionsQuery.refetch({ throwOnError: true }),
+      ]);
+      if (!mountedRef.current) {
+        submittingRef.current = false;
+        return;
+      }
+      const currentSubscription = latestSubscriptions.data?.find(
+        (item) => item.id === targetSubscriptionId,
+      );
+      const currentPayments = latestPayments.data?.filter(
+        (item) => item.subscriptionId === targetSubscriptionId,
+      );
+      const pendingPayments = currentPayments?.filter(
+        (item) => item.status === PaymentStatus.PENDING,
+      );
+      const changedPending = pendingPayments?.some(
+        (item) =>
+          item.id !== activePayment?.id ||
+          item.checkoutUrl !== null ||
+          detectOnlineGateway(item) === 'VNPAY' ||
+          item.canRetryOnline === false ||
+          (item.expiresAt !== null && Date.parse(item.expiresAt) <= Date.now()) ||
+          (detectOnlineGateway(item) !== 'PAYOS' &&
+            !verifiedPayosIds.has(item.id) &&
+            !isOwnedPayos502RecoveryPayment(item, effectiveRecoveryMarker)),
+      );
+      if (
+        !currentPayments ||
+        currentSubscription?.status !== SubscriptionStatus.PENDING_PAYMENT ||
+        currentPayments.some((item) => item.status === PaymentStatus.PAID) ||
+        findReconciliationPayment(currentPayments) ||
+        findBlockingFailedOnlinePayment(currentPayments) ||
+        changedPending ||
+        (activePayment?.status === PaymentStatus.PENDING && !pendingPayments?.length) ||
+        idempotencyKey !==
+          (effectiveRecoveryMarker?.idempotencyKey ??
+            buildPayosIdempotencyKey(targetSubscriptionId, currentPayments))
+      ) {
+        throw new Error(
+          'Trạng thái thanh toán đã thay đổi. Kiểm tra giao dịch trước khi tạo liên kết.',
+        );
+      }
+    } catch (error) {
+      if (mountedRef.current) {
+        setCheckoutError({
+          message:
+            error instanceof ApiClientError
+              ? 'Chưa xác minh được giao dịch. Kiểm tra trạng thái trước khi tạo liên kết.'
+              : error instanceof Error
+                ? error.message
+                : 'Chưa xác minh được giao dịch.',
+          canRetrySameKey: false,
+        });
+      }
+      submittingRef.current = false;
+      return;
+    } finally {
+      if (mountedRef.current) setVerifyingCheckout(false);
+    }
     const optimisticMarker: PayosRecoveryMarker = {
       memberId: props.memberId,
       subscriptionId: targetSubscriptionId,
@@ -528,7 +607,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       const isPotential502OrNetwork =
         !(error instanceof ApiClientError) || (error.code >= 500 && error.code !== 503);
       const refreshed = await paymentsQuery.refetch();
-      const refreshedPending = refreshed.data?.find(
+      const refreshedPending = (refreshed.isSuccess ? refreshed.data : undefined)?.find(
         (p) =>
           p.subscriptionId === targetSubscriptionId &&
           p.status === PaymentStatus.PENDING &&
@@ -857,7 +936,8 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                 rawCheckoutUrl ? (
                 <div className="space-y-3">
                   <a
-                    href={rawCheckoutUrl}
+                    href={checkoutReadConfirmed ? rawCheckoutUrl : undefined}
+                    aria-disabled={!checkoutReadConfirmed || undefined}
                     rel="noopener noreferrer"
                     className="btn btn-primary w-full"
                   >
@@ -897,22 +977,24 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                     type="button"
                     disabled={
                       createCheckout.isPending ||
-                      paymentsQuery.isPending ||
-                      Boolean(paymentsQuery.error) ||
+                      verifyingCheckout ||
+                      !checkoutStateReady ||
                       targetSubscriptionId === undefined ||
                       activePayment?.canRetryOnline === false
                     }
                     onClick={() => void handleStartOrRecoverPayosCheckout()}
                     className="btn btn-primary w-full"
                   >
-                    {createCheckout.isPending
-                      ? 'Đang kết nối PayOS…'
-                      : checkoutError?.canRetrySameKey ||
-                          (activePayment?.status === PaymentStatus.PENDING && !rawCheckoutUrl)
-                        ? 'Thử lại tạo link thanh toán PayOS'
-                        : retryableFailedOnline
-                          ? 'Tạo link thanh toán PayOS mới'
-                          : 'Tạo link thanh toán PayOS'}
+                    {verifyingCheckout
+                      ? 'Đang xác minh giao dịch…'
+                      : createCheckout.isPending
+                        ? 'Đang kết nối PayOS…'
+                        : checkoutError?.canRetrySameKey ||
+                            (activePayment?.status === PaymentStatus.PENDING && !rawCheckoutUrl)
+                          ? 'Thử lại tạo link thanh toán PayOS'
+                          : retryableFailedOnline
+                            ? 'Tạo link thanh toán PayOS mới'
+                            : 'Tạo link thanh toán PayOS'}
                   </button>
                 </div>
               )}
@@ -922,7 +1004,9 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                   <PayosCancelDialog
                     key={activePayment.id}
                     payment={activePayment}
-                    disabled={createCheckout.isPending}
+                    disabled={
+                      createCheckout.isPending || verifyingCheckout || !checkoutReadConfirmed
+                    }
                     onCancelled={(updated) => {
                       if (updated.status === PaymentStatus.RECONCILIATION_REQUIRED) {
                         setCreatedBridge({

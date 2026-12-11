@@ -19,6 +19,12 @@ import { MemberPaymentRoute, PaymentsRoute } from '@/app/PaymentRoutes';
 import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsPage';
 import { SchedulePage } from '@/features/schedule/pages/SchedulePage';
 import { SupportRequestsPage } from '@/features/support/pages/SupportRequestsPage';
+import { AttendancePage } from '@/features/attendance/pages/AttendancePage';
+import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
+import { ProfilePage } from '@/features/profile/pages/ProfilePage';
+import { TrainingPage } from '@/features/training/pages/TrainingPage';
+import { AiAssistantPage } from '@/features/ai/pages/AiAssistantPage';
+import { AiWorkoutPage } from '@/features/ai/pages/AiWorkoutPage';
 import { AppLayers } from '@/app/AppLayers';
 import { DashboardLayout } from '@/app/layouts/DashboardLayout';
 
@@ -132,10 +138,7 @@ export const appRoutes: RouteObject[] = [
             path: ROUTES.ATTENDANCE,
             element: (
               <RoleGuard allowedRoles={[UserRole.RECEPTIONIST, UserRole.COACH, UserRole.MEMBER]}>
-                <ModulePlaceholderPage
-                  title="Điểm danh"
-                  description="Điểm danh học viên khi đến trung tâm và trong từng buổi tập."
-                />
+                <AttendancePage />
               </RoleGuard>
             ),
           },
@@ -143,10 +146,7 @@ export const appRoutes: RouteObject[] = [
             path: ROUTES.TRAINING,
             element: (
               <RoleGuard allowedRoles={[UserRole.COACH, UserRole.MEMBER]}>
-                <ModulePlaceholderPage
-                  title="Kế hoạch tập luyện"
-                  description="Tạo kế hoạch tập luyện, ghi nhận kết quả buổi tập và nhận xét tiến độ."
-                />
+                <TrainingPage />
               </RoleGuard>
             ),
           },
@@ -154,10 +154,7 @@ export const appRoutes: RouteObject[] = [
             path: ROUTES.NOTIFICATIONS,
             element: (
               <RoleGuard allowedRoles={ALL_ROLES}>
-                <ModulePlaceholderPage
-                  title="Thông báo"
-                  description="Nhận thông báo lịch học, thay đổi lịch, hạn gói tập và bài tập về nhà."
-                />
+                <NotificationsPage />
               </RoleGuard>
             ),
           },
@@ -165,10 +162,7 @@ export const appRoutes: RouteObject[] = [
             path: ROUTES.AI_WORKOUT,
             element: (
               <RoleGuard allowedRoles={[UserRole.COACH]}>
-                <ModulePlaceholderPage
-                  title="AI Gợi ý bài tập cho Huấn luyện viên"
-                  description="Gợi ý bài tập phù hợp dựa trên mục tiêu, trình độ và lịch sử tập luyện."
-                />
+                <AiWorkoutPage />
               </RoleGuard>
             ),
           },
@@ -176,10 +170,7 @@ export const appRoutes: RouteObject[] = [
             path: ROUTES.AI_ASSISTANT,
             element: (
               <RoleGuard allowedRoles={[UserRole.MEMBER]}>
-                <ModulePlaceholderPage
-                  title="AI Trợ lý cho Học viên"
-                  description="Hỏi đáp với AI về lịch tập, bài tập và các dịch vụ của trung tâm."
-                />
+                <AiAssistantPage />
               </RoleGuard>
             ),
           },
@@ -187,10 +178,7 @@ export const appRoutes: RouteObject[] = [
             path: ROUTES.PROFILE,
             element: (
               <RoleGuard allowedRoles={ALL_ROLES}>
-                <ModulePlaceholderPage
-                  title="Hồ sơ cá nhân"
-                  description="Xem và cập nhật thông tin cá nhân, mục tiêu tập luyện và bảo mật tài khoản."
-                />
+                <ProfilePage />
               </RoleGuard>
             ),
           },
