@@ -12,6 +12,7 @@ import { Panel } from '@/shared/components/Panel';
 import { EmptyState, ErrorState, LoadingRows } from '@/shared/components/StateBlock';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { Tabs } from '@/shared/components/Tabs';
+import { ExerciseLibrary } from '@/features/training/components/ExerciseLibrary';
 import { PlanMeta } from '@/features/training/components/PlanMeta';
 import { RecordList } from '@/features/training/components/RecordList';
 import { WorkoutView } from '@/features/training/components/WorkoutView';
@@ -203,7 +204,7 @@ function Progress({
   );
 }
 
-type Tab = 'plans' | 'assignments' | 'progress';
+type Tab = 'plans' | 'assignments' | 'progress' | 'library';
 
 export function MemberTraining({ memberId }: { memberId: number }) {
   const [tab, setTab] = useState<Tab>('plans');
@@ -226,12 +227,18 @@ export function MemberTraining({ memberId }: { memberId: number }) {
           { id: 'plans', label: 'Giáo án', count: plans.data?.length },
           { id: 'assignments', label: 'Bài tập được giao', count: assignments.data && open },
           { id: 'progress', label: 'Tiến độ & nhận xét' },
+          { id: 'library', label: 'Thư viện bài tập' },
         ]}
         value={tab}
         onChange={setTab}
       />
       <div role="tabpanel" id={`training-panel-${tab}`} aria-labelledby={`training-tab-${tab}`}>
-        {failed ? (
+        {tab === 'library' ? (
+          // Danh mục nằm sẵn trong ứng dụng nên vẫn xem được khi API lỗi.
+          <Panel title="Thư viện bài tập">
+            <ExerciseLibrary />
+          </Panel>
+        ) : failed ? (
           <ErrorState
             message={serverMessage(failed.error, {}, 'Không tải được dữ liệu tập luyện.')}
             onRetry={() => queries.forEach((query) => void query.refetch())}

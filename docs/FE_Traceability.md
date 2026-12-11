@@ -1,6 +1,6 @@
 # FE Traceability – phục vụ vấn đáp
 
-Cập nhật ngày 11/12/2026 theo nhánh **`feat/ui-redesign`** (nền `286882d` = `main 5433d3b` + PR #15, #18–#23 ghép cục bộ) và BE `dev 9dbbe9a`. Số dòng ở §1–3 theo mã nguồn hiện tại. §4 ghi theo tên file và tên hàm. Link GitHub ở §7–8 trỏ vào commit lúc viết. **Trạng thái mới nhất của từng module nằm ở §10** (nhánh `feat/core-modules`, nền `25da0bb`); §9 là mốc redesign.
+Cập nhật ngày 11/12/2026 theo nhánh **`feat/ui-redesign`** (nền `286882d` = `main 5433d3b` + PR #15, #18–#23 ghép cục bộ) và BE `dev 9dbbe9a`. Số dòng ở §1–3 theo mã nguồn hiện tại. §4 ghi theo tên file và tên hàm. Link GitHub ở §7–8 trỏ vào commit lúc viết. **Trạng thái mới nhất của từng module nằm ở §10** (nhánh `feat/core-modules`, nền `25da0bb`), bản đồ cơ và thư viện bài tập ở §11 (`feat/training-body-map`); §9 là mốc redesign.
 
 - **§1–2 (Auth)** từ PR #2 (`0284bc4`), redesign split-screen từ PR #9 (`3355f11`) và sửa luồng UC-01 + Auth mock từ PR #12 (`8a1539c`).
 - **§3 (Users)** từ [PR #1](https://github.com/swp-team1/Front-End/pull/1) (`f887d5a`).
@@ -321,8 +321,8 @@ Nền FE `25da0bb`, BE `dev 9dbbe9a`. Đường dẫn HTTP bên dưới có ti�
 | FR-03/47 · Đặt lại mật khẩu từ Hồ sơ | [PasswordPanel](../src/features/profile/pages/ProfilePage.tsx#L193) → [profileApi](../src/features/profile/api/profileApi.ts#L31) | **POST** `/auth/forgot-password` với `{email}` và `/auth/reset-password` với `{token,newPassword}` → dữ liệu `null`. | FE gửi mã đến email hồ sơ đang mở, sau khi thành công kết thúc đúng phiên hiện tại và chuyển đến Login. BE kiểm tra mã dùng một lần và thu hồi refresh token; access JWT của thiết bị khác còn hạn đến khi hết TTL. FR-03 vẫn thiếu endpoint yêu cầu mật khẩu cũ. [AuthService](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/auth/service/AuthService.java#L189) |
 | FR-28 · Hộp thư và số chưa đọc | [NotificationsInbox.read](../src/features/notifications/pages/NotificationsPage.tsx#L114) → [useMarkRead](../src/features/notifications/hooks/useNotifications.ts#L33) | **GET** `/notifications/me?unreadOnly=`, `/notifications/me/unread-count` → `NotificationItem[]`, `{unreadCount}`. **PATCH** `/notifications/{id}/read`, `/notifications/me/read-all`, không body → `NotificationItem` hoặc `{updated}`. | FE cập nhật cache theo tài khoản, báo lỗi nếu đánh dấu thất bại và mở trang đích theo loại/role. BE chỉ cho người nhận đọc/sửa thông báo. DTO thiếu ID đối tượng để mở đúng giao dịch hoặc buổi học. [NotificationService](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/notification/service/NotificationService.java#L72) |
 | FR-13/37/42 · Điểm danh và lịch sử | [SessionAttendance.record](../src/features/attendance/components/SessionAttendance.tsx#L83) → [attendanceApi.checkIn](../src/features/attendance/api/attendanceApi.ts#L57) · [buildHistory](../src/features/attendance/attendanceRules.ts#L37) | **GET** `/class-sessions?startDate=&endDate=&coachId=`, `/bookings?classSessionId=&status=CONFIRMED` (Lễ tân), `/attendance/sessions/{id}`, `/attendance/me` và `/bookings/me` (Hội viên). **POST** `/attendance/check-in`, `{classSessionId,memberId}` → bản ghi `PRESENT`. | Coach nhập mã, Lễ tân chọn từ roster. BE kiểm tra đúng ngày, lịch `SCHEDULED`, chỗ `CONFIRMED`, Coach chính hoặc dạy thay, và chặn trùng trong khóa buổi (BR10/11). FE phân biệt `ABSENT` đã ghi với buổi chưa có bản ghi. BE chưa mở roster cho Coach. [AttendanceService](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/attendance/service/AttendanceService.java#L51) |
-| FR-38 · Giáo án và Workout Builder | [PlanForm.onSubmit](../src/features/training/components/PlanForm.tsx#L86) → [trainingApi.savePlan](../src/features/training/api/trainingApi.ts#L46) · [serializeWorkout](../src/features/training/workoutText.ts#L59) | **GET** `/training/plans/mine` và `/training/plans/me` → `TrainingPlan[]`; **POST** `/training/plans`, **PUT** `/training/plans/{id}`, `{memberId,sportClassId,title,description,goal,startDate,endDate}`; **PATCH** `/training/plans/{id}/status`, `{status}` → `TrainingPlan`. | FE chọn một đích, giới hạn title 200/goal 255 theo DTO. Bài tập lưu định dạng có phiên bản trong cột TEXT `description`; đọc định dạng cũ, giữ nguyên dấu/ký tự và giữ chuỗi gốc nếu chỉ sửa metadata. BE giới hạn người sở hữu khi sửa, kiểm Coach của lớp và trạng thái giáo án. Chưa có bảng bài tập có cấu trúc. [TrainingService](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/training/service/TrainingService.java#L65) |
-| FR-39–43 · Giao bài, ghi nhận và tiến độ | [AssignmentForm](../src/features/training/components/CoachForms.tsx#L29) · [RecordForm](../src/features/training/components/CoachForms.tsx#L118) · [MemberTraining.Progress](../src/features/training/components/MemberTraining.tsx#L152) | **POST** `/training/plans/{id}/assignments`, `{memberId,title,description,dueDate}` → `TrainingAssignment`; **POST** `/training/plans/{id}/records`, `{memberId,classSessionId,result,coachComment,progressNote}` → `TrainingRecord`; **GET** `/training/assignments/me`, `/training/records/me`, `/training/records/coach`; **PATCH** `/training/assignments/{id}/status`, `{status}` → `TrainingAssignment`. | BE xác minh Coach sở hữu giáo án và Hội viên thuộc kế hoạch; Hội viên chỉ chuyển trạng thái cho bài được giao theo hướng tiến. Biểu đồ FE đếm bài hoàn thành theo tuần từ `completedAt`, không đại diện điểm số hay khối lượng tập. [TrainingService](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/training/service/TrainingService.java#L164) |
+| FR-38 · Giáo án và Workout Builder | [PlanForm.onSubmit](../src/features/training/components/PlanForm.tsx#L95) → [trainingApi.savePlan](../src/features/training/api/trainingApi.ts#L46) · [serializeWorkout](../src/features/training/workoutText.ts#L59) | **GET** `/training/plans/mine` và `/training/plans/me` → `TrainingPlan[]`; **POST** `/training/plans`, **PUT** `/training/plans/{id}`, `{memberId,sportClassId,title,description,goal,startDate,endDate}`; **PATCH** `/training/plans/{id}/status`, `{status}` → `TrainingPlan`. | FE chọn một đích, giới hạn title 200/goal 255 theo DTO. Bài tập lưu định dạng có phiên bản trong cột TEXT `description`; đọc định dạng cũ, giữ nguyên dấu/ký tự và giữ chuỗi gốc nếu chỉ sửa metadata. BE giới hạn người sở hữu khi sửa, kiểm Coach của lớp và trạng thái giáo án. Chưa có bảng bài tập có cấu trúc. [TrainingService](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/training/service/TrainingService.java#L65) |
+| FR-39–43 · Giao bài, ghi nhận và tiến độ | [AssignmentForm](../src/features/training/components/CoachForms.tsx#L29) · [RecordForm](../src/features/training/components/CoachForms.tsx#L118) · [MemberTraining.Progress](../src/features/training/components/MemberTraining.tsx#L153) | **POST** `/training/plans/{id}/assignments`, `{memberId,title,description,dueDate}` → `TrainingAssignment`; **POST** `/training/plans/{id}/records`, `{memberId,classSessionId,result,coachComment,progressNote}` → `TrainingRecord`; **GET** `/training/assignments/me`, `/training/records/me`, `/training/records/coach`; **PATCH** `/training/assignments/{id}/status`, `{status}` → `TrainingAssignment`. | BE xác minh Coach sở hữu giáo án và Hội viên thuộc kế hoạch; Hội viên chỉ chuyển trạng thái cho bài được giao theo hướng tiến. Biểu đồ FE đếm bài hoàn thành theo tuần từ `completedAt`, không đại diện điểm số hay khối lượng tập. [TrainingService](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/training/service/TrainingService.java#L164) |
 | FR-44/45 · AI | [AiWorkspace.submit](../src/features/ai/components/AiWorkspace.tsx#L130) → [aiApi.send](../src/features/ai/api/aiApi.ts#L12) | **POST** `/ai/chat`, `{conversationId,message}` hoặc `/ai/recommendations/workout`, `{preferences}` → `{conversationId,reply,createdAt}`. **GET** `/ai/conversations`, `/ai/conversations/{id}/messages` → lịch sử của chủ phiên. | FE giới hạn 4.000 ký tự chat/1.000 ký tự gợi ý, chỉ gửi một request đang chờ và giữ bản nháp khi lỗi; không có khóa provider trong FE. BE cấp quyền Member/Coach, gắn hội thoại với actor; gợi ý dùng hồ sơ người gọi. Chưa có gợi ý trực tiếp theo ID học viên hoặc dữ liệu lịch/dịch vụ sống cho trợ lý. [AIService](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/ai/service/AIService.java#L76) |
 
 ### 10.3 Trạng thái và điều kiện mở lại
@@ -338,3 +338,83 @@ Nền FE `25da0bb`, BE `dev 9dbbe9a`. Đường dẫn HTTP bên dưới có ti�
 - Playwright với BE `9dbbe9a` và PostgreSQL 17 riêng kiểm tra đăng nhập và route theo bốn vai trò, cập nhật Profile, đọc tất cả thông báo, khóa Booking, Attendance, Training, AI history và các màn đã chọn của Users, Reports, Membership, Payment. Race hủy Booking tái hiện `200/200` và `9 → 11` lượt. Ghi nhận CASH bằng fixture cùng key cho `201/409`, một bản ghi PAID và một hóa đơn. Coach chính và dạy thay điểm danh đồng thời nhận `201/409`, một bản ghi PRESENT.
 - Playwright mock kiểm tra menu và focus trên màn hình nhỏ, không tràn ngang tại 320/390/1440 px, chuyển Dark Mode, phạm vi Christmas theme và ScrollSpy. Build API thật không có chunk fixture của các module này.
 - Không giao dịch PayOS thật, không gọi AI provider và không gửi email thật.
+
+## 11. Bản đồ cơ và thư viện bài tập ngày 12/12/2026 (`feat/training-body-map`)
+
+Nhánh tách từ bản chụp của `feat/core-modules` (chưa commit), đã ghép các sửa đổi review của nhánh đó tới 00:16 ngày 12/12/2026. Không đổi BE, không thêm endpoint, không thêm thư viện npm.
+
+### 11.1 Dữ liệu nào từ BE, dữ liệu nào tĩnh
+
+| Dữ liệu | Nguồn | Ghi chú |
+| --- | --- | --- |
+| Giáo án, buổi tập, bài tập trong giáo án | **BE**, cột `training_plans.description` (TEXT) | Vẫn dùng `/training/plans` như §10.2 |
+| Danh mục 51 bài: cơ chính, cơ hỗ trợ, cơ ổn định, dụng cụ, độ khó, các bước, lỗi kỹ thuật, biến thể, mức gợi ý | **Tĩnh trong FE**, [exercises.ts](../src/features/training/library/exercises.ts#L8) | Giống nhau ở mock và API thật. Giao diện ghi rõ đây là danh mục tham khảo, không phải dữ liệu trung tâm nhập, chưa được HLV của trung tâm duyệt |
+| Nguồn tham khảo của từng bài | **Tĩnh trong FE**, [sources.ts](../src/features/training/library/sources.ts#L10) | Chỉ là đường link, FE không gọi tới các trang này |
+| Cơ được tô trong giáo án | **Suy ra ở FE** từ tên bài, [workoutMuscles](../src/features/training/library/exerciseLibrary.ts#L129) | Không lưu xuống BE. Bài không có trong danh mục được liệt kê riêng, không đoán |
+| Hình cơ thể và tư thế tập | **SVG do nhóm tự vẽ**, [bodyMapPaths.ts](../src/features/training/library/bodyMapPaths.ts#L15), [poses.ts](../src/features/training/library/poses.ts#L20) | Không dùng ảnh ngoài nên không vướng bản quyền, không tải gì khi chạy |
+
+### 11.2 Bảng truy vết
+
+| Chức năng | Vị trí | Cách hoạt động |
+| --- | --- | --- |
+| Bản đồ cơ trước và sau | [BodyMap](../src/features/training/components/BodyMap.tsx#L91) | 18 nhóm cơ. Vẽ nửa người rồi lật đối xứng. Cơ chính tô đặc, cơ hỗ trợ tô sọc chéo, nên không chỉ phân biệt bằng màu. Cơ ổn định chỉ ghi bằng chữ, không tô, để hình không báo quá nhiều cơ. Màu nền hình lấy từ biến `--body-*` trong `index.css` cho Light và Dark |
+| Dùng bằng bàn phím | [MuscleButtons](../src/features/training/components/BodyMap.tsx#L39) | Nút tên cơ làm cùng việc với bấm vào hình. Hình có nhãn đọc tên các cơ đang tô |
+| Tìm và lọc bài | [ExerciseLibrary](../src/features/training/components/ExerciseLibrary.tsx#L30) → [filterExercises](../src/features/training/library/exerciseLibrary.ts#L105) | Tìm không cần dấu, lọc theo cơ, dụng cụ, độ khó. Xếp theo [roleOf](../src/features/training/library/exerciseLibrary.ts#L69): bài có cơ đó là cơ chính, rồi cơ hỗ trợ, rồi cơ ổn định |
+| Chi tiết kỹ thuật một bài | [ExerciseDetail](../src/features/training/components/ExerciseDetail.tsx#L33) | Ba vai trò cơ, mức gợi ý ban đầu, các bước, lỗi kỹ thuật cần tránh, biến thể và lựa chọn, nguồn tham khảo |
+| HLV chọn cơ rồi thêm bài | [WorkoutBuilder](../src/features/training/components/WorkoutBuilder.tsx#L304) → [LibraryDialog](../src/features/training/components/WorkoutBuilder.tsx#L249) → [addToDay](../src/features/training/components/WorkoutBuilder.tsx#L232) | Thêm vào buổi đang chọn hoặc buổi mới, điền sẵn hiệp, lần, nghỉ làm mức gợi ý. HLV sửa các ô này và ghi chú ngay trong giáo án |
+| Học viên và HLV xem giáo án | [WorkoutView](../src/features/training/components/WorkoutView.tsx#L59), [WorkoutMap](../src/features/training/components/WorkoutView.tsx#L16) | Liệt kê cơ của giáo án theo ba nhóm chính, hỗ trợ, ổn định. Bấm cơ để biết bài nào tác động tới nó, bấm tên bài để xem kỹ thuật |
+
+### 11.3 Lưu và đọc lại không mất dữ liệu
+
+Nhánh này dùng nguyên định dạng v2 của `feat/core-modules`: dòng đầu là dấu `<!-- sportcore-workout:v2 -->`, sau đó là JSON. [serializeWorkout](../src/features/training/workoutText.ts#L59) ghi, [parseWorkout](../src/features/training/workoutText.ts#L76) đọc và vẫn hiểu định dạng chữ cũ.
+
+- **Mở giáo án rồi lưu mà không sửa nội dung:** gửi lại đúng chuỗi cũ. Áp dụng cho cả giáo án cũ và giáo án viết chữ tự do.
+- **Khi tạo hoặc sửa các buổi tập:** [hasUnnamedExercise](../src/features/training/workoutText.ts#L114) chặn dòng có số liệu nhưng chưa có tên bài và bỏ dòng trống hoàn toàn. Khi chỉ sửa tiêu đề, form vẫn giữ nguyên chuỗi đã lưu, kể cả giáo án cũ còn bài chưa đặt tên.
+- **Buổi chưa đặt tên:** lưu tên rỗng, khi xem hiện "Buổi 1", "Buổi 2" theo thứ tự.
+- Ứng dụng khác đọc thẳng cột `description` sẽ thấy JSON, không phải chữ cho người đọc.
+
+### 11.4 Giới hạn vì BE chưa có bảng bài tập
+
+- **Giáo án chỉ giữ tên bài, không có mã bài.** HLV đổi tên bài thì bản đồ không nhận ra nữa, nội dung vẫn còn. Khi đổi tên trong danh mục phải thêm tên cũ vào `aliases`.
+- **Quản lý không thêm hoặc sửa được danh mục trên giao diện.** Muốn sửa phải sửa mã FE và phát hành lại.
+- **Không thống kê được theo cơ hoặc theo bài ở BE**, ví dụ khối lượng tập mỗi tuần hay bài được dùng nhiều nhất.
+- **Học viên không ghi được kết quả từng hiệp.** BE chỉ có nhận xét chung của buổi (`training_records`).
+- **Bài tập giao về nhà vẫn là chữ tự do**, chưa nối với danh mục.
+- Mức hiệp, lần, nghỉ trong danh mục chỉ là gợi ý ban đầu theo ACSM, HLV sửa được trong từng giáo án. Phần kỹ thuật do nhóm soạn từ nguồn ở §11.6, **chưa được huấn luyện viên chuyên môn duyệt**.
+
+Nếu BE bổ sung sau này, tối thiểu cần bảng `exercises` và bảng chi tiết bài trong giáo án có `exercise_id`. Khi đó `exercises.ts` trở thành dữ liệu khởi tạo, còn `BodyMap` và `ExerciseLibrary` giữ nguyên.
+
+### 11.5 Bằng chứng kiểm thử
+
+- Sau khi ghép trên Core `76f2d1e`, typecheck, lint, Prettier trên diff và hai build đều đạt. Vitest 330/330 (48 file) ở mỗi chế độ, gồm ca giữ nguyên `description` khi sửa riêng tiêu đề của giáo án cũ. Vite vẫn cảnh báo chunk trên 500 kB.
+- Playwright với BE `9dbbe9a` và PostgreSQL 17 tạm: bản đồ cơ và thư viện 15/15, hồi quy luyện tập và AI 24/24 (AI dùng máy chủ giả). Thư viện không phát sinh request nào. Mở giáo án cũ rồi lưu lại không đổi nội dung trong DB, sửa giáo án cũ thì chuyển sang v2 và giữ đủ các ô.
+- Không tràn ngang ở 320, 390, 768, 1024, 1280, 1440, 1920 px. Trước đó form giáo án tràn 78 px ở 1024 px.
+- Chưa kiểm thử: trình đọc màn hình thật, Firefox, Safari.
+
+### 11.6 Vai trò cơ, nguồn và các điểm đã đối chiếu
+
+Mỗi cơ trong một bài chỉ có một vai trò. Test [exerciseLibrary.test.ts](../src/features/training/library/exerciseLibrary.test.ts) kiểm tra điều này cho cả 51 bài.
+
+| Vai trò | Nghĩa | Hiển thị |
+| --- | --- | --- |
+| Cơ chính | Cơ tạo ra chuyển động. Với bài giữ tư thế như plank, là cơ giữ tư thế | Tô đặc |
+| Cơ hỗ trợ | Cơ cùng sinh lực nhưng ít hơn | Tô sọc |
+| Cơ ổn định | Cơ giữ khớp hoặc thân người đứng yên trong lúc tập | Chỉ ghi bằng chữ. Không tính vào "Chưa có bài" |
+
+Độ khó theo [LEVEL_CRITERIA](../src/features/training/library/exerciseLibrary.ts#L29), là quy ước của ứng dụng, ACE có thể xếp khác.
+
+Không coi ACE hay free-exercise-db là luôn đúng. Mỗi điểm lệch được đối chiếu với nghiên cứu, chỉ đổi khi có bằng chứng:
+
+| Mã | Bài | Đã xử lý | Nguồn chính |
+| --- | --- | --- | --- |
+| L1 | Mountain Climber | Cơ chính là đùi trước (gập hông), bụng chuyển sang cơ ổn định, ghi chú cơ thắt lưng chậu không có trên hình. Độ khó lên Trung bình | Cugliari 2017, Escamilla 2010 |
+| L2 | Sumo Squat | Đùi trong thành cơ chính cùng đùi trước và mông. Bỏ lời dặn "siết đùi trong" và lỗi "gập người ra trước" vì đó là khác biệt phương pháp | Coratella 2021, McCaw 1999, Pereira 2010 |
+| L3 | Incline Dumbbell Press | Góc ghế 30–45 độ là lựa chọn, không còn ghi "ghế quá dốc" là lỗi. Độ khó về Cơ bản | Rodríguez-Ridao 2020, Trebs 2010 |
+| L4 | Step-up, Walking Lunge | Nghiêng thân ra trước là biến thể. Lỗi thật là gối đổ vào trong | Farrokhi 2008, Neto 2020, Simenz 2012 |
+| L5 | Bench Press, Push-up | Góc khuỷu tay chỉ là mức gợi ý. Lỗi thật là thả lỏng bả vai | Noteboom 2024 |
+| L6 | Hip Thrust | Giữ đùi trước là cơ hỗ trợ, thêm giải thích | Brazil 2021, Contreras 2015 |
+| L7 | Dips | Tách hai biến thể nghiêng người cho ngực và đứng thẳng cho tay sau. Lỗi thật là xuống sâu tới mức đau vai | McKenzie 2022 |
+| L8 | Hammer Curl, Barbell Curl | Cẳng tay là cơ hỗ trợ ở cả hai kiểu cầm | Coratella 2023 |
+| L9 | Độ khó | Thêm tiêu chí rõ ràng, chỉ đổi hai bài nêu trên | Quy ước nội bộ |
+
+Chạy bộ có nguồn về cơ (Hamner 2010), bước chân (Heiderscheit 2011), tăng quãng chạy (Frandsen 2025), cường độ (CDC) và khởi động (NHS). Đạp xe có nguồn về cơ (Raasch 1997) và chiều cao yên (Bini 2011, Bini 2022). Mức hiệp, lần, nghỉ dựa trên ACSM 2026 và ACSM 2011, giao diện ghi rõ đó chỉ là gợi ý.

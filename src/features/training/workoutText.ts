@@ -103,6 +103,19 @@ export function parseWorkout(description: string | null): Workout {
   return { notes: lines.slice(0, firstDay).join('\n').trim(), days };
 }
 
+/** Tên buổi để hiển thị, buổi chưa đặt tên thì gọi theo thứ tự. */
+export const dayNameOf = (day: WorkoutDay, index: number) => day.name.trim() || `Buổi ${index + 1}`;
+
+/** Dòng bỏ trống hoàn toàn. */
+export const isBlankExercise = (exercise: WorkoutExercise) =>
+  Object.values(exercise).every((value: string) => value.trim() === '');
+
+/** Bài đã nhập số liệu nhưng chưa có tên: học viên không biết tập gì nên form chặn lưu. */
+export const hasUnnamedExercise = (days: WorkoutDay[]) =>
+  days.some((day) =>
+    day.exercises.some((item) => item.name.trim() === '' && !isBlankExercise(item)),
+  );
+
 /** Tổng số hiệp, chỉ cộng các ô nhập bằng số. */
 export function workoutTotals(days: WorkoutDay[]) {
   const exercises = days.flatMap((day) => day.exercises).filter((item) => item.name.trim() !== '');
@@ -118,24 +131,3 @@ export function workoutTotals(days: WorkoutDay[]) {
     }, 0),
   };
 }
-
-/** Gợi ý khi gõ tên bài, không giới hạn: huấn luyện viên vẫn nhập tên bất kỳ. */
-export const EXERCISE_SUGGESTIONS = [
-  'Back Squat',
-  'Front Squat',
-  'Deadlift',
-  'Romanian Deadlift',
-  'Bench Press',
-  'Overhead Press',
-  'Bent-over Row',
-  'Pull-up',
-  'Lat Pulldown',
-  'Hip Thrust',
-  'Walking Lunge',
-  'Push-up',
-  'Plank',
-  'Kettlebell Swing',
-  'Burpee',
-  'Chạy bộ',
-  'Đạp xe',
-];
