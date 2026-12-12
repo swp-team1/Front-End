@@ -18,6 +18,7 @@ export const ROUTES = {
   // Flow 2: Class Booking & Schedule
   CLASSES: '/classes',
   SCHEDULE: '/schedule',
+  BOOKINGS: '/bookings',
 
   // Flow 3: Payment, Support & Reports
   PAYMENTS: '/payments',
@@ -57,4 +58,12 @@ export function paymentResultPath(
   paymentId: number,
 ): string {
   return `${route}?paymentId=${paymentId}`;
+}
+
+export function bookingSessionPath(weekStart: string, sessionId: number): string {
+  const params = new URLSearchParams({
+    week: weekStart,
+    sessionId: String(sessionId),
+  });
+  return `${ROUTES.BOOKINGS}?${params.toString()}`;
 }

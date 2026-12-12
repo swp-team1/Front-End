@@ -25,7 +25,7 @@ export interface UserListQuery {
 
 export type UserListResponse = PaginatedData<UserItem>;
 
-// Khớp CreateUserRequest của BE (POST /api/v1/users, chỉ Manager)
+// Khớp CreateUserRequest của BE (POST /api/v1/users: Manager mọi vai trò, Lễ tân chỉ MEMBER - FR-07)
 export interface CreateUserRequest {
   email: string;
   password: string;
@@ -33,14 +33,34 @@ export interface CreateUserRequest {
   phone?: string;
   role: UserRole;
   accountStatus?: AccountStatus;
+  fitnessGoal?: string;
+  experienceLevel?: string;
+  specialization?: string;
+  bio?: string;
 }
 
-// Bảng audit_logs (ERD). BE chưa có API → đang dùng mock
+// Khớp AuditLogResponse của BE (GET /api/v1/audit-logs, chỉ Manager - FR-15)
 export interface AuditLogItem {
   id: number;
-  actorName: string;
+  actorId: number | null;
+  actorEmail: string | null;
+  actorName: string | null;
   action: string;
   entityType: string;
   entityId: number | null;
+  oldData: Record<string, unknown> | null;
+  newData: Record<string, unknown> | null;
   createdAt: string; // UTC ISO-8601
 }
+
+export interface AuditLogQuery {
+  action?: string;
+  entityType?: string;
+  actorId?: number;
+  from?: string; // UTC ISO-8601
+  through?: string; // UTC ISO-8601
+  page: number; // bắt đầu từ 0
+  size: number;
+}
+
+export type AuditLogListResponse = PaginatedData<AuditLogItem>;

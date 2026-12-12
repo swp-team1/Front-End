@@ -1,5 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calendar, ChevronDown, Download, FileSpreadsheet, Printer } from 'lucide-react';
+import {
+  Calendar,
+  ChevronDown,
+  CreditCard,
+  Download,
+  FileSpreadsheet,
+  Printer,
+} from 'lucide-react';
+import { Notice } from '@/shared/components/Notice';
+import { PageHeader } from '@/shared/components/PageHeader';
+import { ErrorState } from '@/shared/components/StateBlock';
+import { StatusBadge } from '@/shared/components/StatusBadge';
+import { USE_MOCK_API } from '@/shared/api/httpClient';
+import { formatCurrencyVND } from '@/shared/utils/format';
 import { useManagerAnalyticsReport } from '@/features/reports/hooks/useReports';
 import { AnalyticsKpiGrid } from '@/features/reports/components/AnalyticsKpiGrid';
 import { RevenueSignupsChartCard } from '@/features/reports/components/RevenueSignupsChartCard';
@@ -13,33 +26,77 @@ const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
   { value: 'this_year', label: 'Năm nay' },
 ];
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  ONLINE: 'Thanh toán trực tuyến',
+  CASH: 'Tiền mặt',
+  BANK_TRANSFER: 'Chuyển khoản ngân hàng',
+};
+
 function buildReportCsv(report: ManagerAnalyticsReport): string {
+  const title = report.isMockData
+    ? 'Báo cáo & Thống kê SportCore (Mock UI)'
+    : 'Báo cáo & Thống kê SportCore';
+
   const rows: string[][] = [
-    ['Báo cáo & Thống kê SportCore (Mock UI)', report.periodLabel, report.dateRangeLabel],
+    [title, report.periodLabel, report.dateRangeLabel],
     [],
     ['Chỉ số KPI', 'Giá trị'],
     ['Tổng hội viên hoạt động', String(report.kpi.totalActiveMembers)],
     ['Doanh thu (VNĐ)', String(report.kpi.monthlyRevenueVnd)],
     ['Tỷ lệ lấp đầy lớp học (%)', String(report.kpi.classOccupancyRatePct)],
-    ['Lớp học hoạt động hôm nay', String(report.kpi.activeClassesToday)],
+    [
+      report.kpi.sessionsLabel ?? 'Lớp học hoạt động hôm nay',
+      String(report.kpi.activeClassesToday),
+    ],
     [],
-    ['Phân bổ gói thành viên', 'Số hội viên', 'Tỷ lệ (%)'],
-    ...report.membershipDistribution.map((s) => [s.name, String(s.membersCount), `${s.percentage}%`]),
-    [],
-    ['Tên lớp học', 'Bộ môn', 'Huấn luyện viên', 'Sĩ số', 'Sức chứa', 'Trạng thái'],
-    ...report.classEnrollments.map((c) => [
-      c.className,
-      c.sportCategory,
-      c.coachName,
-      String(c.enrolled),
-      String(c.capacity),
-      c.status === 'FULL' ? 'Đã đầy' : 'Còn chỗ',
+    ['Phân bổ gói thành viên', report.distributionUnitLabel ?? 'Số hội viên', 'Tỷ lệ (%)'],
+    ...report.membershipDistribution.map((s) => [
+      s.name,
+      String(s.membersCount),
+      `${s.percentage}%`,
     ]),
   ];
 
-  const escaped = rows.map((row) =>
-    row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(','),
+  if (report.revenueByPaymentMethod && report.revenueByPaymentMethod.length > 0) {
+    rows.push(
+      [],
+      ['Phương thức thanh toán', 'Số giao dịch', 'Doanh thu (VNĐ)', 'Tỷ lệ (%)'],
+      ...report.revenueByPaymentMethod.map((item) => [
+        PAYMENT_METHOD_LABELS[item.paymentMethod] ?? item.paymentMethod,
+        String(item.transactionCount),
+        String(item.revenueVnd),
+        `${item.percentage}%`,
+      ]),
+    );
+  }
+
+  rows.push(
+    [],
+    report.isMockData
+      ? ['Tên lớp học', 'Bộ môn', 'Huấn luyện viên', 'Sĩ số', 'Sức chứa', 'Trạng thái']
+      : ['Tên lớp học', 'Số buổi học', 'Lượt đặt', 'Sức chứa', 'Tỷ lệ lấp đầy (%)', 'Trạng thái'],
+    ...report.classEnrollments.map((c) =>
+      report.isMockData
+        ? [
+            c.className,
+            c.sportCategory,
+            c.coachName,
+            String(c.enrolled),
+            String(c.capacity),
+            c.status === 'FULL' ? 'Đã đầy' : 'Còn chỗ',
+          ]
+        : [
+            c.className,
+            String(c.sessionCount ?? 0),
+            String(c.enrolled),
+            String(c.capacity),
+            String(c.occupancyRatePercent ?? 0),
+            c.status === 'FULL' ? 'Đã đầy' : 'Còn chỗ',
+          ],
+    ),
   );
+
+  const escaped = rows.map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(','));
   return `\uFEFF${escaped.join('\r\n')}`;
 }
 
@@ -49,7 +106,8 @@ export function ReportsAnalyticsPage() {
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
-  const { data: report, isLoading } = useManagerAnalyticsReport(period);
+  const { data: report, isLoading, isError, error, refetch } = useManagerAnalyticsReport(period);
+  const isMockMode = report?.isMockData ?? USE_MOCK_API;
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -85,115 +143,94 @@ export function ReportsAnalyticsPage() {
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-6">
-      {/* Header + Controls */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Tổng quan doanh thu
-            </h1>
-            <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-              Mock UI
-            </span>
+      <PageHeader
+        title="Tổng quan doanh thu"
+        description={report ? report.dateRangeLabel : undefined}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            {isMockMode && <StatusBadge label="Dữ liệu mock" tone="warning" />}
+            <div className="relative flex items-center">
+              <Calendar className="pointer-events-none absolute left-3 h-4 w-4 text-muted" />
+              <select
+                aria-label="Chọn kỳ báo cáo"
+                value={period}
+                onChange={(e) => {
+                  setPeriod(e.target.value as ReportPeriod);
+                  setExportNotice(null);
+                }}
+                className="field field-sm appearance-none pr-8 pl-9"
+              >
+                {PERIOD_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted" />
+            </div>
+
+            <div ref={exportMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setExportMenuOpen((prev) => !prev)}
+                disabled={!report}
+                className="btn btn-primary btn-sm"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Xuất CSV / PDF
+              </button>
+
+              {exportMenuOpen && (
+                <div className="absolute right-0 z-20 mt-2 w-48 overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-content transition hover:bg-raised"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 text-brand-ink" />
+                    Tải xuống CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrintPdf}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-content transition hover:bg-raised"
+                  >
+                    <Printer className="h-4 w-4 text-muted" />
+                    In / Lưu PDF
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-          <p className="mt-1 text-sm text-slate-500">
-            Theo dõi hiệu suất trung tâm, tăng trưởng hội viên và nhu cầu lớp học.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {report && (
-            <span className="hidden text-xs font-medium text-slate-500 xl:inline">
-              {report.dateRangeLabel}
-            </span>
-          )}
-
-          <div className="relative flex items-center">
-            <Calendar className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
-            <select
-              aria-label="Chọn kỳ báo cáo"
-              value={period}
-              onChange={(e) => {
-                setPeriod(e.target.value as ReportPeriod);
-                setExportNotice(null);
-              }}
-              className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pr-8 pl-9 text-xs font-medium text-slate-700 shadow-xs outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-            >
-              {PERIOD_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-slate-400" />
-          </div>
-
-          <div ref={exportMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setExportMenuOpen((prev) => !prev)}
-              disabled={!report}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Xuất CSV / PDF
-            </button>
-
-            {exportMenuOpen && (
-              <div className="absolute right-0 z-20 mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                >
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                  Tải xuống CSV
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePrintPdf}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                >
-                  <Printer className="h-4 w-4 text-slate-500" />
-                  In / Lưu PDF
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {exportNotice && (
-        <div
-          role="status"
-          className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800"
-        >
-          <span>{exportNotice}</span>
-          <button
-            type="button"
-            onClick={() => setExportNotice(null)}
-            className="text-emerald-700 underline hover:text-emerald-900"
-          >
-            Đóng
-          </button>
-        </div>
+        <Notice tone="success" onClose={() => setExportNotice(null)}>
+          {exportNotice}
+        </Notice>
       )}
 
-      {isLoading || !report ? (
+      {isError ? (
+        <ErrorState
+          message={error instanceof Error ? error.message : 'Không tải được báo cáo.'}
+          onRetry={() => void refetch()}
+        />
+      ) : isLoading || !report ? (
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white p-5"
+                className="h-28 animate-pulse rounded-lg border border-line bg-surface p-5"
               />
             ))}
           </div>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="h-80 animate-pulse rounded-xl border border-slate-200 bg-white lg:col-span-8" />
-            <div className="h-80 animate-pulse rounded-xl border border-slate-200 bg-white lg:col-span-4" />
+            <div className="h-80 animate-pulse rounded-md border border-line bg-surface lg:col-span-8" />
+            <div className="h-80 animate-pulse rounded-md border border-line bg-surface lg:col-span-4" />
           </div>
-          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
+          <div className="h-64 animate-pulse rounded-md border border-line bg-surface" />
         </div>
       ) : (
         <>
@@ -204,6 +241,7 @@ export function ReportsAnalyticsPage() {
               <RevenueSignupsChartCard
                 series={report.revenueSeries}
                 footnote={report.seriesFootnote}
+                granularityLabels={report.granularityLabels}
                 comparisonText={report.revenueComparisonText}
               />
             </div>
@@ -211,13 +249,49 @@ export function ReportsAnalyticsPage() {
               <MembershipDistributionCard
                 slices={report.membershipDistribution}
                 totalMembers={report.totalMembersInDistribution}
+                unitLabel={report.distributionUnitLabel}
               />
             </div>
           </div>
 
+          {report.revenueByPaymentMethod && report.revenueByPaymentMethod.length > 0 && (
+            <section className="rounded-lg border border-line bg-surface p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-content">
+                  Doanh thu theo phương thức thanh toán
+                </h2>
+                <CreditCard className="h-4 w-4 text-muted" />
+              </div>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {report.revenueByPaymentMethod.map((item) => (
+                  <div
+                    key={item.paymentMethod}
+                    className="rounded-lg border border-line bg-raised p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-muted">
+                        {PAYMENT_METHOD_LABELS[item.paymentMethod] ?? item.paymentMethod}
+                      </span>
+                      <span className="rounded bg-ok-soft px-1.5 py-0.5 text-xs font-semibold text-ok tabular-nums">
+                        {item.percentage}%
+                      </span>
+                    </div>
+                    <p className="mt-2 text-lg font-bold text-content tabular-nums">
+                      {formatCurrencyVND(item.revenueVnd)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {new Intl.NumberFormat('vi-VN').format(item.transactionCount)} giao dịch
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <ClassEnrollmentTableCard
             items={report.classEnrollments}
             totalScheduledClassesToday={report.totalScheduledClassesToday}
+            isMockData={report.isMockData}
           />
         </>
       )}

@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bell,
   Bot,
+  CalendarCheck,
   CalendarDays,
   CheckSquare,
   ClipboardList,
@@ -21,128 +22,109 @@ import { ROUTES } from '@/shared/constants/routes';
 
 export interface NavItem {
   label: string;
+  /** Tên riêng theo vai trò, khi cùng một trang nhưng mỗi vai trò dùng vào việc khác nhau. */
+  roleLabels?: Partial<Record<UserRole, string>>;
   to: string;
   icon: LucideIcon;
   roles: readonly UserRole[];
-  section: 'Tổng quan' | 'Must-have (Flow 1–3)' | 'Mở rộng (Flow 4–6)';
+  /** Trang chưa làm xong, gom riêng xuống cuối menu để không lẫn với trang dùng được. */
+  upcoming?: boolean;
 }
 
-const ALL_ROLES: readonly UserRole[] = [
-  UserRole.MANAGER,
-  UserRole.COACH,
-  UserRole.MEMBER,
-  UserRole.RECEPTIONIST,
-];
+const { MANAGER, COACH, MEMBER, RECEPTIONIST } = UserRole;
+const ALL_ROLES: readonly UserRole[] = [MANAGER, COACH, MEMBER, RECEPTIONIST];
 
 export const NAV_ITEMS: NavItem[] = [
   {
     label: 'Tổng quan',
+    roleLabels: { [RECEPTIONIST]: 'Quầy lễ tân', [COACH]: 'Hôm nay' },
     to: ROUTES.DASHBOARD,
     icon: LayoutDashboard,
     roles: ALL_ROLES,
-    section: 'Tổng quan',
-  },
-  // Flow 1
-  {
-    label: 'Người dùng & Vai trò',
-    to: ROUTES.USERS,
-    icon: Users,
-    roles: [UserRole.MANAGER, UserRole.RECEPTIONIST],
-    section: 'Must-have (Flow 1–3)',
   },
   {
-    label: 'Gói thành viên',
-    to: ROUTES.MEMBERSHIPS,
-    icon: Package,
-    roles: [UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER],
-    section: 'Must-have (Flow 1–3)',
-  },
-  {
-    label: 'Lịch sử hệ thống',
-    to: ROUTES.AUDIT_LOGS,
-    icon: FileSearch,
-    roles: [UserRole.MANAGER],
-    section: 'Must-have (Flow 1–3)',
-  },
-  // Flow 2
-  {
-    label: 'Lớp học & Phòng tập',
-    to: ROUTES.CLASSES,
-    icon: Dumbbell,
-    roles: [UserRole.MANAGER, UserRole.COACH, UserRole.RECEPTIONIST, UserRole.MEMBER],
-    section: 'Must-have (Flow 1–3)',
-  },
-  {
-    label: 'Lịch học & Đặt lớp',
+    label: 'Lịch học',
+    roleLabels: { [COACH]: 'Lịch dạy' },
     to: ROUTES.SCHEDULE,
     icon: CalendarDays,
     roles: ALL_ROLES,
-    section: 'Must-have (Flow 1–3)',
   },
-  // Flow 3
   {
-    label: 'Thanh toán & Hóa đơn',
+    label: 'Đặt buổi tập',
+    roleLabels: { [RECEPTIONIST]: 'Đặt hộ' },
+    to: ROUTES.BOOKINGS,
+    icon: CalendarCheck,
+    roles: [MEMBER, RECEPTIONIST],
+  },
+  { label: 'Lớp & phòng', to: ROUTES.CLASSES, icon: Dumbbell, roles: ALL_ROLES },
+  {
+    label: 'Gói tập',
+    to: ROUTES.MEMBERSHIPS,
+    icon: Package,
+    roles: [MANAGER, RECEPTIONIST, MEMBER],
+  },
+  {
+    label: 'Thanh toán',
     to: ROUTES.PAYMENTS,
     icon: CreditCard,
-    roles: [UserRole.MANAGER, UserRole.RECEPTIONIST, UserRole.MEMBER],
-    section: 'Must-have (Flow 1–3)',
+    roles: [MANAGER, RECEPTIONIST, MEMBER],
   },
   {
-    label: 'Báo cáo & Thống kê',
-    to: ROUTES.REPORTS,
-    icon: BarChart3,
-    roles: [UserRole.MANAGER],
-    section: 'Must-have (Flow 1–3)',
+    label: 'Người dùng',
+    roleLabels: { [RECEPTIONIST]: 'Thành viên' },
+    to: ROUTES.USERS,
+    icon: Users,
+    roles: [MANAGER, RECEPTIONIST],
   },
+  { label: 'Báo cáo', to: ROUTES.REPORTS, icon: BarChart3, roles: [MANAGER] },
   {
-    label: 'Hỗ trợ thành viên',
+    label: 'Hỗ trợ',
     to: ROUTES.SUPPORT,
     icon: Headphones,
-    roles: [UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.MEMBER],
-    section: 'Must-have (Flow 1–3)',
+    roles: [RECEPTIONIST, MANAGER, MEMBER],
   },
-  // Flow 4
   {
-    label: 'Điểm danh & Check-in',
+    label: 'Nhật ký hệ thống',
+    to: ROUTES.AUDIT_LOGS,
+    icon: FileSearch,
+    roles: [MANAGER],
+  },
+
+  // Các trang chưa làm giao diện chi tiết
+  {
+    label: 'Điểm danh',
     to: ROUTES.ATTENDANCE,
     icon: CheckSquare,
-    roles: [UserRole.RECEPTIONIST, UserRole.COACH, UserRole.MEMBER],
-    section: 'Mở rộng (Flow 4–6)',
+    roles: [RECEPTIONIST, COACH, MEMBER],
+    upcoming: true,
   },
   {
     label: 'Kế hoạch tập luyện',
     to: ROUTES.TRAINING,
     icon: ClipboardList,
-    roles: [UserRole.COACH, UserRole.MEMBER],
-    section: 'Mở rộng (Flow 4–6)',
+    roles: [COACH, MEMBER],
+    upcoming: true,
   },
+  { label: 'Thông báo', to: ROUTES.NOTIFICATIONS, icon: Bell, roles: ALL_ROLES, upcoming: true },
   {
-    label: 'Thông báo',
-    to: ROUTES.NOTIFICATIONS,
-    icon: Bell,
-    roles: ALL_ROLES,
-    section: 'Mở rộng (Flow 4–6)',
-  },
-  // Flow 5 & 6
-  {
-    label: 'AI Gợi ý bài tập',
+    label: 'Gợi ý bài tập (AI)',
     to: ROUTES.AI_WORKOUT,
     icon: Sparkles,
-    roles: [UserRole.COACH],
-    section: 'Mở rộng (Flow 4–6)',
+    roles: [COACH],
+    upcoming: true,
   },
   {
-    label: 'AI Trợ lý học viên',
+    label: 'Trợ lý tập luyện (AI)',
     to: ROUTES.AI_ASSISTANT,
     icon: Bot,
-    roles: [UserRole.MEMBER],
-    section: 'Mở rộng (Flow 4–6)',
+    roles: [MEMBER],
+    upcoming: true,
   },
   {
     label: 'Hồ sơ cá nhân',
     to: ROUTES.PROFILE,
     icon: UserCheck,
     roles: ALL_ROLES,
-    section: 'Tổng quan',
+    upcoming: true,
   },
 ];

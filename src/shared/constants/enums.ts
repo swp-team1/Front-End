@@ -53,6 +53,7 @@ export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
 
 export const PaymentStatus = {
   PENDING: 'PENDING',
+  RECONCILIATION_REQUIRED: 'RECONCILIATION_REQUIRED',
   PAID: 'PAID',
   FAILED: 'FAILED',
   REFUNDED: 'REFUNDED',
@@ -80,6 +81,8 @@ export const NotificationType = {
   SUBSCRIPTION_EXPIRING: 'SUBSCRIPTION_EXPIRING',
   SUBSCRIPTION_EXPIRED: 'SUBSCRIPTION_EXPIRED',
   PAYMENT_CONFIRMED: 'PAYMENT_CONFIRMED',
+  PAYMENT_FAILED: 'PAYMENT_FAILED',
+  PAYMENT_RECONCILIATION_REQUIRED: 'PAYMENT_RECONCILIATION_REQUIRED',
   GENERAL: 'GENERAL',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];

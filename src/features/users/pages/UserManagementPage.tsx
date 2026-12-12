@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { AccountStatus, UserRole } from '@/shared/constants/enums';
-import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { formatDateTimeVN } from '@/shared/utils/format';
 import { cn } from '@/shared/utils/cn';
+import { PageHeader } from '@/shared/components/PageHeader';
+import { Tabs } from '@/shared/components/Tabs';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { useUpdateUserStatus, useUsersList } from '@/features/users/hooks/useUsers';
 import { UserAvatar } from '@/features/users/components/UserAvatar';
@@ -21,16 +22,16 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
-  [UserRole.MEMBER]: 'bg-blue-50 text-blue-600',
-  [UserRole.COACH]: 'bg-violet-50 text-violet-600',
-  [UserRole.RECEPTIONIST]: 'bg-amber-50 text-amber-700',
-  [UserRole.MANAGER]: 'bg-emerald-50 text-emerald-700',
+  [UserRole.MEMBER]: 'bg-info-soft text-info',
+  [UserRole.COACH]: 'bg-info-soft text-info',
+  [UserRole.RECEPTIONIST]: 'bg-warn-soft text-warn',
+  [UserRole.MANAGER]: 'bg-raised text-content',
 };
 
 const ACCOUNT_STATUS_CONFIG: Record<AccountStatus, { label: string; className: string }> = {
-  [AccountStatus.ACTIVE]: { label: 'Đang hoạt động', className: 'bg-emerald-50 text-emerald-600' },
-  [AccountStatus.INACTIVE]: { label: 'Ngừng hoạt động', className: 'bg-rose-50 text-rose-600' },
-  [AccountStatus.LOCKED]: { label: 'Đã khóa', className: 'bg-slate-100 text-slate-600' },
+  [AccountStatus.ACTIVE]: { label: 'Đang hoạt động', className: 'bg-ok-soft text-ok' },
+  [AccountStatus.INACTIVE]: { label: 'Ngừng hoạt động', className: 'bg-danger-soft text-danger' },
+  [AccountStatus.LOCKED]: { label: 'Đã khóa', className: 'bg-raised text-muted' },
 };
 
 // Mỗi tab danh sách tương ứng một giá trị role gửi lên GET /api/v1/users
@@ -39,37 +40,60 @@ const TAB_ROLE: Record<'members' | 'coaches', UserRole> = {
   coaches: UserRole.COACH,
 };
 
-const selectClass =
-  'rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15';
+const selectClass = 'field';
 
 export function UserManagementPage() {
   const currentUser = useAuthStore((s) => s.user);
-  // Phân quyền trên giao diện: chỉ Manager được tạo, đổi vai trò, đổi trạng thái, xem nhật ký.
-  // BE vẫn chặn bằng @PreAuthorize("hasRole('MANAGER')"); ẩn nút ở FE chỉ để tránh lỗi 403.
+  // Phân quyền trên giao diện:
+  // - Manager: tạo mọi vai trò, đổi vai trò, đổi trạng thái, xem nhật ký.
+  // - Receptionist: xem thành viên (FR-06) và tạo tài khoản thành viên (FR-07).
+  // BE vẫn chặn bằng @PreAuthorize; ẩn nút ở FE chỉ để tránh lỗi 403.
   const isManager = currentUser?.role === UserRole.MANAGER;
+  const isReceptionist = currentUser?.role === UserRole.RECEPTIONIST;
+  const canCreateUser = isManager || isReceptionist;
 
   const [activeTab, setActiveTab] = useState<UserTab>('members');
   const [staffRole, setStaffRole] = useState<UserRole>(UserRole.RECEPTIONIST);
   const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<AccountStatus | ''>('');
   const [page, setPage] = useState(0); // Spring Pageable đếm từ 0
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedKeyword(keyword.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [keyword]);
 
   const listRole =
     activeTab === 'members' || activeTab === 'coaches' ? TAB_ROLE[activeTab] : staffRole;
 
-  const { data: userList, isLoading } = useUsersList({
-    role: listRole,
-    status: statusFilter || undefined, // không gửi tham số khi chọn "Tất cả"
-    keyword: keyword.trim() || undefined,
-    page,
-    size: PAGE_SIZE,
-  });
+  const isDirectoryTab = activeTab !== 'audit';
+
+  const {
+    data: userList,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useUsersList(
+    {
+      role: listRole,
+      status: statusFilter || undefined, // không gửi tham số khi chọn "Tất cả"
+      keyword: debouncedKeyword || undefined,
+      page,
+      size: PAGE_SIZE,
+    },
+    isDirectoryTab,
+  );
   const updateStatus = useUpdateUserStatus();
 
-  // BE dev chưa có API đọc nhật ký.
-  const showAuditLog = isManager && USE_MOCK_API;
+  // FR-15: Chỉ Manager được xem nhật ký hoạt động (GET /api/v1/audit-logs)
+  const showAuditLog = isManager;
 
   // Lễ tân chỉ tìm và xem thành viên (FR-06)
   const tabs: { key: UserTab; label: string }[] = isManager
@@ -85,60 +109,58 @@ export function UserManagementPage() {
     setActiveTab(nextTab);
     setStatusFilter('');
     setPage(0);
+    setActionError(null);
   };
 
-  // Nút "Vô hiệu hóa" / "Kích hoạt" → PATCH /api/v1/users/{id}/status
-  const handleToggleStatus = (user: UserItem) => {
-    const nextStatus =
-      user.accountStatus === AccountStatus.ACTIVE ? AccountStatus.INACTIVE : AccountStatus.ACTIVE;
+  // Đổi trạng thái tài khoản → PATCH /api/v1/users/{id}/status (ACTIVE / INACTIVE / LOCKED)
+  const handleChangeStatus = (user: UserItem, nextStatus: AccountStatus) => {
     const question =
-      nextStatus === AccountStatus.INACTIVE
-        ? `Vô hiệu hóa tài khoản ${user.fullName}? Người này sẽ không đăng nhập được nữa.`
-        : `Kích hoạt lại tài khoản ${user.fullName}?`;
+      nextStatus === AccountStatus.LOCKED
+        ? `Khóa tài khoản ${user.fullName}? Người này sẽ không đăng nhập được nữa.`
+        : nextStatus === AccountStatus.INACTIVE
+          ? `Vô hiệu hóa tài khoản ${user.fullName}? Người này sẽ không đăng nhập được nữa.`
+          : user.accountStatus === AccountStatus.LOCKED
+            ? `Mở khóa tài khoản ${user.fullName}?`
+            : `Kích hoạt lại tài khoản ${user.fullName}?`;
     if (!window.confirm(question)) return;
-    updateStatus.mutate({ userId: user.id, accountStatus: nextStatus });
+
+    setActionError(null);
+    updateStatus.mutate(
+      { userId: user.id, accountStatus: nextStatus },
+      {
+        onError: (err) => {
+          setActionError(
+            err instanceof Error ? err.message : 'Không thể cập nhật trạng thái tài khoản.',
+          );
+        },
+      },
+    );
   };
 
   const items = userList?.items ?? [];
   const totalElements = userList?.totalElements ?? 0;
-  const totalPages = userList?.totalPages ?? 1;
+  const totalPages = Math.max(1, userList?.totalPages ?? 1);
   const rangeStart = totalElements === 0 ? 0 : page * PAGE_SIZE + 1;
   const rangeEnd = Math.min((page + 1) * PAGE_SIZE, totalElements);
-  const isDirectoryTab = activeTab !== 'audit';
+  const columnCount = isManager ? 6 : 5;
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
-        <nav
-          className="-mb-px flex items-center gap-6 overflow-x-auto"
-          aria-label="Danh mục quản lý người dùng"
-        >
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleTabChange(tab.key)}
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-2 border-b-2 pb-3 text-sm font-medium transition',
-                  isActive
-                    ? 'border-emerald-600 text-emerald-600'
-                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800',
-                )}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
+      <PageHeader title={isManager ? 'Người dùng' : 'Thành viên'} />
+      {tabs.length > 1 && (
+        <Tabs
+          ariaLabel="Danh mục quản lý người dùng"
+          items={tabs.map(({ key, label }) => ({ id: key, label }))}
+          value={activeTab}
+          onChange={handleTabChange}
+        />
+      )}
 
       {isDirectoryTab && (
-        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-          <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 sm:p-5">
+        <section className="overflow-hidden rounded-lg border border-line bg-surface">
+          <div className="flex flex-wrap items-center gap-3 border-b border-line p-4 sm:p-5">
             <div className="relative min-w-[240px] flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" />
               <input
                 type="search"
                 value={keyword}
@@ -146,9 +168,9 @@ export function UserManagementPage() {
                   setKeyword(e.target.value);
                   setPage(0);
                 }}
-                placeholder="Tìm theo tên hoặc email"
+                placeholder="Tìm theo tên, email hoặc số điện thoại"
                 aria-label="Tìm kiếm người dùng"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/40 py-2 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15"
+                className="field w-full pr-3.5 pl-10"
               />
             </div>
 
@@ -182,25 +204,42 @@ export function UserManagementPage() {
               <option value={AccountStatus.LOCKED}>Đã khóa</option>
             </select>
 
-            {isManager && (
+            {canCreateUser && (
               <button
                 type="button"
                 onClick={() => {
                   setEditingUser(null);
                   setModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-emerald-700"
+                className="btn btn-primary"
               >
                 <Plus className="h-4 w-4" />
-                Thêm người dùng
+                {isManager ? 'Thêm người dùng' : 'Thêm thành viên'}
               </button>
             )}
           </div>
 
+          {actionError && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 border-b border-danger/30 bg-danger-soft px-5 py-3 text-xs text-danger"
+            >
+              <span>{actionError}</span>
+              <button
+                type="button"
+                aria-label="Đóng thông báo lỗi"
+                onClick={() => setActionError(null)}
+                className="inline-flex h-5 w-5 items-center justify-center rounded text-danger hover:bg-danger/10"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60 text-xs font-medium text-slate-500">
+                <tr className="border-b border-line bg-raised text-xs font-medium text-muted">
                   <th className="px-5 py-3 font-medium">Người dùng</th>
                   <th className="px-4 py-3 font-medium">Email / Số điện thoại</th>
                   <th className="px-4 py-3 font-medium">Vai trò</th>
@@ -209,16 +248,34 @@ export function UserManagementPage() {
                   {isManager && <th className="px-5 py-3 text-right font-medium">Thao tác</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-line text-sm">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={columnCount} className="px-5 py-10 text-center text-sm text-muted">
                       Đang tải danh sách người dùng...
+                    </td>
+                  </tr>
+                ) : isError ? (
+                  <tr>
+                    <td colSpan={columnCount} className="px-5 py-10 text-center">
+                      <p className="text-sm text-danger">
+                        {error instanceof Error
+                          ? error.message
+                          : 'Không thể tải danh sách người dùng.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void refetch()}
+                        className="btn btn-secondary mt-3 inline-flex items-center gap-1.5 text-xs"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Thử lại
+                      </button>
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={columnCount} className="px-5 py-10 text-center text-sm text-muted">
                       Không tìm thấy người dùng phù hợp với bộ lọc hiện tại.
                     </td>
                   </tr>
@@ -230,26 +287,24 @@ export function UserManagementPage() {
                     const isSelf = user.id === currentUser?.id;
 
                     return (
-                      <tr key={user.id} className="transition hover:bg-slate-50/70">
+                      <tr key={user.id} className="transition hover:bg-raised">
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
                             <UserAvatar fullName={user.fullName} />
                             <div className="min-w-0">
-                              <p className="truncate font-semibold text-slate-900">
-                                {user.fullName}
-                              </p>
-                              <p className="text-xs text-slate-400">#{user.id}</p>
+                              <p className="truncate font-semibold text-content">{user.fullName}</p>
+                              <p className="text-xs text-muted">#{user.id}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3.5">
-                          <p className="text-sm text-slate-700">{user.email}</p>
-                          <p className="text-xs text-slate-400">{user.phone ?? '—'}</p>
+                          <p className="text-sm text-content">{user.email}</p>
+                          <p className="text-xs text-muted">{user.phone ?? '—'}</p>
                         </td>
                         <td className="px-4 py-3.5">
                           <span
                             className={cn(
-                              'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+                              'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium',
                               ROLE_BADGE_CLASSES[user.role],
                             )}
                           >
@@ -259,14 +314,14 @@ export function UserManagementPage() {
                         <td className="px-4 py-3.5">
                           <span
                             className={cn(
-                              'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+                              'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium',
                               statusBadge.className,
                             )}
                           >
                             {statusBadge.label}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-sm text-slate-600">
+                        <td className="px-4 py-3.5 text-sm text-muted">
                           {user.lastLoginAt ? formatDateTimeVN(user.lastLoginAt) : 'Chưa đăng nhập'}
                         </td>
                         {isManager && (
@@ -279,23 +334,43 @@ export function UserManagementPage() {
                                     setEditingUser(user);
                                     setModalOpen(true);
                                   }}
-                                  className="text-slate-600 transition hover:text-slate-900"
+                                  className="text-muted transition hover:text-content"
                                 >
                                   Đổi vai trò
                                 </button>
-                                <button
-                                  type="button"
-                                  disabled={updateStatus.isPending}
-                                  onClick={() => handleToggleStatus(user)}
-                                  className={cn(
-                                    'transition',
-                                    isActive
-                                      ? 'text-rose-600 hover:text-rose-700'
-                                      : 'text-emerald-600 hover:text-emerald-700',
-                                  )}
-                                >
-                                  {isActive ? 'Vô hiệu hóa' : 'Kích hoạt'}
-                                </button>
+                                {isActive ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={updateStatus.isPending}
+                                      onClick={() => handleChangeStatus(user, AccountStatus.LOCKED)}
+                                      className="text-warn transition hover:text-content"
+                                    >
+                                      Khóa
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={updateStatus.isPending}
+                                      onClick={() =>
+                                        handleChangeStatus(user, AccountStatus.INACTIVE)
+                                      }
+                                      className="text-danger transition hover:text-danger"
+                                    >
+                                      Vô hiệu hóa
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={updateStatus.isPending}
+                                    onClick={() => handleChangeStatus(user, AccountStatus.ACTIVE)}
+                                    className="text-brand-ink transition hover:text-content"
+                                  >
+                                    {user.accountStatus === AccountStatus.LOCKED
+                                      ? 'Mở khóa'
+                                      : 'Kích hoạt'}
+                                  </button>
+                                )}
                               </div>
                             )}
                           </td>
@@ -308,7 +383,7 @@ export function UserManagementPage() {
             </table>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted">
             <span>
               Hiển thị {rangeStart}–{rangeEnd} trên {totalElements.toLocaleString('vi-VN')} người
               dùng
@@ -323,7 +398,7 @@ export function UserManagementPage() {
                   aria-label="Trang trước"
                   disabled={page <= 0}
                   onClick={() => setPage((prev) => Math.max(0, prev - 1))}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-muted transition hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -332,7 +407,7 @@ export function UserManagementPage() {
                   aria-label="Trang sau"
                   disabled={userList?.last ?? true}
                   onClick={() => setPage((prev) => prev + 1)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-muted transition hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -346,13 +421,14 @@ export function UserManagementPage() {
         <RecentAuditLogsCard limit={3} onViewAll={() => handleTabChange('audit')} />
       )}
 
-      {showAuditLog && activeTab === 'audit' && <RecentAuditLogsCard limit={50} expanded />}
+      {showAuditLog && activeTab === 'audit' && <RecentAuditLogsCard limit={10} expanded />}
 
-      {isManager && (
+      {canCreateUser && (
         <UserFormModal
           open={modalOpen}
-          editingUser={editingUser}
-          defaultRole={listRole}
+          editingUser={isManager ? editingUser : null}
+          defaultRole={isReceptionist ? UserRole.MEMBER : listRole}
+          memberOnly={isReceptionist}
           onClose={() => setModalOpen(false)}
         />
       )}

@@ -3,13 +3,15 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, Eye, EyeOff, LogIn } from 'lucide-react';
 import { USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { authFormError } from '@/features/auth/formErrors';
 import { authApi } from '@/features/auth/api/authApi';
 import { useAuthStore } from '@/features/auth/store/authStore';
+import { Button } from '@/shared/components/Button';
+import { Notice } from '@/shared/components/Notice';
+import { TextField } from '@/shared/components/TextField';
 import { AuthSplitLayout } from '@/features/auth/components/AuthSplitLayout';
 
 const REMEMBER_EMAIL_KEY = 'sportcore_remember_email';
@@ -59,7 +61,6 @@ export function LoginPage() {
     navState.successMessage ?? null,
   );
   const [serverError, setServerError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
 
   const savedEmail = getSavedEmail();
   const initialEmail = navState.registeredEmail ?? savedEmail;
@@ -116,123 +117,74 @@ export function LoginPage() {
 
   return (
     <AuthSplitLayout
-      activeTab="login"
-      title="Chào mừng trở lại"
-      subtitle="Đăng nhập để quản lý lịch tập, gói hội viên và hoạt động trung tâm."
+      title="Trở lại tập thôi"
+      subtitle="Đăng nhập để xem lịch, đặt buổi và kiểm tra số buổi còn lại."
       footer={
-        <p className="text-center text-sm text-slate-600">
+        <p>
           Chưa có tài khoản?{' '}
-          <Link to={ROUTES.REGISTER} className="font-semibold text-emerald-600 hover:underline">
+          <Link
+            to={ROUTES.REGISTER}
+            className="inline-flex min-h-11 items-center font-semibold text-brand-ink underline-offset-4 hover:underline"
+          >
             Đăng ký học viên
           </Link>
         </p>
       }
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        {successMessage && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
-          >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-            <span>{successMessage}</span>
-          </div>
-        )}
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4.5" noValidate>
+        {successMessage && <Notice tone="success">{successMessage}</Notice>}
+        {serverError && <Notice tone="danger">{serverError}</Notice>}
 
-        {serverError && (
-          <div
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-          >
-            {serverError}
-          </div>
-        )}
+        <TextField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="ban@example.com"
+          error={errors.email?.message}
+          {...register('email')}
+        />
+        <TextField
+          id="password"
+          label="Mật khẩu"
+          type="password"
+          autoComplete="current-password"
+          error={errors.password?.message}
+          {...register('password')}
+        />
 
-        <div>
-          <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-700">
-            Email
-          </label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            {...register('email')}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-            placeholder="you@sportcenter.vn"
-          />
-          {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>}
-        </div>
-
-        <div>
-          <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-700">
-            Mật khẩu
-          </label>
-          <div className="relative">
-            <input
-              id="password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              {...register('password')}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-              placeholder="••••••••"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 transition hover:text-slate-600"
-            >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
-          {errors.password && (
-            <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-600 select-none">
-            <input
-              type="checkbox"
-              {...register('rememberMe')}
-              className="h-4 w-4 rounded border-slate-300 text-emerald-600 accent-emerald-600 focus:ring-emerald-500"
-            />
-            <span>Ghi nhớ đăng nhập</span>
+        <div className="flex items-center justify-between gap-3">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 select-none">
+            {/* Chỉ nhớ email trên máy này, không giữ phiên đăng nhập. */}
+            <input type="checkbox" {...register('rememberMe')} className="h-5 w-5 accent-brand" />
+            <span>Ghi nhớ email</span>
           </label>
           <Link
             to={ROUTES.FORGOT_PASSWORD}
-            className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline"
+            className="inline-flex min-h-11 items-center font-semibold text-brand-ink underline-offset-4 hover:underline"
           >
             Quên mật khẩu?
           </Link>
         </div>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
-        >
-          <LogIn className="h-4 w-4" />
+        <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
           {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
-        </button>
+        </Button>
       </form>
 
       {USE_MOCK_API && (
-        <div className="mt-6 border-t border-slate-200 pt-5">
-          <p className="mb-2.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            Đăng nhập nhanh (Chế độ Mock)
-          </p>
-          <div className="grid grid-cols-2 gap-2">
+        <div className="mt-5 border-t border-line pt-4 text-sm text-muted">
+          <p>Chế độ Mock: vào nhanh theo vai trò</p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
             {Object.values(UserRole).map((role) => (
-              <button
+              <Button
                 key={role}
-                type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => handleQuickDemo(role)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
               >
                 {USER_ROLE_LABELS[role]}
-              </button>
+              </Button>
             ))}
           </div>
         </div>

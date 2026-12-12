@@ -82,7 +82,8 @@ function seed() {
     {
       id: 1,
       name: 'Gói Tháng Cơ bản (30 ngày)',
-      description: 'Phù hợp người mới bắt đầu, sử dụng toàn bộ khu tập cơ bản và tối đa 12 buổi lớp nhóm.',
+      description:
+        'Phù hợp người mới bắt đầu, sử dụng toàn bộ khu tập cơ bản và tối đa 12 buổi lớp nhóm.',
       price: 650_000,
       durationDays: 30,
       sessionLimit: 12,
@@ -92,7 +93,8 @@ function seed() {
     {
       id: 2,
       name: 'Gói Quý Pro (90 ngày)',
-      description: 'Không giới hạn số buổi tập trong 90 ngày, ưu tiên đặt lịch các lớp Yoga, Boxing & HIIT.',
+      description:
+        'Không giới hạn số buổi tập trong 90 ngày, ưu tiên đặt lịch các lớp Yoga, Boxing & HIIT.',
       price: 1_950_000,
       durationDays: 90,
       sessionLimit: null,
@@ -102,7 +104,8 @@ function seed() {
     {
       id: 3,
       name: 'Gói Năm VIP (365 ngày)',
-      description: 'Trọn gói 365 ngày không giới hạn buổi tập, kèm tư vấn kế hoạch tập luyện định kỳ.',
+      description:
+        'Trọn gói 365 ngày không giới hạn buổi tập, kèm tư vấn kế hoạch tập luyện định kỳ.',
       price: 7_580_000,
       durationDays: 365,
       sessionLimit: null,
@@ -228,8 +231,7 @@ function toSubscriptionDto(sub: StoredMockSubscription): MemberSubscription {
 function computeNextStartDate(memberId: number, today: string): string {
   const latestEnd = mockSubscriptions
     .filter(
-      (sub) =>
-        sub.memberId === memberId && PERIOD_STATUSES.has(sub.status) && sub.endDate >= today,
+      (sub) => sub.memberId === memberId && PERIOD_STATUSES.has(sub.status) && sub.endDate >= today,
     )
     .map((sub) => sub.endDate)
     .sort()
@@ -376,6 +378,29 @@ export async function mockListSubscriptionsForMember(
     .sort((a, b) => b.id - a.id)
     .map(toSubscriptionDto);
   return { code: 200, message: 'Success', data };
+}
+
+/** Đồng bộ fixture Membership khi Payment ghi nhận thu tại quầy trong chế độ mô phỏng. */
+export function settleCounterSubscriptionMock(
+  memberId: number,
+  subscriptionId: number,
+  amount: number,
+) {
+  const subscription = mockSubscriptions.find(
+    (item) => item.memberId === memberId && item.id === subscriptionId,
+  );
+  if (
+    !subscription ||
+    subscription.status !== SubscriptionStatus.PENDING_PAYMENT ||
+    subscription.price !== amount
+  ) {
+    throw new ApiClientError(409, 'Gói đăng ký không còn chờ khoản thanh toán này.');
+  }
+  subscription.status =
+    subscription.startDate > toDateKeyVN()
+      ? SubscriptionStatus.SCHEDULED
+      : SubscriptionStatus.ACTIVE;
+  return toSubscriptionDto(subscription);
 }
 
 export async function mockCreateSubscription(
