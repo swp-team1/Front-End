@@ -1,4 +1,12 @@
-import { CalendarClock, CalendarX, CreditCard, Headphones, Info, Package } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarX,
+  CreditCard,
+  Dumbbell,
+  Headphones,
+  Info,
+  Package,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { NotificationType, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
@@ -14,6 +22,7 @@ const CLASS: TypeView = { icon: CalendarClock, to: ROUTES.SCHEDULE, linkLabel: '
 const PACKAGE: TypeView = { icon: Package, to: ROUTES.MEMBERSHIPS, linkLabel: 'Xem gói tập' };
 const PAYMENT: TypeView = { icon: CreditCard, to: ROUTES.PAYMENTS, linkLabel: 'Xem thanh toán' };
 const SUPPORT: TypeView = { icon: Headphones, to: ROUTES.SUPPORT, linkLabel: 'Xem yêu cầu hỗ trợ' };
+const PT: TypeView = { icon: Dumbbell, to: ROUTES.PT, linkLabel: 'Xem lịch PT' };
 const GENERAL: TypeView = { icon: Info, to: null, linkLabel: '' };
 
 const VIEWS: Record<NotificationType, TypeView> = {
@@ -28,14 +37,20 @@ const VIEWS: Record<NotificationType, TypeView> = {
   PAYMENT_RECONCILIATION_REQUIRED: PAYMENT,
   SUPPORT_REQUEST_CREATED: SUPPORT,
   SUPPORT_REQUEST_UPDATED: SUPPORT,
+  PT_BOOKING_CONFIRMED: PT,
+  PT_BOOKING_CANCELLED: { ...PT, icon: CalendarX },
   GENERAL,
 };
+
+/** Trang Coach được vào trong các trang trên. */
+const COACH_PAGES = new Set<string>([ROUTES.SCHEDULE, ROUTES.PT]);
 
 /** BE không trả id đối tượng nên chỉ dẫn tới trang của module, chưa mở thẳng được đúng bản ghi. */
 export function notificationView(type: NotificationType, role: UserRole): TypeView {
   const view = VIEWS[type] ?? GENERAL;
-  // Coach chỉ có quyền vào trang lịch trong các trang trên.
-  return role === UserRole.COACH && view.to !== ROUTES.SCHEDULE ? { ...view, to: null } : view;
+  return role === UserRole.COACH && view.to && !COACH_PAGES.has(view.to)
+    ? { ...view, to: null }
+    : view;
 }
 
 const SUPPORT_STATUS: Record<string, string> = {
@@ -58,6 +73,8 @@ const TITLES: Record<string, string> = {
   'Subscription expired': 'Gói tập đã hết hạn',
   'Support request received': 'Đã nhận yêu cầu hỗ trợ',
   'Support request updated': 'Yêu cầu hỗ trợ có cập nhật',
+  'PT session booked': 'Đã đặt buổi PT',
+  'PT session cancelled': 'Buổi PT bị hủy',
 };
 
 /** Mẫu câu tiếng Anh trong các service của BE → câu tiếng Việt. */
@@ -109,6 +126,16 @@ const MESSAGES: [RegExp, (...parts: string[]) => string][] = [
   [
     /^Your membership subscription (\d+) has expired\.$/,
     (id) => `Đăng ký gói #${id} đã hết hạn. Gia hạn để tiếp tục đặt buổi.`,
+  ],
+  [
+    /^A PT session with (.+) was booked for you on ([\d-]+) at (\d\d:\d\d)\S*\.$/,
+    (coach, date, time) =>
+      `Trung tâm đã đặt cho bạn buổi PT với ${coach} lúc ${time} ngày ${formatLocalDate(date)}.`,
+  ],
+  [
+    /^Your PT session on ([\d-]+) at (\d\d:\d\d)\S* was cancelled and your credit has been refunded\.$/,
+    (date, time) =>
+      `Buổi PT lúc ${time} ngày ${formatLocalDate(date)} đã bị hủy. Bạn được hoàn lại 1 buổi.`,
   ],
   [
     /^Your support request "(.+)" has been received\.$/,

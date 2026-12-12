@@ -7,7 +7,8 @@ import type {
   AttendanceBooking,
   AttendanceRecord,
   AttendanceSession,
-  CheckInRequest,
+  MarkAttendanceRequest,
+  SessionStudent,
 } from '@/features/attendance/types';
 
 const SLOTS = [
@@ -20,10 +21,10 @@ const COACHES = [
   { id: 4, name: 'Trần Lan Anh' },
 ];
 const MEMBERS = [
-  { id: 4, name: 'Phạm Văn Học Viên' },
-  { id: 101, name: 'Nguyễn Thảo Linh' },
-  { id: 102, name: 'Trần Minh Khang' },
-  { id: 104, name: 'Phạm Quốc Bảo' },
+  { id: 4, name: 'Phạm Văn Học Viên', phone: '0901000004' },
+  { id: 101, name: 'Nguyễn Thảo Linh', phone: '0901000101' },
+  { id: 102, name: 'Trần Minh Khang', phone: null },
+  { id: 104, name: 'Phạm Quốc Bảo', phone: '0901000104' },
 ];
 type MockMember = (typeof MEMBERS)[number];
 
@@ -57,7 +58,12 @@ function findSession(id: number): AttendanceSession {
 const success = <T>(data: T): ApiResponse<T> => ({ code: 200, message: 'Success', data });
 const wait = () => new Promise((resolve) => setTimeout(resolve, 120));
 
-function addRecord(session: AttendanceSession, member: MockMember, checkedAt: string) {
+function addRecord(
+  session: AttendanceSession,
+  member: MockMember,
+  checkedAt: string,
+  status: AttendanceStatus = AttendanceStatus.PRESENT,
+) {
   const record: AttendanceRecord = {
     id: nextId++,
     classSessionId: session.id,
@@ -65,7 +71,7 @@ function addRecord(session: AttendanceSession, member: MockMember, checkedAt: st
     startTime: session.startTime,
     memberId: member.id,
     memberName: member.name,
-    status: AttendanceStatus.PRESENT,
+    status,
     checkedAt,
   };
   records = [record, ...records];
@@ -114,19 +120,35 @@ const bookingOf = (session: AttendanceSession, member: MockMember): AttendanceBo
   status: BookingStatus.CONFIRMED,
 });
 
-export async function mockAttendanceRoster(sessionId: number) {
+/** Giống SessionRosterService: mỗi chỗ CONFIRMED một dòng, ghép kết quả điểm danh, xếp theo tên. */
+export async function mockSessionStudents(sessionId: number) {
   await wait();
   const session = findSession(sessionId);
-  return success(MEMBERS.map((member) => bookingOf(session, member)));
+  const rows: SessionStudent[] = MEMBERS.map((member) => {
+    const record = records.find(
+      (item) => item.classSessionId === session.id && item.memberId === member.id,
+    );
+    return {
+      bookingId: session.id * 1000 + member.id,
+      memberId: member.id,
+      memberName: member.name,
+      memberEmail: `hocvien${member.id}@example.com`,
+      memberPhone: member.phone,
+      bookingStatus: BookingStatus.CONFIRMED,
+      bookedAt: new Date(`${session.sessionDate}T00:00:00+07:00`).toISOString(),
+      attendanceStatus: record?.status ?? null,
+      checkedAt: record?.checkedAt ?? null,
+    };
+  });
+  return success(rows.sort((a, b) => a.memberName.localeCompare(b.memberName, 'vi')));
 }
 
-export async function mockSessionAttendance(sessionId: number) {
-  await wait();
-  return success(records.filter((item) => item.classSessionId === sessionId));
-}
-
-/** Cùng điều kiện và câu lỗi với AttendanceService của BE. */
-export async function mockCheckIn({ classSessionId, memberId }: CheckInRequest) {
+/** Cùng điều kiện và câu lỗi với AttendanceService.markAttendanceLocked của BE. */
+export async function mockMarkAttendance({
+  classSessionId,
+  memberId,
+  status,
+}: MarkAttendanceRequest) {
   await wait();
   const session = findSession(classSessionId);
   if (!canCheckIn(session, toDateKeyVN())) {
@@ -139,7 +161,7 @@ export async function mockCheckIn({ classSessionId, memberId }: CheckInRequest) 
   ) {
     throw new ApiClientError(409, 'Attendance has already been recorded');
   }
-  return success(addRecord(session, member, new Date().toISOString()));
+  return success(addRecord(session, member, new Date().toISOString(), status));
 }
 
 export async function mockMyAttendance(memberId: number) {

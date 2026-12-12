@@ -40,10 +40,27 @@ export interface AttendanceBooking {
   status: BookingStatus;
 }
 
-/** POST /api/v1/attendance/check-in */
-export interface CheckInRequest {
+/**
+ * SessionStudentResponse của GET /api/v1/class-sessions/{id}/students (FR-26).
+ * Mỗi dòng là một chỗ CONFIRMED, kèm kết quả điểm danh nếu đã ghi.
+ */
+export interface SessionStudent {
+  bookingId: number;
+  memberId: number;
+  memberName: string;
+  memberEmail: string | null;
+  memberPhone: string | null;
+  bookingStatus: BookingStatus;
+  bookedAt: string;
+  attendanceStatus: AttendanceStatus | null;
+  checkedAt: string | null; // UTC
+}
+
+/** PUT /api/v1/attendance/sessions/{sessionId}/members/{memberId}, body { status } */
+export interface MarkAttendanceRequest {
   classSessionId: number;
   memberId: number;
+  status: AttendanceStatus;
 }
 
 /** Một dòng trong lịch sử của học viên. status null: buổi đã qua nhưng chưa ai ghi nhận. */

@@ -1,4 +1,4 @@
-import { CalendarPlus, CreditCard, Lock } from 'lucide-react';
+import { CalendarPlus, CreditCard, Dumbbell, Lock } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { buttonClass } from '@/shared/components/buttonClass';
 import { Panel } from '@/shared/components/Panel';
@@ -8,6 +8,7 @@ import { BookingStatus, PaymentStatus, SubscriptionStatus } from '@/shared/const
 import { PHOTOS } from '@/shared/constants/photos';
 import { paymentSubscriptionCheckoutPath, ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
+import { isPtPackage } from '@/shared/utils/packageType';
 import {
   formatCurrencyVND,
   formatDateTimeVN,
@@ -186,18 +187,43 @@ function MyWeek({ bookings, todayKey }: { bookings: DashboardBooking[]; todayKey
   );
 }
 
+/** Gói PT 1-1 đang dùng hoặc sắp bắt đầu, dẫn sang trang PT để đặt lịch với huấn luyện viên. */
+function PtPackages({ subscriptions }: { subscriptions: DashboardSubscription[] }) {
+  const pt = subscriptions.filter(
+    (item) =>
+      isPtPackage(item.packageType) &&
+      (item.status === SubscriptionStatus.ACTIVE || item.status === SubscriptionStatus.SCHEDULED),
+  );
+  if (pt.length === 0) return null;
+  return (
+    <Panel title="PT 1-1" action={<MoreLink to={ROUTES.PT}>Đặt lịch PT</MoreLink>}>
+      <ul>
+        {pt.map((item) => (
+          <li
+            key={item.id}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-2.5 first:border-0"
+          >
+            <Dumbbell className="h-4 w-4 text-muted" aria-hidden="true" />
+            <b className="min-w-0 break-words">{item.membershipPackageName}</b>
+            <span className="text-muted tabular-nums">
+              {item.status === SubscriptionStatus.SCHEDULED
+                ? `bắt đầu ${formatLocalDate(item.startDate)}`
+                : `còn ${item.remainingSessions ?? 0} buổi, đến ${formatLocalDate(item.endDate)}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 export function MemberDashboard({ memberId, todayKey }: { memberId: number; todayKey: string }) {
   const subscriptions = useMySubscriptions(memberId);
   const payments = useMyPayments(memberId);
   const bookings = useMyBookings(memberId);
 
-  const pending = subscriptions.data?.find(
+  const pending = (subscriptions.data ?? []).filter(
     (item) => item.status === SubscriptionStatus.PENDING_PAYMENT,
-  );
-  const isReconciling = (payments.data ?? []).some(
-    (payment) =>
-      payment.subscriptionId === pending?.id &&
-      payment.status === PaymentStatus.RECONCILIATION_REQUIRED,
   );
   const confirmed = (bookings.data ?? []).filter((b) => b.status === BookingStatus.CONFIRMED);
   const next = confirmed
@@ -207,20 +233,35 @@ export function MemberDashboard({ memberId, todayKey }: { memberId: number; toda
   return (
     <div className="space-y-5">
       {/* Chờ biết chắc giao dịch có đang đối soát không rồi mới hiện nút thanh toán. */}
-      {pending && payments.isError && (
+      {pending.length > 0 && payments.isError && (
         <ErrorState
           message="Chưa kiểm tra được trạng thái thanh toán."
           onRetry={() => void payments.refetch()}
         />
       )}
-      {pending && payments.isSuccess && !payments.isFetching && (
-        <PendingPaymentBar subscription={pending} isReconciling={isReconciling} />
-      )}
+      {subscriptions.isSuccess &&
+        !subscriptions.isFetching &&
+        payments.isSuccess &&
+        !payments.isFetching &&
+        pending.map((item) => (
+          <PendingPaymentBar
+            key={item.id}
+            subscription={item}
+            isReconciling={payments.data.some(
+              (payment) =>
+                payment.subscriptionId === item.id &&
+                payment.status === PaymentStatus.RECONCILIATION_REQUIRED,
+            )}
+          />
+        ))}
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <QueryBlock query={subscriptions} rows={5}>
           {(items) => {
-            const active = items.find((item) => item.status === SubscriptionStatus.ACTIVE);
+            // Thẻ lớn là gói lớp nhóm. Gói PT có số buổi riêng nên hiện ở khung PT bên dưới.
+            const active = items.find(
+              (item) => item.status === SubscriptionStatus.ACTIVE && !isPtPackage(item.packageType),
+            );
             return active ? (
               <PassCard subscription={active} todayKey={todayKey} />
             ) : (
@@ -255,6 +296,8 @@ export function MemberDashboard({ memberId, todayKey }: { memberId: number; toda
           }
         </QueryBlock>
       </div>
+
+      <PtPackages subscriptions={subscriptions.data ?? []} />
 
       <Panel
         title="Tuần này của bạn"

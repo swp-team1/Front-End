@@ -45,7 +45,7 @@ export function StaffAttendance({ coachId }: { coachId?: number }) {
         description={
           isCoach
             ? 'Các buổi bạn dạy chính hoặc dạy thay.'
-            : 'Chọn buổi học rồi ghi học viên có mặt khi đến quầy.'
+            : 'Chọn buổi học rồi ghi học viên có mặt hoặc vắng.'
         }
       />
 
@@ -129,12 +129,7 @@ export function StaffAttendance({ coachId }: { coachId?: number }) {
             })}
           </ul>
           {selected && (
-            <SessionAttendance
-              key={selected.id}
-              session={selected}
-              todayKey={todayKey}
-              canSeeRoster={!isCoach}
-            />
+            <SessionAttendance key={selected.id} session={selected} todayKey={todayKey} />
           )}
         </div>
       )}

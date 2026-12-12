@@ -11,28 +11,19 @@ export function useAttendanceSessions(dateKey: string, coachId?: number) {
   });
 }
 
-/** Coach không có quyền gọi GET /bookings nên truyền enabled = false. */
-export function useRoster(sessionId: number, enabled: boolean) {
+/** Danh sách học viên của buổi, kèm kết quả điểm danh. */
+export function useSessionStudents(sessionId: number) {
   return useQuery({
-    queryKey: [...ROOT, 'roster', sessionId],
-    queryFn: ({ signal }) => attendanceApi.listRoster(sessionId, signal),
-    enabled,
+    queryKey: [...ROOT, 'students', sessionId],
+    queryFn: ({ signal }) => attendanceApi.listStudents(sessionId, signal),
     staleTime: 0,
   });
 }
 
-export function useSessionAttendance(sessionId: number) {
-  return useQuery({
-    queryKey: [...ROOT, 'session', sessionId],
-    queryFn: ({ signal }) => attendanceApi.listForSession(sessionId, signal),
-    staleTime: 0,
-  });
-}
-
-export function useCheckIn() {
+export function useMarkAttendance() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: attendanceApi.checkIn,
+    mutationFn: attendanceApi.mark,
     // Lỗi 409 "đã điểm danh" cũng cần tải lại để thấy bản ghi người khác vừa tạo.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ROOT }),
   });

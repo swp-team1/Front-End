@@ -31,6 +31,7 @@ export const ROUTES = {
 
   // Flow 4: Training & Attendance (Optional)
   ATTENDANCE: '/attendance',
+  PT: '/pt',
   TRAINING: '/training',
   NOTIFICATIONS: '/notifications',
 

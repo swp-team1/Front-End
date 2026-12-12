@@ -2,6 +2,7 @@ import type {
   BookingCreditStatus,
   BookingStatus,
   ClassSessionStatus,
+  PackageType,
   SubscriptionStatus,
   UserRole,
 } from '@/shared/constants/enums';
@@ -43,6 +44,8 @@ export interface BookingSubscription {
   startDate: string;
   endDate: string;
   remainingSessions: number | null;
+  /** BE 2855625 trở đi mới có. Thiếu thì là gói nhóm. */
+  packageType?: PackageType | null;
 }
 
 export interface BookingRecord {

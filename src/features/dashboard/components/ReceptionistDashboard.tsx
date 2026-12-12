@@ -9,6 +9,7 @@ import { StatusBadge } from '@/shared/components/StatusBadge';
 import { PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { formatCurrencyVND, formatDateTimeVN, formatLocalDate } from '@/shared/utils/format';
+import { isPtPackage } from '@/shared/utils/packageType';
 import { getMondayOfDateKey } from '@/shared/utils/week';
 import { MoreLink } from '@/features/dashboard/components/MoreLink';
 import { QueryBlock } from '@/features/dashboard/components/QueryBlock';
@@ -24,8 +25,14 @@ import type { DashboardMember, PaymentQueue } from '@/features/dashboard/types';
 /** Một dòng kết quả tìm kiếm, kèm gói hiện tại để trả lời khách ngay tại quầy. */
 function MemberRow({ member }: { member: DashboardMember }) {
   const subscriptions = useMemberSubscriptions(member.id);
-  const active = subscriptions.data?.find((item) => item.status === SubscriptionStatus.ACTIVE);
-  const pending = subscriptions.data?.find(
+  const active = subscriptions.data?.find(
+    (item) => item.status === SubscriptionStatus.ACTIVE && !isPtPackage(item.packageType),
+  );
+  // Gói PT trả lời câu "còn bao nhiêu buổi PT" riêng, không lẫn với gói lớp nhóm.
+  const activePt = subscriptions.data?.filter(
+    (item) => item.status === SubscriptionStatus.ACTIVE && isPtPackage(item.packageType),
+  );
+  const pending = subscriptions.data?.filter(
     (item) => item.status === SubscriptionStatus.PENDING_PAYMENT,
   );
 
@@ -44,13 +51,20 @@ function MemberRow({ member }: { member: DashboardMember }) {
             {active.remainingSessions !== null && `, còn ${active.remainingSessions} buổi`}
           </p>
         )}
-        {subscriptions.data && !active && <p className="text-muted">Không có gói đang dùng</p>}
-        {pending && (
-          <p className="mt-1 flex flex-wrap items-center gap-2">
-            <StatusBadge label="Chờ thanh toán" tone="warning" />
-            {pending.membershipPackageName}, {formatCurrencyVND(pending.price)}
-          </p>
+        {subscriptions.data && !active && (
+          <p className="text-muted">Không có gói lớp nhóm đang dùng</p>
         )}
+        {activePt?.map((item) => (
+          <p key={item.id} className="mt-1">
+            PT 1-1: <b>{item.membershipPackageName}</b>, còn {item.remainingSessions ?? 0} buổi
+          </p>
+        ))}
+        {pending?.map((item) => (
+          <p key={item.id} className="mt-1 flex flex-wrap items-center gap-2">
+            <StatusBadge label="Chờ thanh toán" tone="warning" />
+            {item.membershipPackageName}, {formatCurrencyVND(item.price)}
+          </p>
+        ))}
       </div>
       <div className="flex gap-2">
         <Link to={ROUTES.MEMBERSHIPS} className={buttonClass('secondary', 'sm')}>

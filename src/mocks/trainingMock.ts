@@ -26,7 +26,11 @@ const ENROLLED = [4, 101, 102, 104];
 const day = (offset: number) => addDaysToDateKey(toDateKeyVN(), offset);
 const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 const success = <T>(data: T): ApiResponse<T> => ({ code: 200, message: 'Success', data });
-const wait = () => new Promise((resolve) => setTimeout(resolve, 120));
+// Chỉ giả lập độ trễ mạng khi demo. Test vẫn chạy bất đồng bộ qua cùng API và cache.
+const wait = () =>
+  import.meta.env.MODE === 'test'
+    ? Promise.resolve()
+    : new Promise<void>((resolve) => setTimeout(resolve, 120));
 
 let nextId = 100;
 let plans: TrainingPlan[] = [];
