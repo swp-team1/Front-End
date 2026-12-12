@@ -18,6 +18,7 @@ const REVENUE_LABELS: Record<ReportPeriod, string> = {
   this_month: 'Doanh thu tháng',
   this_quarter: 'Doanh thu quý',
   this_year: 'Doanh thu năm',
+  custom: 'Doanh thu trong kỳ',
 };
 
 function GrowthBadge({ value }: { value: number | null }) {

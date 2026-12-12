@@ -1,4 +1,9 @@
-export type ReportPeriod = 'this_month' | 'this_quarter' | 'this_year';
+export type ReportPeriod = 'this_month' | 'this_quarter' | 'this_year' | 'custom';
+
+export interface CustomReportDateRange {
+  startDate: string;
+  endDate: string;
+}
 
 export type ChartGranularity = 'monthly' | 'weekly';
 

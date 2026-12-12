@@ -9,7 +9,12 @@ import { httpClient } from '@/shared/api/httpClient';
 import { ApiClientError } from '@/shared/types/api';
 import { router } from '@/app/router';
 import { useAuthStore } from '@/features/auth/store/authStore';
-import { reportsApi, resolveReportPeriod } from '@/features/reports/api/reportsApi';
+import {
+  reportsApi,
+  resolveCustomReportPeriod,
+  resolveReportPeriod,
+  validateCustomReportRange,
+} from '@/features/reports/api/reportsApi';
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_USE_MOCK', 'false');
@@ -147,6 +152,21 @@ describe('reports real API integration (VITE_USE_MOCK=false)', () => {
     const yearRange = resolveReportPeriod('this_year', janDate);
     expect(yearRange.current).toEqual({ startDate: '2026-01-01', endDate: '2026-12-31' });
     expect(yearRange.previous).toEqual({ startDate: '2025-01-01', endDate: '2025-12-31' });
+
+    expect(validateCustomReportRange({ startDate: '2026-04-01', endDate: '2026-04-14' })).toBeNull();
+    expect(validateCustomReportRange({ startDate: '2026-04-15', endDate: '2026-04-14' })).toMatch(
+      /lớn hơn hoặc bằng/i,
+    );
+    expect(validateCustomReportRange({ startDate: '2025-01-01', endDate: '2026-01-05' })).toMatch(
+      /366 ngày/i,
+    );
+
+    const customResolved = resolveCustomReportPeriod({
+      startDate: '2026-04-01',
+      endDate: '2026-04-14',
+    });
+    expect(customResolved.current).toEqual({ startDate: '2026-04-01', endDate: '2026-04-14' });
+    expect(customResolved.previous).toEqual({ startDate: '2026-03-18', endDate: '2026-03-31' });
   });
 
   it('gọi đầy đủ 6 endpoint /api/v1/reports/** và ánh xạ đúng KPI + biểu đồ + bảng', async () => {
