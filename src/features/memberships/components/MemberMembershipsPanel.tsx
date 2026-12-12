@@ -1,18 +1,13 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  AlertTriangle,
-  ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  Package,
-  RefreshCw,
-} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { CreditCard, Package } from 'lucide-react';
+import { Notice } from '@/shared/components/Notice';
+import { EmptyState, ErrorState, LoadingRows } from '@/shared/components/StateBlock';
 import { SubscriptionStatus } from '@/shared/constants/enums';
+import { PHOTOS } from '@/shared/constants/photos';
 import { paymentSubscriptionCheckoutPath } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
+import { cn } from '@/shared/utils/cn';
 import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
 import {
   canRenewSubscription,
@@ -38,6 +33,7 @@ interface MemberMembershipsPanelProps {
 
 export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const packagesQuery = useActivePackages();
   const subscriptionsQuery = useMySubscriptions(memberId);
   const createSubscription = useCreateMySubscription(memberId);
@@ -57,7 +53,10 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
       from: 'memberships',
       subscription,
     };
-    navigate(paymentSubscriptionCheckoutPath(subscription.id), { state });
+    // background: checkout mở dạng cửa sổ nổi trên trang này.
+    navigate(paymentSubscriptionCheckoutPath(subscription.id), {
+      state: { ...state, background: location },
+    });
   };
 
   const handlePurchase = async (pkg: MembershipPackage) => {
@@ -113,296 +112,246 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
     }
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Banner cảnh báo gói PENDING_PAYMENT — tái sử dụng ID để chuyển sang Payment */}
-      {pendingSubscription && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 sm:p-5"
-        >
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-amber-950">
-                Bạn đang có gói chờ thanh toán (#{pendingSubscription.id})
-              </p>
-              <p className="mt-0.5 text-xs text-amber-900/90">
-                <strong>{pendingSubscription.membershipPackageName}</strong> —{' '}
-                {formatCurrencyVND(pendingSubscription.price)} (dự kiến hiệu lực{' '}
-                {formatLocalDate(pendingSubscription.startDate)} –{' '}
-                {formatLocalDate(pendingSubscription.endDate)}). Vui lòng hoàn tất thanh toán gói
-                này trước khi đăng ký gói khác.
-              </p>
-            </div>
-          </div>
+  const renewButton = (subscription: MemberSubscription) => (
+    <button
+      type="button"
+      onClick={() => void handleRenew(subscription)}
+      disabled={isMutating || Boolean(pendingSubscription)}
+      className="btn btn-secondary"
+    >
+      {busyRenewSubId === subscription.id ? 'Đang tạo…' : 'Gia hạn'}
+    </button>
+  );
 
+  const active = subscriptions.filter((sub) => sub.status === SubscriptionStatus.ACTIVE);
+  const scheduled = subscriptions.filter((sub) => sub.status === SubscriptionStatus.SCHEDULED);
+  const past = subscriptions.filter(
+    (sub) =>
+      sub.status === SubscriptionStatus.EXPIRED || sub.status === SubscriptionStatus.CANCELLED,
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* Đang có gói chờ thanh toán thì dùng lại đúng gói đó, không tạo gói mới (BE trả 409). */}
+      {pendingSubscription && (
+        <section
+          role="status"
+          className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-warn-soft px-5 py-4 text-warn"
+        >
+          <CreditCard className="h-6 w-6 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <div className="min-w-0 flex-1 basis-60">
+            <p className="font-bold">Bạn đang có gói chờ thanh toán (#{pendingSubscription.id})</p>
+            <p className="text-sm">
+              {pendingSubscription.membershipPackageName},{' '}
+              {formatCurrencyVND(pendingSubscription.price)}, dùng từ{' '}
+              {formatLocalDate(pendingSubscription.startDate)} đến{' '}
+              {formatLocalDate(pendingSubscription.endDate)}
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => goToCheckout(pendingSubscription)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+            className="btn btn-primary"
           >
-            <CreditCard className="h-4 w-4" />
             Tiếp tục thanh toán
-            <ArrowRight className="h-4 w-4" />
           </button>
-        </div>
+        </section>
       )}
 
-      {actionError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-        >
-          {actionError}
-        </div>
-      )}
+      {actionError && <Notice tone="danger">{actionError}</Notice>}
 
-      {/* Phần 1: Gói thành viên của tôi */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">Gói thành viên của tôi</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Theo dõi thời hạn sử dụng, số buổi còn lại và gia hạn nhanh chỉ với một chạm.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void subscriptionsQuery.refetch()}
-            disabled={subscriptionsQuery.isFetching}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${subscriptionsQuery.isFetching ? 'animate-spin' : ''}`}
-            />
-            Làm mới
-          </button>
-        </div>
-
-        {subscriptionsQuery.isLoading ? (
-          <div className="space-y-3 p-5">
-            {[1, 2].map((item) => (
-              <div key={item} className="h-14 animate-pulse rounded-xl bg-slate-100" />
-            ))}
-          </div>
-        ) : subscriptionsQuery.isError ? (
-          <div className="p-8 text-center">
-            <p className="text-sm text-rose-600">
-              {subscriptionsQuery.error instanceof ApiClientError
-                ? subscriptionsQuery.error.message
-                : 'Không thể tải danh sách gói thành viên của bạn.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => void subscriptionsQuery.refetch()}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Thử lại
-            </button>
-          </div>
-        ) : subscriptions.length === 0 ? (
-          <div className="p-8 text-center">
-            <Package className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-2 text-sm font-medium text-slate-700">
-              Bạn chưa đăng ký gói thành viên nào
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Chọn một gói tập phù hợp bên dưới để bắt đầu đặt lớp và tập luyện.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold text-slate-500 uppercase">
-                  <th className="px-5 py-3">Gói đăng ký</th>
-                  <th className="px-4 py-3">Hiệu lực</th>
-                  <th className="px-4 py-3">Số buổi còn lại</th>
-                  <th className="px-4 py-3">Giá lúc mua</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-5 py-3 text-right">Hành động</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {subscriptions.map((sub) => {
-                  const isPendingPayment = sub.status === SubscriptionStatus.PENDING_PAYMENT;
-                  const renewable = canRenewSubscription(sub);
-                  const isRenewingThis = busyRenewSubId === sub.id;
-
-                  return (
-                    <tr key={sub.id} className="transition hover:bg-slate-50/60">
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-900">{sub.membershipPackageName}</p>
-                        <p className="mt-0.5 text-xs text-slate-400">Mã gói #{sub.id}</p>
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-slate-700">
-                        {formatLocalDate(sub.startDate)} – {formatLocalDate(sub.endDate)}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-slate-700">
-                        {sub.remainingSessions === null
-                          ? 'Không giới hạn'
-                          : `${sub.remainingSessions} buổi`}
-                      </td>
-                      <td className="px-4 py-3.5 font-semibold whitespace-nowrap text-slate-900">
-                        {formatCurrencyVND(sub.price)}
-                      </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <SubscriptionStatusBadge status={sub.status} />
-                      </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        {isPendingPayment ? (
-                          <button
-                            type="button"
-                            onClick={() => goToCheckout(sub)}
-                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
-                          >
-                            <CreditCard className="h-3.5 w-3.5" />
-                            Thanh toán ngay
-                          </button>
-                        ) : renewable ? (
-                          <button
-                            type="button"
-                            onClick={() => void handleRenew(sub)}
-                            disabled={isMutating || Boolean(pendingSubscription)}
-                            title={
-                              pendingSubscription
-                                ? 'Vui lòng hoàn tất gói đang chờ thanh toán trước khi gia hạn'
-                                : 'Gia hạn thêm kỳ mới cho gói này'
-                            }
-                            className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <RefreshCw
-                              className={`h-3.5 w-3.5 ${isRenewingThis ? 'animate-spin' : ''}`}
-                            />
-                            {isRenewingThis ? 'Đang tạo...' : 'Gia hạn'}
-                          </button>
-                        ) : (
-                          <span className="text-xs text-slate-400">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* Phần 2: Danh sách gói tập đang mở bán */}
-      <section className="space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">Gói thành viên đang mở bán</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Khi mua gói mới, hệ thống tự động nối tiếp ngày hiệu lực nếu bạn vẫn còn gói đang hoạt
-            động.
-          </p>
-        </div>
-
-        {packagesQuery.isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((card) => (
-              <div
-                key={card}
-                className="h-56 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+      {subscriptionsQuery.isPending ? (
+        <LoadingRows rows={4} label="Đang tải gói của bạn…" />
+      ) : subscriptionsQuery.isError ? (
+        <ErrorState
+          message={
+            subscriptionsQuery.error instanceof ApiClientError
+              ? subscriptionsQuery.error.message
+              : 'Không thể tải danh sách gói thành viên của bạn.'
+          }
+          onRetry={() => void subscriptionsQuery.refetch()}
+        />
+      ) : (
+        <div className={cn('grid gap-5', scheduled.length > 0 && 'lg:grid-cols-[1.8fr_1fr]')}>
+          <div className="grid gap-5">
+            {active.length === 0 && (
+              <EmptyState
+                icon={Package}
+                title="Bạn chưa có gói nào đang dùng"
+                className="content-center rounded-lg border border-line bg-surface py-12"
+              >
+                Chọn một gói bên dưới để bắt đầu đặt lớp và tập luyện.
+              </EmptyState>
+            )}
+            {active.map((sub) => (
+              <CurrentPass
+                key={sub.id}
+                subscription={sub}
+                action={renewButton(sub)}
+                hint={
+                  pendingSubscription
+                    ? 'Trả xong gói đang chờ thì mới gia hạn được.'
+                    : 'Gói gia hạn nối tiếp ngay sau ngày hết hạn.'
+                }
               />
             ))}
           </div>
-        ) : packagesQuery.isError ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-            <p className="text-sm text-rose-600">
-              {packagesQuery.error instanceof ApiClientError
-                ? packagesQuery.error.message
-                : 'Không thể tải danh sách gói đang mở bán.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => void packagesQuery.refetch()}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Thử lại
-            </button>
-          </div>
-        ) : packages.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-            Hiện chưa có gói thành viên nào đang mở bán.
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {packages.map((pkg) => {
-              const isBuyingThis = busyPackageId === pkg.id;
-              return (
-                <article
-                  key={pkg.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition hover:border-emerald-300"
+          {scheduled.length > 0 && (
+            <div className="grid gap-5">
+              {scheduled.map((sub) => (
+                <section
+                  key={sub.id}
+                  className="grid content-center gap-2 rounded-lg border-2 border-dashed border-line p-6"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="text-base font-bold text-slate-900">{pkg.name}</h3>
-                      <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                        {pkg.durationDays} ngày
-                      </span>
-                    </div>
+                  <SubscriptionStatusBadge status={sub.status} className="justify-self-start" />
+                  <h2 className="text-2xl leading-tight font-bold">{sub.membershipPackageName}</h2>
+                  <p>
+                    Tự kích hoạt ngày {formatLocalDate(sub.startDate)}, dùng đến{' '}
+                    {formatLocalDate(sub.endDate)}. {sessionsText(sub)}.
+                  </p>
+                  <p className="text-sm text-muted">Mã gói #{sub.id}</p>
+                  <div className="mt-2">{renewButton(sub)}</div>
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-                    <p className="mt-3 text-2xl font-bold tracking-tight text-emerald-700">
-                      {formatCurrencyVND(pkg.price)}
-                    </p>
+      <section className="pt-5">
+        <header className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 className="text-lg font-bold">Gói đang mở bán</h2>
+          <p className="text-muted">
+            {pendingSubscription
+              ? 'Bạn cần hoàn tất gói đang chờ trước khi mua thêm.'
+              : 'Còn gói đang dùng thì gói mới tự nối tiếp, không mất ngày nào.'}
+          </p>
+        </header>
 
-                    {pkg.description && (
-                      <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
-                        {pkg.description}
-                      </p>
-                    )}
-
-                    <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
-                      <li className="flex items-center gap-2">
-                        <CalendarDays className="h-4 w-4 shrink-0 text-emerald-600" />
-                        <span>Thời hạn sử dụng: {pkg.durationDays} ngày</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                        <span>{formatSessionLimit(pkg.sessionLimit)}</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Clock className="h-4 w-4 shrink-0 text-emerald-600" />
-                        <span>Kích hoạt ngay sau khi thanh toán thành công</span>
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div className="mt-5 pt-2">
-                    {pendingSubscription ? (
-                      <button
-                        type="button"
-                        onClick={() => goToCheckout(pendingSubscription)}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
-                      >
-                        Thanh toán gói đang chờ (#{pendingSubscription.id})
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void handlePurchase(pkg)}
-                        disabled={isMutating}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
-                      >
-                        {isBuyingThis ? 'Đang tạo đơn...' : 'Mua gói ngay'}
-                        {!isBuyingThis && <ArrowRight className="h-4 w-4" />}
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+        {packagesQuery.isPending ? (
+          <LoadingRows rows={4} label="Đang tải gói mở bán…" />
+        ) : packagesQuery.isError ? (
+          <ErrorState
+            message={
+              packagesQuery.error instanceof ApiClientError
+                ? packagesQuery.error.message
+                : 'Không thể tải danh sách gói đang mở bán.'
+            }
+            onRetry={() => void packagesQuery.refetch()}
+          />
+        ) : packages.length === 0 ? (
+          <EmptyState icon={Package} title="Hiện chưa có gói nào đang mở bán" />
+        ) : (
+          <ul>
+            {packages.map((pkg) => (
+              <li
+                key={pkg.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 border-t border-line py-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_130px_auto]"
+              >
+                <div className="min-w-0">
+                  <h3 className="font-bold">{pkg.name}</h3>
+                  {pkg.description && <p className="text-sm text-muted">{pkg.description}</p>}
+                </div>
+                <p className="text-sm text-muted max-md:col-start-1">
+                  {pkg.durationDays} ngày, {formatSessionLimit(pkg.sessionLimit).toLowerCase()}
+                </p>
+                <p className="text-lg font-bold whitespace-nowrap tabular-nums max-md:col-start-1 md:text-right">
+                  {formatCurrencyVND(pkg.price)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handlePurchase(pkg)}
+                  disabled={isMutating || Boolean(pendingSubscription)}
+                  aria-label={`Mua gói ngay: ${pkg.name}`}
+                  className="btn btn-secondary max-md:col-start-2 max-md:row-span-3 max-md:row-start-1"
+                >
+                  {busyPackageId === pkg.id ? 'Đang tạo…' : 'Mua gói'}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
+
+      {past.length > 0 && (
+        <details className="border-t border-line pt-4" open={active.length === 0}>
+          <summary className="cursor-pointer py-1 font-semibold">
+            Gói đã kết thúc ({past.length})
+          </summary>
+          <ul className="mt-2">
+            {past.map((sub) => (
+              <li
+                key={sub.id}
+                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-3 first:border-0"
+              >
+                <div>
+                  <p className="font-semibold">{sub.membershipPackageName}</p>
+                  <p className="text-sm text-muted">Mã gói #{sub.id}</p>
+                </div>
+                <p className="text-sm text-muted tabular-nums">
+                  {formatLocalDate(sub.startDate)} đến {formatLocalDate(sub.endDate)}
+                </p>
+                <p className="font-semibold tabular-nums">{formatCurrencyVND(sub.price)}</p>
+                <SubscriptionStatusBadge status={sub.status} />
+                {canRenewSubscription(sub) && renewButton(sub)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
+  );
+}
+
+const sessionsText = (subscription: MemberSubscription) =>
+  subscription.remainingSessions === null
+    ? 'Không giới hạn số buổi'
+    : `Còn ${subscription.remainingSessions} buổi`;
+
+/** Thẻ gói đang dùng: thông tin bên trái, ảnh mờ dần ở bên phải. */
+function CurrentPass({
+  subscription,
+  action,
+  hint,
+}: {
+  subscription: MemberSubscription;
+  action: ReactNode;
+  hint: string;
+}) {
+  return (
+    <section className="relative flex overflow-hidden rounded-lg bg-shell text-shell-content max-md:flex-col md:min-h-[300px] md:items-center">
+      <img
+        src={PHOTOS.squat}
+        alt=""
+        className="h-48 w-full object-cover object-[50%_25%] md:absolute md:inset-y-0 md:right-0 md:h-full md:w-[55%] md:[mask-image:linear-gradient(90deg,transparent,#000_45%)]"
+      />
+      <div className="relative max-w-xl p-6 sm:p-7">
+        <SubscriptionStatusBadge status={subscription.status} />
+        <h2 className="mt-3 font-display text-4xl leading-tight font-extrabold sm:text-5xl">
+          {subscription.membershipPackageName}
+        </h2>
+        <p className="text-sm text-shell-muted">Mã gói #{subscription.id}</p>
+        <dl className="mt-4 mb-5 flex flex-wrap gap-x-8 gap-y-3">
+          <div>
+            <dt className="text-sm text-shell-muted">Số buổi</dt>
+            <dd className="text-lg font-bold">{sessionsText(subscription)}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-shell-muted">Hết hạn</dt>
+            <dd className="text-lg font-bold tabular-nums">
+              {formatLocalDate(subscription.endDate)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-shell-muted">Giá lúc mua</dt>
+            <dd className="text-lg font-bold tabular-nums">
+              {formatCurrencyVND(subscription.price)}
+            </dd>
+          </div>
+        </dl>
+        {action}
+        <p className="mt-2 text-sm text-shell-muted">{hint}</p>
+      </div>
+    </section>
   );
 }

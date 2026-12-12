@@ -4,6 +4,8 @@ import { AccountStatus, UserRole } from '@/shared/constants/enums';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { formatDateTimeVN } from '@/shared/utils/format';
 import { cn } from '@/shared/utils/cn';
+import { PageHeader } from '@/shared/components/PageHeader';
+import { Tabs } from '@/shared/components/Tabs';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { useUpdateUserStatus, useUsersList } from '@/features/users/hooks/useUsers';
 import { UserAvatar } from '@/features/users/components/UserAvatar';
@@ -21,16 +23,16 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
-  [UserRole.MEMBER]: 'bg-blue-50 text-blue-600',
-  [UserRole.COACH]: 'bg-violet-50 text-violet-600',
-  [UserRole.RECEPTIONIST]: 'bg-amber-50 text-amber-700',
-  [UserRole.MANAGER]: 'bg-emerald-50 text-emerald-700',
+  [UserRole.MEMBER]: 'bg-info-soft text-info',
+  [UserRole.COACH]: 'bg-info-soft text-info',
+  [UserRole.RECEPTIONIST]: 'bg-warn-soft text-warn',
+  [UserRole.MANAGER]: 'bg-raised text-content',
 };
 
 const ACCOUNT_STATUS_CONFIG: Record<AccountStatus, { label: string; className: string }> = {
-  [AccountStatus.ACTIVE]: { label: 'Đang hoạt động', className: 'bg-emerald-50 text-emerald-600' },
-  [AccountStatus.INACTIVE]: { label: 'Ngừng hoạt động', className: 'bg-rose-50 text-rose-600' },
-  [AccountStatus.LOCKED]: { label: 'Đã khóa', className: 'bg-slate-100 text-slate-600' },
+  [AccountStatus.ACTIVE]: { label: 'Đang hoạt động', className: 'bg-ok-soft text-ok' },
+  [AccountStatus.INACTIVE]: { label: 'Ngừng hoạt động', className: 'bg-danger-soft text-danger' },
+  [AccountStatus.LOCKED]: { label: 'Đã khóa', className: 'bg-raised text-muted' },
 };
 
 // Mỗi tab danh sách tương ứng một giá trị role gửi lên GET /api/v1/users
@@ -39,8 +41,7 @@ const TAB_ROLE: Record<'members' | 'coaches', UserRole> = {
   coaches: UserRole.COACH,
 };
 
-const selectClass =
-  'rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15';
+const selectClass = 'field';
 
 export function UserManagementPage() {
   const currentUser = useAuthStore((s) => s.user);
@@ -108,37 +109,21 @@ export function UserManagementPage() {
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
-        <nav
-          className="-mb-px flex items-center gap-6 overflow-x-auto"
-          aria-label="Danh mục quản lý người dùng"
-        >
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleTabChange(tab.key)}
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-2 border-b-2 pb-3 text-sm font-medium transition',
-                  isActive
-                    ? 'border-emerald-600 text-emerald-600'
-                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800',
-                )}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
+      <PageHeader title={isManager ? 'Người dùng' : 'Thành viên'} />
+      {tabs.length > 1 && (
+        <Tabs
+          ariaLabel="Danh mục quản lý người dùng"
+          items={tabs.map(({ key, label }) => ({ id: key, label }))}
+          value={activeTab}
+          onChange={handleTabChange}
+        />
+      )}
 
       {isDirectoryTab && (
-        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-          <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 sm:p-5">
+        <section className="overflow-hidden rounded-lg border border-line bg-surface">
+          <div className="flex flex-wrap items-center gap-3 border-b border-line p-4 sm:p-5">
             <div className="relative min-w-[240px] flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" />
               <input
                 type="search"
                 value={keyword}
@@ -148,7 +133,7 @@ export function UserManagementPage() {
                 }}
                 placeholder="Tìm theo tên hoặc email"
                 aria-label="Tìm kiếm người dùng"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/40 py-2 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15"
+                className="field w-full pr-3.5 pl-10"
               />
             </div>
 
@@ -189,7 +174,7 @@ export function UserManagementPage() {
                   setEditingUser(null);
                   setModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-emerald-700"
+                className="btn btn-primary"
               >
                 <Plus className="h-4 w-4" />
                 Thêm người dùng
@@ -200,7 +185,7 @@ export function UserManagementPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60 text-xs font-medium text-slate-500">
+                <tr className="border-b border-line bg-raised text-xs font-medium text-muted">
                   <th className="px-5 py-3 font-medium">Người dùng</th>
                   <th className="px-4 py-3 font-medium">Email / Số điện thoại</th>
                   <th className="px-4 py-3 font-medium">Vai trò</th>
@@ -209,16 +194,16 @@ export function UserManagementPage() {
                   {isManager && <th className="px-5 py-3 text-right font-medium">Thao tác</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-line text-sm">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-muted">
                       Đang tải danh sách người dùng...
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-muted">
                       Không tìm thấy người dùng phù hợp với bộ lọc hiện tại.
                     </td>
                   </tr>
@@ -230,26 +215,24 @@ export function UserManagementPage() {
                     const isSelf = user.id === currentUser?.id;
 
                     return (
-                      <tr key={user.id} className="transition hover:bg-slate-50/70">
+                      <tr key={user.id} className="transition hover:bg-raised">
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
                             <UserAvatar fullName={user.fullName} />
                             <div className="min-w-0">
-                              <p className="truncate font-semibold text-slate-900">
-                                {user.fullName}
-                              </p>
-                              <p className="text-xs text-slate-400">#{user.id}</p>
+                              <p className="truncate font-semibold text-content">{user.fullName}</p>
+                              <p className="text-xs text-muted">#{user.id}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3.5">
-                          <p className="text-sm text-slate-700">{user.email}</p>
-                          <p className="text-xs text-slate-400">{user.phone ?? '—'}</p>
+                          <p className="text-sm text-content">{user.email}</p>
+                          <p className="text-xs text-muted">{user.phone ?? '—'}</p>
                         </td>
                         <td className="px-4 py-3.5">
                           <span
                             className={cn(
-                              'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+                              'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium',
                               ROLE_BADGE_CLASSES[user.role],
                             )}
                           >
@@ -259,14 +242,14 @@ export function UserManagementPage() {
                         <td className="px-4 py-3.5">
                           <span
                             className={cn(
-                              'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+                              'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium',
                               statusBadge.className,
                             )}
                           >
                             {statusBadge.label}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-sm text-slate-600">
+                        <td className="px-4 py-3.5 text-sm text-muted">
                           {user.lastLoginAt ? formatDateTimeVN(user.lastLoginAt) : 'Chưa đăng nhập'}
                         </td>
                         {isManager && (
@@ -279,7 +262,7 @@ export function UserManagementPage() {
                                     setEditingUser(user);
                                     setModalOpen(true);
                                   }}
-                                  className="text-slate-600 transition hover:text-slate-900"
+                                  className="text-muted transition hover:text-content"
                                 >
                                   Đổi vai trò
                                 </button>
@@ -290,8 +273,8 @@ export function UserManagementPage() {
                                   className={cn(
                                     'transition',
                                     isActive
-                                      ? 'text-rose-600 hover:text-rose-700'
-                                      : 'text-emerald-600 hover:text-emerald-700',
+                                      ? 'text-danger hover:text-danger'
+                                      : 'text-brand-ink hover:text-content',
                                   )}
                                 >
                                   {isActive ? 'Vô hiệu hóa' : 'Kích hoạt'}
@@ -308,7 +291,7 @@ export function UserManagementPage() {
             </table>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted">
             <span>
               Hiển thị {rangeStart}–{rangeEnd} trên {totalElements.toLocaleString('vi-VN')} người
               dùng
@@ -323,7 +306,7 @@ export function UserManagementPage() {
                   aria-label="Trang trước"
                   disabled={page <= 0}
                   onClick={() => setPage((prev) => Math.max(0, prev - 1))}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-muted transition hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -332,7 +315,7 @@ export function UserManagementPage() {
                   aria-label="Trang sau"
                   disabled={userList?.last ?? true}
                   onClick={() => setPage((prev) => prev + 1)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-muted transition hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>

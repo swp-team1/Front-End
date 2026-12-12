@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Clock, QrCode } from 'lucide-react';
+import { Modal } from '@/shared/components/Modal';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { PaymentStatus } from '@/shared/constants/enums';
 import { parsePaymentId, paymentResultPath, ROUTES } from '@/shared/constants/routes';
 import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
+import { readBackgroundLocation } from '@/shared/utils/modalRoute';
 import {
   useCancelPayment,
   usePaymentCheckout,
@@ -53,6 +55,8 @@ export function PaymentCheckoutPage({
 }) {
   const params = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  const isModal = readBackgroundLocation(location.state) !== null;
   const navState = parsePaymentCheckoutState(location.state);
 
   const paymentId = entry === 'payment' ? parsePaymentId(params.paymentId) : null;
@@ -62,21 +66,11 @@ export function PaymentCheckoutPage({
 
   const invalidId = entry === 'payment' ? paymentId === null : subscriptionId === null;
 
-  return (
-    <PaymentPageShell
-      action={
-        <Link
-          to={backTarget}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {backLabel}
-        </Link>
-      }
-    >
+  const content = (
+    <div className="space-y-5">
       {invalidId ? (
         <section className="space-y-3" aria-labelledby="checkout-error-heading">
-          <h1 id="checkout-error-heading" className="text-xl font-bold text-slate-900">
+          <h1 id="checkout-error-heading" className="text-xl font-bold text-content">
             Không thể mở phiên thanh toán
           </h1>
           <PaymentErrorState
@@ -116,6 +110,33 @@ export function PaymentCheckoutPage({
       ) : (
         <MockCheckout key={paymentId!} paymentId={paymentId!} memberId={memberId} />
       )}
+    </div>
+  );
+
+  if (isModal) {
+    return (
+      <Modal
+        title="Thanh toán gói tập"
+        closeLabel="Đóng, giữ nguyên phiên thanh toán"
+        // Đóng chỉ là quay lại trang cũ, không gọi API hủy. Mở lại vẫn là phiên đang chờ.
+        onClose={() => navigate(-1)}
+        className="max-w-[960px] max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none"
+      >
+        {content}
+      </Modal>
+    );
+  }
+
+  return (
+    <PaymentPageShell
+      action={
+        <Link to={backTarget} className="btn btn-secondary btn-sm">
+          <ArrowLeft className="h-4 w-4" />
+          {backLabel}
+        </Link>
+      }
+    >
+      <div className="rounded-lg border border-line bg-surface p-5 sm:p-6">{content}</div>
     </PaymentPageShell>
   );
 }
@@ -140,7 +161,7 @@ function MockSubscriptionCheckout({
       <>
         <MockDataNotice />
         <section className="space-y-3" aria-labelledby="checkout-sub-load-error-heading">
-          <h1 id="checkout-sub-load-error-heading" className="text-xl font-bold text-slate-900">
+          <h1 id="checkout-sub-load-error-heading" className="text-xl font-bold text-content">
             Không thể tải phiên thanh toán
           </h1>
           <PaymentErrorState error={checkoutQuery.error} />
@@ -153,7 +174,7 @@ function MockSubscriptionCheckout({
     return (
       <>
         <MockDataNotice />
-        <p role="status" aria-live="polite" className="text-sm text-slate-600">
+        <p role="status" aria-live="polite" className="text-sm text-muted">
           Đang tải thanh toán…
         </p>
       </>
@@ -203,14 +224,14 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
       <MockDataNotice />
       {checkoutQuery.error && (
         <section className="space-y-3" aria-labelledby="checkout-load-error-heading">
-          <h1 id="checkout-load-error-heading" className="text-xl font-bold text-slate-900">
+          <h1 id="checkout-load-error-heading" className="text-xl font-bold text-content">
             Không thể tải phiên thanh toán
           </h1>
           <PaymentErrorState error={checkoutQuery.error} />
         </section>
       )}
       {!checkoutQuery.isFetchedAfterMount && !checkoutQuery.error && (
-        <p role="status" aria-live="polite" className="text-sm text-slate-600">
+        <p role="status" aria-live="polite" className="text-sm text-muted">
           Đang tải thanh toán…
         </p>
       )}
@@ -221,19 +242,19 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
 
       {pendingCheckout && (
         <>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
             <OrderSummaryCard checkout={pendingCheckout} />
 
-            <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
                 <span
                   role="status"
-                  className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-800"
+                  className="inline-flex items-center gap-2 rounded-md bg-warn-soft px-3 py-1 text-sm font-medium text-warn"
                 >
-                  <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                  <span className="h-2 w-2 rounded-full bg-warn" aria-hidden="true" />
                   Đang chờ thanh toán…
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-sm text-slate-700 tabular-nums">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1 text-sm text-content tabular-nums">
                   <Clock className="h-4 w-4" />
                   {secondsLeft > 0 ? (
                     `Hết hạn sau ${formatCountdown(secondsLeft)}`
@@ -244,19 +265,19 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
               </div>
 
               <div className="flex flex-col items-center gap-3 text-center">
-                <div className="flex h-44 w-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-600">
+                <div className="flex h-44 w-44 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line bg-raised text-muted">
                   <QrCode className="h-16 w-16" aria-hidden="true" />
                   <span className="text-xs">Minh họa vị trí mã VietQR</span>
                 </div>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted">
                   Đây là demo giao diện. Không quét mã hoặc chuyển tiền theo thông tin minh họa.
                 </p>
               </div>
 
               <BankTransferDetails checkout={pendingCheckout} />
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                <p className="text-sm text-slate-600">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                <p className="text-sm text-muted">
                   Trang tự kiểm tra kết quả trong chế độ mô phỏng.
                 </p>
                 <button
@@ -267,7 +288,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                     }
                   }}
                   disabled={disableActions}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+                  className="btn btn-secondary"
                 >
                   Hủy thanh toán
                 </button>
@@ -275,9 +296,9 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
             </section>
           </div>
 
-          <section className="rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-4">
-            <h2 className="text-sm font-semibold text-amber-900">Công cụ mock</h2>
-            <p className="mt-1 text-xs text-amber-800">
+          <section className="rounded-lg border border-dashed border-warn/40 bg-warn-soft p-4">
+            <h2 className="text-sm font-semibold text-warn">Công cụ mock</h2>
+            <p className="mt-1 text-xs text-warn">
               Giả lập kết quả để xem các trạng thái giao diện.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -285,7 +306,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                 type="button"
                 disabled={disableActions}
                 onClick={() => simulateMutation.mutate({ paymentId, memberId, outcome: 'PAID' })}
-                className="rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+                className="btn btn-primary btn-sm"
               >
                 Giả lập: PayOS báo đã nhận tiền
               </button>
@@ -293,7 +314,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                 type="button"
                 disabled={disableActions}
                 onClick={() => simulateMutation.mutate({ paymentId, memberId, outcome: 'EXPIRED' })}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-60"
+                className="btn btn-secondary btn-sm"
               >
                 Giả lập: link hết hạn
               </button>
@@ -308,34 +329,32 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
 function OrderSummaryCard({ checkout }: { checkout: PaymentCheckoutInfo }) {
   const { payment } = checkout;
   return (
-    <section className="h-fit space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+    <section className="h-fit space-y-4 rounded-lg bg-canvas p-5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
-            Đơn thanh toán
-          </p>
-          <h1 className="mt-1 text-lg font-semibold text-slate-900">{payment.packageName}</h1>
+          <p className="text-xs font-semibold text-muted">Đơn thanh toán</p>
+          <h1 className="mt-1 text-xl font-bold">{payment.packageName}</h1>
         </div>
-        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+        <span className="rounded-md bg-ok-soft px-2.5 py-0.5 text-xs font-medium text-ok">
           {checkout.durationDays} ngày
         </span>
       </div>
 
-      <dl className="space-y-2 border-t border-slate-100 pt-4 text-sm">
+      <dl className="space-y-2 border-t border-line pt-4 text-sm">
         <SummaryRow label="Thành viên" value={payment.memberName} />
         <SummaryRow label="Email" value={payment.memberEmail} />
         <SummaryRow label="Ngày bắt đầu" value={formatLocalDate(checkout.startDate)} />
         <SummaryRow label="Ngày hết hạn mới" value={formatLocalDate(checkout.endDate)} highlight />
       </dl>
 
-      <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-        <span className="font-semibold text-slate-900">Tổng tiền</span>
-        <span className="text-2xl font-bold text-emerald-700 tabular-nums">
+      <div className="flex items-center justify-between border-t border-line pt-4">
+        <span className="font-semibold text-content">Tổng tiền</span>
+        <span className="font-display text-[40px] leading-none font-extrabold tabular-nums">
           {formatCurrencyVND(payment.amount)}
         </span>
       </div>
 
-      <dl className="border-t border-slate-100 pt-4 text-sm">
+      <dl className="border-t border-line pt-4 text-sm">
         <SummaryRow label="Mã đơn mô phỏng" value={payment.orderCode ?? '—'} />
       </dl>
     </section>
@@ -353,18 +372,16 @@ function SummaryRow({
 }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-slate-600">{label}</dt>
-      <dd className={highlight ? 'font-medium text-emerald-700' : 'text-slate-900'}>{value}</dd>
+      <dt className="text-muted">{label}</dt>
+      <dd className={highlight ? 'font-semibold text-content' : 'text-content'}>{value}</dd>
     </div>
   );
 }
 
 function BankTransferDetails({ checkout }: { checkout: PaymentCheckoutInfo }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-      <p className="mb-2 text-xs font-semibold tracking-wide text-slate-600 uppercase">
-        Thông tin chuyển khoản minh họa
-      </p>
+    <div className="rounded-lg border border-line bg-raised p-4">
+      <p className="mb-2 text-xs font-semibold text-muted">Thông tin chuyển khoản minh họa</p>
       <dl className="space-y-2 text-sm">
         <SummaryRow label="Ngân hàng" value={checkout.bankName} />
         <SummaryRow label="Số tài khoản" value={checkout.accountNumber} />

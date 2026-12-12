@@ -50,7 +50,7 @@ describe('UserManagementPage', () => {
     });
 
     await user.clear(searchInput);
-    await user.click(screen.getByRole('button', { name: 'Huấn luyện viên' }));
+    await user.click(screen.getByRole('tab', { name: 'Huấn luyện viên' }));
     await waitFor(() => {
       expect(screen.getByText('Trần Hoàng Huấn')).toBeInTheDocument();
     });
@@ -80,7 +80,7 @@ describe('UserManagementPage', () => {
     });
     expect(screen.queryByRole('button', { name: /Thêm người dùng/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Vô hiệu hóa' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Huấn luyện viên' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Huấn luyện viên' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Nhật ký hoạt động/i)).not.toBeInTheDocument();
   });
 });

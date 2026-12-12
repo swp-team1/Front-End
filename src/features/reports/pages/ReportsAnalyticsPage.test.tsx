@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -8,6 +8,10 @@ import { ROUTES } from '@/shared/constants/routes';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { RoleGuard } from '@/features/auth/components/RouteGuards';
 import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsPage';
+
+vi.hoisted(() => {
+  vi.stubEnv('VITE_USE_MOCK', 'true');
+});
 
 function renderReportsWithGuard() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

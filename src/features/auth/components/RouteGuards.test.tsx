@@ -44,7 +44,7 @@ describe('application route guards', () => {
     renderRoute(ROUTES.USERS);
 
     expect(screen.getByText(/Đang khôi phục phiên đăng nhập/)).toHaveAttribute('role', 'status');
-    expect(screen.queryByRole('link', { name: 'Người dùng & Vai trò' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^(Người dùng|Thành viên)$/ })).toBeNull();
   });
 
   it('offers retry or logout when verification fails', async () => {
@@ -55,7 +55,7 @@ describe('application route guards', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Chưa xác minh được phiên');
     expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Người dùng & Vai trò' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^(Người dùng|Thành viên)$/ })).toBeNull();
   });
 
   it('redirects unauthenticated users to login', async () => {
@@ -75,15 +75,15 @@ describe('application route guards', () => {
 
     if (canListUsers) {
       expect(
-        await screen.findByRole('navigation', { name: 'Danh mục quản lý người dùng' }),
+        await screen.findByRole('searchbox', { name: 'Tìm kiếm người dùng' }),
       ).toBeInTheDocument();
     } else {
       expect(await screen.findByRole('heading', { name: /403/ })).toBeInTheDocument();
     }
-    expect(Boolean(screen.queryByRole('link', { name: 'Người dùng & Vai trò' }))).toBe(
+    expect(Boolean(screen.queryByRole('link', { name: /^(Người dùng|Thành viên)$/ }))).toBe(
       canListUsers,
     );
-    expect(Boolean(screen.queryByRole('link', { name: 'Báo cáo & Thống kê' }))).toBe(
+    expect(Boolean(screen.queryByRole('link', { name: 'Báo cáo' }))).toBe(
       canViewReports,
     );
   });

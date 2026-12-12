@@ -15,14 +15,14 @@ function getInitials(name: string): string {
 
 export function UserAvatar({
   fullName,
-  colorClass = 'bg-emerald-100 text-emerald-700',
+  colorClass = 'bg-raised text-content',
   size = 'md',
 }: UserAvatarProps) {
   return (
     <div
       aria-hidden="true"
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full font-semibold ring-2 ring-white',
+        'flex shrink-0 items-center justify-center rounded-full font-semibold ring-2 ring-surface',
         size === 'sm' ? 'h-8 w-8 text-xs' : 'h-9 w-9 text-xs',
         colorClass,
       )}
