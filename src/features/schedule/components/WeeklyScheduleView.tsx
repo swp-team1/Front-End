@@ -346,7 +346,7 @@ export function WeeklyScheduleView({
           )}
         </EmptyState>
       ) : (
-        <div className="grid items-start gap-5 min-[1240px]:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid items-start gap-5 min-[1240px]:grid-cols-[minmax(0,1fr)_340px]">
           {isTabletUp ? (
             <WeeklyScheduleGrid
               weekStart={weekStart}
@@ -367,6 +367,8 @@ export function WeeklyScheduleView({
 
           <SessionDetailPanel
             session={selectedSession}
+            viewerId={viewerId}
+            viewerRole={viewerRole}
             isRefreshing={detailQuery.isFetching}
             canManage={canManage}
             isMemberView={isMemberView}
