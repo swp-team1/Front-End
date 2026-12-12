@@ -20,6 +20,7 @@ import { ReportsAnalyticsPage } from '@/features/reports/pages/ReportsAnalyticsP
 import { SchedulePage } from '@/features/schedule/pages/SchedulePage';
 import { SupportRequestsPage } from '@/features/support/pages/SupportRequestsPage';
 import { AttendancePage } from '@/features/attendance/pages/AttendancePage';
+import { PtPage } from '@/features/pt/pages/PtPage';
 import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
 import { ProfilePage } from '@/features/profile/pages/ProfilePage';
 import { TrainingPage } from '@/features/training/pages/TrainingPage';
@@ -137,8 +138,16 @@ export const appRoutes: RouteObject[] = [
           {
             path: ROUTES.ATTENDANCE,
             element: (
-              <RoleGuard allowedRoles={[UserRole.RECEPTIONIST, UserRole.COACH, UserRole.MEMBER]}>
+              <RoleGuard allowedRoles={ALL_ROLES}>
                 <AttendancePage />
+              </RoleGuard>
+            ),
+          },
+          {
+            path: ROUTES.PT,
+            element: (
+              <RoleGuard allowedRoles={ALL_ROLES}>
+                <PtPage />
               </RoleGuard>
             ),
           },

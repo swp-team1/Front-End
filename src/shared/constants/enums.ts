@@ -60,6 +60,29 @@ export const PaymentStatus = {
 } as const;
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
+/** Loại gói. BE coi gói thiếu loại là GROUP_CLASS. */
+export const PackageType = {
+  GROUP_CLASS: 'GROUP_CLASS',
+  PERSONAL_TRAINING: 'PERSONAL_TRAINING',
+} as const;
+export type PackageType = (typeof PackageType)[keyof typeof PackageType];
+
+export const PtBookingStatus = {
+  CONFIRMED: 'CONFIRMED',
+  COMPLETED: 'COMPLETED',
+  NO_SHOW: 'NO_SHOW',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type PtBookingStatus = (typeof PtBookingStatus)[keyof typeof PtBookingStatus];
+
+/** Buổi PT đã trừ, đã hoàn hay bị mất do vắng mặt. */
+export const PtCreditStatus = {
+  DEDUCTED: 'DEDUCTED',
+  REFUNDED: 'REFUNDED',
+  FORFEITED: 'FORFEITED',
+} as const;
+export type PtCreditStatus = (typeof PtCreditStatus)[keyof typeof PtCreditStatus];
+
 export const AttendanceStatus = {
   PRESENT: 'PRESENT',
   ABSENT: 'ABSENT',
@@ -94,6 +117,8 @@ export const NotificationType = {
   PAYMENT_RECONCILIATION_REQUIRED: 'PAYMENT_RECONCILIATION_REQUIRED',
   SUPPORT_REQUEST_CREATED: 'SUPPORT_REQUEST_CREATED',
   SUPPORT_REQUEST_UPDATED: 'SUPPORT_REQUEST_UPDATED',
+  PT_BOOKING_CONFIRMED: 'PT_BOOKING_CONFIRMED',
+  PT_BOOKING_CANCELLED: 'PT_BOOKING_CANCELLED',
   GENERAL: 'GENERAL',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];

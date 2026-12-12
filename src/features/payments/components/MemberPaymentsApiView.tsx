@@ -32,7 +32,7 @@ import {
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
 import { DownloadInvoicePdfButton } from '@/features/payments/components/DownloadInvoicePdfButton';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
-import type { SubscriptionResponseDto } from '@/features/payments/types';
+import type { MemberPaymentRecord, SubscriptionResponseDto } from '@/features/payments/types';
 
 /**
  * Màn "Thanh toán của tôi" cho Member ở chế độ API thật (Phase 1 — chỉ đọc).
@@ -40,7 +40,6 @@ import type { SubscriptionResponseDto } from '@/features/payments/types';
  * /invoices/me, /invoices/payments/{paymentId}.
  */
 export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
-  const location = useLocation();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -57,39 +56,9 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
     [subscriptions],
   );
 
-  const pendingSubscription = useMemo(
-    () => subscriptions.find((sub) => sub.status === SubscriptionStatus.PENDING_PAYMENT),
+  const pendingSubscriptions = useMemo(
+    () => subscriptions.filter((sub) => sub.status === SubscriptionStatus.PENDING_PAYMENT),
     [subscriptions],
-  );
-  const pendingSubOnlinePayment = useMemo(
-    () =>
-      pendingSubscription
-        ? payments.find(
-            (p) =>
-              p.subscriptionId === pendingSubscription.id &&
-              p.status === PaymentStatus.PENDING &&
-              p.method === PaymentMethod.ONLINE,
-          )
-        : undefined,
-    [payments, pendingSubscription],
-  );
-  const pendingSubReconciliation = useMemo(
-    () =>
-      pendingSubscription
-        ? findReconciliationPayment(
-            payments.filter((p) => p.subscriptionId === pendingSubscription.id),
-          )
-        : null,
-    [payments, pendingSubscription],
-  );
-  const pendingSubBlockingFailedOnline = useMemo(
-    () =>
-      pendingSubscription
-        ? findBlockingFailedOnlinePayment(
-            payments.filter((p) => p.subscriptionId === pendingSubscription.id),
-          )
-        : null,
-    [payments, pendingSubscription],
   );
 
   const defaultPaymentId = paymentsQuery.error ? null : (payments[0]?.id ?? null);
@@ -131,93 +100,17 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
         />
       )}
 
-      {pendingSubscription && (
-        <section
-          aria-label="Gói đăng ký chờ thanh toán"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warn/40 bg-warn-soft px-4 py-3"
-        >
-          <div className="space-y-0.5 text-sm">
-            <p className="font-semibold text-warn">
-              Gói đang chờ thanh toán: {pendingSubscription.membershipPackageName}
-            </p>
-            <p className="text-xs text-warn tabular-nums">
-              Mã đăng ký #{pendingSubscription.id} · {formatCurrencyVND(pendingSubscription.price)}{' '}
-              · {formatLocalDate(pendingSubscription.startDate)} –{' '}
-              {formatLocalDate(pendingSubscription.endDate)}
-            </p>
-          </div>
-          {paymentsQuery.isPending ? (
-            <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs text-warn">
-              Đang kiểm tra giao dịch…
-            </span>
-          ) : paymentsQuery.error ? (
-            <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
-              Cần tải lại lịch sử giao dịch trước khi tạo PayOS
-            </span>
-          ) : pendingSubOnlinePayment &&
-            detectOnlineGateway(pendingSubOnlinePayment) === 'VNPAY' ? (
-            <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
-              Đang chờ qua VNPAY (chưa hỗ trợ Phase 2)
-            </span>
-          ) : pendingSubOnlinePayment &&
-            detectOnlineGateway(pendingSubOnlinePayment) === 'PAYOS' ? (
-            <Link
-              to={paymentCheckoutPath(pendingSubOnlinePayment.id)}
-              state={{ background: location }}
-              className="btn btn-primary btn-sm shrink-0 whitespace-nowrap"
-            >
-              Tiếp tục thanh toán
-            </Link>
-          ) : pendingSubOnlinePayment ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
-                Giao dịch #{pendingSubOnlinePayment.id} chưa xác định cổng thanh toán
-              </span>
-              <button
-                type="button"
-                onClick={() => selectPayment(pendingSubOnlinePayment.id)}
-                className="btn btn-secondary btn-sm"
-              >
-                Xem giao dịch #{pendingSubOnlinePayment.id}
-              </button>
-            </div>
-          ) : pendingSubReconciliation ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
-                Cần đối soát giao dịch #{pendingSubReconciliation.id} — không thanh toán lại
-              </span>
-              <button
-                type="button"
-                onClick={() => selectPayment(pendingSubReconciliation.id)}
-                className="btn btn-secondary btn-sm"
-              >
-                Xem giao dịch #{pendingSubReconciliation.id}
-              </button>
-            </div>
-          ) : pendingSubBlockingFailedOnline ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
-                Tạm khóa tạo PayOS mới — cần đối soát giao dịch #{pendingSubBlockingFailedOnline.id}
-              </span>
-              <button
-                type="button"
-                onClick={() => selectPayment(pendingSubBlockingFailedOnline.id)}
-                className="btn btn-secondary btn-sm"
-              >
-                Xem giao dịch #{pendingSubBlockingFailedOnline.id}
-              </button>
-            </div>
-          ) : (
-            <Link
-              to={paymentSubscriptionCheckoutPath(pendingSubscription.id)}
-              state={{ from: 'payments', subscription: pendingSubscription, background: location }}
-              className="btn btn-primary btn-sm shrink-0 whitespace-nowrap"
-            >
-              Thanh toán qua PayOS
-            </Link>
-          )}
-        </section>
-      )}
+      {/* F10: BE cho mỗi loại gói một gói chờ, nên có thể cùng lúc chờ gói nhóm và gói PT. */}
+      {pendingSubscriptions.map((subscription) => (
+        <PendingSubscriptionBar
+          key={subscription.id}
+          subscription={subscription}
+          payments={payments}
+          paymentsPending={paymentsQuery.isPending}
+          paymentsFailed={Boolean(paymentsQuery.error)}
+          onSelectPayment={selectPayment}
+        />
+      ))}
 
       <div
         className={cn(
@@ -640,6 +533,114 @@ function MemberPaymentDetailPanel({
         </>
       )}
     </aside>
+  );
+}
+
+/** Một gói đang chờ thanh toán. Thứ tự kiểm tra giữ nguyên các chốt chặn thanh toán đã có. */
+function PendingSubscriptionBar({
+  subscription,
+  payments,
+  paymentsPending,
+  paymentsFailed,
+  onSelectPayment,
+}: {
+  subscription: SubscriptionResponseDto;
+  payments: MemberPaymentRecord[];
+  paymentsPending: boolean;
+  paymentsFailed: boolean;
+  onSelectPayment: (paymentId: number) => void;
+}) {
+  const location = useLocation();
+  const own = payments.filter((p) => p.subscriptionId === subscription.id);
+  const onlinePayment = own.find(
+    (p) => p.status === PaymentStatus.PENDING && p.method === PaymentMethod.ONLINE,
+  );
+  const reconciliation = findReconciliationPayment(own);
+  const blockingFailedOnline = findBlockingFailedOnlinePayment(own);
+
+  return (
+    <section
+      aria-label="Gói đăng ký chờ thanh toán"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warn/40 bg-warn-soft px-4 py-3"
+    >
+      <div className="space-y-0.5 text-sm">
+        <p className="font-semibold text-warn">
+          Gói đang chờ thanh toán: {subscription.membershipPackageName}
+        </p>
+        <p className="text-xs text-warn tabular-nums">
+          Mã đăng ký #{subscription.id} · {formatCurrencyVND(subscription.price)} ·{' '}
+          {formatLocalDate(subscription.startDate)} – {formatLocalDate(subscription.endDate)}
+        </p>
+      </div>
+      {paymentsPending ? (
+        <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs text-warn">
+          Đang kiểm tra giao dịch…
+        </span>
+      ) : paymentsFailed ? (
+        <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
+          Cần tải lại lịch sử giao dịch trước khi tạo PayOS
+        </span>
+      ) : onlinePayment && detectOnlineGateway(onlinePayment) === 'VNPAY' ? (
+        <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
+          Đang chờ qua VNPAY (chưa hỗ trợ Phase 2)
+        </span>
+      ) : onlinePayment && detectOnlineGateway(onlinePayment) === 'PAYOS' ? (
+        <Link
+          to={paymentCheckoutPath(onlinePayment.id)}
+          state={{ background: location }}
+          className="btn btn-primary btn-sm shrink-0 whitespace-nowrap"
+        >
+          Tiếp tục thanh toán
+        </Link>
+      ) : onlinePayment ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
+            Giao dịch #{onlinePayment.id} chưa xác định cổng thanh toán
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectPayment(onlinePayment.id)}
+            className="btn btn-secondary btn-sm"
+          >
+            Xem giao dịch #{onlinePayment.id}
+          </button>
+        </div>
+      ) : reconciliation ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
+            Cần đối soát giao dịch #{reconciliation.id} — không thanh toán lại
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectPayment(reconciliation.id)}
+            className="btn btn-secondary btn-sm"
+          >
+            Xem giao dịch #{reconciliation.id}
+          </button>
+        </div>
+      ) : blockingFailedOnline ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
+            Tạm khóa tạo PayOS mới — cần đối soát giao dịch #{blockingFailedOnline.id}
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectPayment(blockingFailedOnline.id)}
+            className="btn btn-secondary btn-sm"
+          >
+            Xem giao dịch #{blockingFailedOnline.id}
+          </button>
+        </div>
+      ) : (
+        <Link
+          to={paymentSubscriptionCheckoutPath(subscription.id)}
+          state={{ from: 'payments', subscription, background: location }}
+          className="btn btn-primary btn-sm shrink-0 whitespace-nowrap"
+        >
+          Thanh toán qua PayOS
+        </Link>
+      )}
+    </section>
   );
 }
 

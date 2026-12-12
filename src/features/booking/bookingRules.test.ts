@@ -3,6 +3,7 @@ import {
   BookingCreditStatus,
   BookingStatus,
   ClassSessionStatus,
+  PackageType,
   SubscriptionStatus,
 } from '@/shared/constants/enums';
 import {
@@ -82,6 +83,22 @@ it('BR26 chọn gói hết hạn sớm nhất trong các gói còn hiệu lực 
   const soonest = { ...subscription, id: 3, endDate: '2026-12-15', remainingSessions: 0 };
   expect(pickSubscription([late, soon, soonest], session)?.id).toBe(2);
   expect(pickSubscription([soonest], session)).toBeUndefined();
+});
+
+it('PT01 không dùng gói PT 1-1 để đặt lớp nhóm, kể cả khi gói PT hết hạn sớm hơn', () => {
+  const pt = {
+    ...subscription,
+    id: 7,
+    endDate: '2026-12-12',
+    packageType: PackageType.PERSONAL_TRAINING,
+  };
+  const group = { ...subscription, id: 8, packageType: PackageType.GROUP_CLASS };
+  expect(eligibleSubscription(pt, session)).toBe(false);
+  expect(pickSubscription([pt, group], session)?.id).toBe(8);
+  expect(pickSubscription([pt], session)).toBeUndefined();
+  // BE cũ không trả packageType: coi là gói nhóm.
+  expect(eligibleSubscription({ ...subscription, packageType: undefined }, session)).toBe(true);
+  expect(missingSubscriptionReason([pt], session)).toMatch(/Gói PT 1-1 chỉ dùng/);
 });
 
 it('nói rõ vì sao không có gói dùng được', () => {

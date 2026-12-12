@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { AttendanceStatus, UserRole } from '@/shared/constants/enums';
+import { AttendanceStatus, BookingStatus, UserRole } from '@/shared/constants/enums';
 import { attendanceApi } from '@/features/attendance/api/attendanceApi';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { resetAttendanceMock } from '@/mocks/attendanceMock';
@@ -30,21 +30,23 @@ describe('AttendancePage', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('hiện bản ghi vắng theo API và không cộng vào số có mặt', async () => {
-    vi.spyOn(attendanceApi, 'listForSession').mockResolvedValue([
+    vi.spyOn(attendanceApi, 'listStudents').mockResolvedValue([
       {
-        id: 123,
-        classSessionId: 1,
-        sessionDate: '2026-12-12',
-        startTime: '09:00:00',
+        bookingId: 9,
         memberId: 123,
         memberName: 'Hội viên có bản ghi vắng',
-        status: AttendanceStatus.ABSENT,
+        memberEmail: null,
+        memberPhone: null,
+        bookingStatus: BookingStatus.CONFIRMED,
+        bookedAt: '2026-12-10T01:00:00Z',
+        attendanceStatus: AttendanceStatus.ABSENT,
         checkedAt: null,
       },
     ]);
     renderAs(UserRole.COACH);
     expect(await screen.findByText('Vắng')).toBeVisible();
-    expect(await screen.findByText(/^0\/\d+ có mặt$/)).toBeVisible();
+    expect(await screen.findByText('0/1 có mặt')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /vắng/ })).not.toBeInTheDocument();
   });
 
   it('Lễ tân thấy cả lớp và ghi một người có mặt', async () => {
@@ -60,26 +62,32 @@ describe('AttendancePage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('Coach chỉ thấy buổi mình dạy và điểm danh bằng mã hội viên', async () => {
+  it('Coach chỉ thấy buổi mình dạy, thấy danh sách học viên và ghi vắng sau khi xác nhận', async () => {
     renderAs(UserRole.COACH);
     expect(await screen.findByRole('button', { name: /Functional Strength/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Yoga phục hồi/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('Nguyễn Thảo Linh')).toBeInTheDocument();
+    // FR-27 phần BE có: số điện thoại hiện cùng tên.
+    expect(screen.getByText(/0901000101/)).toBeInTheDocument();
 
-    const code = await screen.findByLabelText('Mã hội viên');
-    const submit = screen.getByRole('button', { name: 'Điểm danh' });
-    await userEvent.type(code, 'abc');
-    await userEvent.click(submit);
-    expect(await screen.findByText('Mã hội viên chỉ gồm chữ số.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi Nguyễn Thảo Linh vắng' }));
+    // Chưa gọi API cho tới khi xác nhận; "Thôi" quay lại hai nút.
+    await userEvent.click(screen.getByRole('button', { name: 'Thôi' }));
+    expect(screen.getByRole('button', { name: 'Ghi Nguyễn Thảo Linh vắng' })).toBeInTheDocument();
 
-    await userEvent.clear(code);
-    await userEvent.type(code, '999');
-    await userEvent.click(submit);
-    expect(await screen.findByText('Hội viên này chưa đặt chỗ buổi học.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi Nguyễn Thảo Linh vắng' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận vắng' }));
+    expect(await screen.findByText('Đã ghi Nguyễn Thảo Linh vắng.')).toBeInTheDocument();
+    expect(await screen.findByText('0/4 có mặt')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Ghi Nguyễn Thảo Linh có mặt' }),
+    ).not.toBeInTheDocument();
+  });
 
-    await userEvent.clear(code);
-    await userEvent.type(code, '101');
-    await userEvent.click(submit);
-    expect(await screen.findByText('Đã ghi Nguyễn Thảo Linh có mặt.')).toBeInTheDocument();
+  it('Manager xem được mọi buổi trong ngày', async () => {
+    renderAs(UserRole.MANAGER);
+    expect(await screen.findByRole('button', { name: /Functional Strength/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Yoga phục hồi/ })).toBeInTheDocument();
   });
 
   it('Học viên chỉ xem lịch sử của mình', async () => {

@@ -1,5 +1,4 @@
 import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
-import { BookingStatus } from '@/shared/constants/enums';
 import type { ApiResponse } from '@/shared/types/api';
 import { buildHistory } from '@/features/attendance/attendanceRules';
 import type {
@@ -7,7 +6,8 @@ import type {
   AttendanceHistoryRow,
   AttendanceRecord,
   AttendanceSession,
-  CheckInRequest,
+  MarkAttendanceRequest,
+  SessionStudent,
 } from '@/features/attendance/types';
 
 async function get<T>(
@@ -34,34 +34,35 @@ export const attendanceApi = {
     return get('/api/v1/class-sessions', params, signal);
   },
 
-  /** GET /api/v1/bookings (MANAGER, RECEPTIONIST): danh sách học viên đã đặt buổi. */
-  async listRoster(sessionId: number, signal?: AbortSignal): Promise<AttendanceBooking[]> {
+  /**
+   * GET /api/v1/class-sessions/{id}/students (FR-26, BR11).
+   * Manager, lễ tân xem mọi buổi; Coach chỉ buổi mình dạy chính hoặc dạy thay, buổi khác BE trả 403.
+   * Kết quả đã có sẵn trạng thái điểm danh nên không cần gọi thêm /attendance/sessions/{id}.
+   */
+  async listStudents(sessionId: number, signal?: AbortSignal): Promise<SessionStudent[]> {
     if (USE_MOCK_API) {
-      const { mockAttendanceRoster } = await import('@/mocks/attendanceMock');
-      return unwrapApiResponse(await mockAttendanceRoster(sessionId));
+      const { mockSessionStudents } = await import('@/mocks/attendanceMock');
+      return unwrapApiResponse(await mockSessionStudents(sessionId));
     }
-    const params = { classSessionId: sessionId, status: BookingStatus.CONFIRMED };
-    return get('/api/v1/bookings', params, signal);
+    return get(`/api/v1/class-sessions/${sessionId}/students`, undefined, signal);
   },
 
-  /** GET /api/v1/attendance/sessions/{id} (RECEPTIONIST, COACH phụ trách) */
-  async listForSession(sessionId: number, signal?: AbortSignal): Promise<AttendanceRecord[]> {
+  /**
+   * PUT /api/v1/attendance/sessions/{sessionId}/members/{memberId} (FR-13, FR-37, BR10).
+   * Ghi có mặt hoặc vắng. BE chỉ cho ghi một lần: ghi lại trả 409, chưa có chức năng sửa.
+   */
+  async mark({
+    classSessionId,
+    memberId,
+    status,
+  }: MarkAttendanceRequest): Promise<AttendanceRecord> {
     if (USE_MOCK_API) {
-      const { mockSessionAttendance } = await import('@/mocks/attendanceMock');
-      return unwrapApiResponse(await mockSessionAttendance(sessionId));
+      const { mockMarkAttendance } = await import('@/mocks/attendanceMock');
+      return unwrapApiResponse(await mockMarkAttendance({ classSessionId, memberId, status }));
     }
-    return get(`/api/v1/attendance/sessions/${sessionId}`, undefined, signal);
-  },
-
-  /** POST /api/v1/attendance/check-in → BE luôn ghi PRESENT */
-  async checkIn(payload: CheckInRequest): Promise<AttendanceRecord> {
-    if (USE_MOCK_API) {
-      const { mockCheckIn } = await import('@/mocks/attendanceMock');
-      return unwrapApiResponse(await mockCheckIn(payload));
-    }
-    const { data } = await httpClient.post<ApiResponse<AttendanceRecord>>(
-      '/api/v1/attendance/check-in',
-      payload,
+    const { data } = await httpClient.put<ApiResponse<AttendanceRecord>>(
+      `/api/v1/attendance/sessions/${classSessionId}/members/${memberId}`,
+      { status },
     );
     return unwrapApiResponse(data);
   },

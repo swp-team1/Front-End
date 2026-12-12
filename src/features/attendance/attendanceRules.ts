@@ -28,6 +28,8 @@ export const ATTENDANCE_ERRORS: Record<string, string> = {
   'Attendance has already been recorded': 'Hội viên này đã được điểm danh.',
   'Member not found': 'Không có hội viên nào mang mã này.',
   'You cannot manage attendance for this session': 'Bạn không phụ trách buổi học này.',
+  'You cannot view students of this session': 'Bạn không phụ trách buổi học này.',
+  'Attendance status is required': 'Chưa chọn có mặt hay vắng.',
 };
 
 /**

@@ -1,5 +1,6 @@
 import { BookingStatus, ClassSessionStatus, SubscriptionStatus } from '@/shared/constants/enums';
 import { formatLocalDate, toDateKeyVN } from '@/shared/utils/format';
+import { isPtPackage } from '@/shared/utils/packageType';
 import type { BookingRecord, BookingSession, BookingSubscription } from '@/features/booking/types';
 
 const DAY_MS = 86_400_000;
@@ -56,6 +57,8 @@ export function sessionTimeVN(day: string, time: string): number {
 
 export function eligibleSubscription(subscription: BookingSubscription, session: BookingSession) {
   return (
+    // PT01: gói PT 1-1 không dùng để đặt lớp nhóm. BE cũng từ chối.
+    !isPtPackage(subscription.packageType) &&
     subscription.status === SubscriptionStatus.ACTIVE &&
     subscription.startDate <= session.sessionDate &&
     session.sessionDate <= subscription.endDate &&
@@ -81,9 +84,13 @@ export function missingSubscriptionReason(
   subscriptions: BookingSubscription[],
   session: BookingSession,
 ): string {
-  const covers = subscriptions.filter(
+  const coversDay = subscriptions.filter(
     (item) => item.startDate <= session.sessionDate && session.sessionDate <= item.endDate,
   );
+  const covers = coversDay.filter((item) => !isPtPackage(item.packageType));
+  if (covers.length === 0 && coversDay.length > 0) {
+    return 'Gói PT 1-1 chỉ dùng để đặt buổi với huấn luyện viên, không dùng cho lớp nhóm.';
+  }
   if (covers.some((item) => item.status === SubscriptionStatus.ACTIVE)) {
     return 'Gói đang dùng đã hết số buổi. Gia hạn gói để đặt tiếp.';
   }

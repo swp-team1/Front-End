@@ -105,6 +105,24 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     vi.restoreAllMocks();
   });
 
+  it('hai gói chờ giữ riêng guard đối soát và đường dẫn checkout', async () => {
+    const locked = { ...PENDING_PAYMENT, status: PaymentStatus.RECONCILIATION_REQUIRED };
+    vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue([locked]);
+    vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue(locked);
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([
+      { ...SUBSCRIPTIONS[1], id: 203, membershipPackageName: 'PT 45' },
+      SUBSCRIPTIONS[1],
+    ]);
+    vi.spyOn(paymentsApi, 'listMyInvoices').mockResolvedValue([]);
+    renderView();
+    expect(await screen.findByText(/Cần đối soát giao dịch #102/)).toBeInTheDocument();
+    expect(screen.getAllByRole('region', { name: 'Gói đăng ký chờ thanh toán' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Thanh toán qua PayOS' })).toHaveAttribute(
+      'href',
+      '/payments/subscriptions/203/checkout',
+    );
+  });
+
   it('hiển thị trạng thái đang tải rồi chuyển sang trạng thái rỗng khi API trả mảng rỗng', async () => {
     let resolvePayments!: (value: MemberPaymentRecord[]) => void;
     vi.spyOn(paymentsApi, 'listMyRealPayments').mockReturnValue(

@@ -2,6 +2,7 @@ import type {
   BookingStatus,
   ClassSessionStatus,
   PaymentStatus,
+  PackageType,
   SubscriptionStatus,
 } from '@/shared/constants/enums';
 
@@ -46,6 +47,8 @@ export interface DashboardSubscription {
   startDate: string;
   endDate: string;
   remainingSessions: number | null;
+  /** Thiếu thì là gói nhóm (BE mặc định GROUP_CLASS). */
+  packageType?: PackageType | null;
 }
 
 /** GET /api/v1/bookings/me */

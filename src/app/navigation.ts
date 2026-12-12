@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CheckSquare,
   ClipboardList,
+  Contact,
   CreditCard,
   Dumbbell,
   FileSearch,
@@ -56,6 +57,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: CalendarCheck,
     roles: [MEMBER, RECEPTIONIST],
   },
+  {
+    label: 'PT 1-1',
+    roleLabels: { [COACH]: 'Lịch PT' },
+    to: ROUTES.PT,
+    icon: Contact,
+    roles: ALL_ROLES,
+  },
   { label: 'Lớp & phòng', to: ROUTES.CLASSES, icon: Dumbbell, roles: ALL_ROLES },
   {
     label: 'Gói tập',
@@ -96,7 +104,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Điểm danh',
     to: ROUTES.ATTENDANCE,
     icon: CheckSquare,
-    roles: [RECEPTIONIST, COACH, MEMBER],
+    roles: ALL_ROLES,
   },
   {
     label: 'Kế hoạch tập luyện',
