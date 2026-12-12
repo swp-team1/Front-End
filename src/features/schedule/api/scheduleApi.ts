@@ -13,6 +13,7 @@ import type {
   ScheduleDisciplineOption,
   ScheduleRoomOption,
   ScheduleSportClassOption,
+  SessionStudent,
   WeeklyClassSessionQuery,
 } from '@/features/schedule/types';
 
@@ -204,6 +205,19 @@ export const scheduleApi = {
     }
     const { data } = await httpClient.delete<ApiResponse<null>>(`/api/v1/class-sessions/${id}`);
     unwrapApiResponse(data);
+  },
+
+  /** 9.7 GET /api/v1/class-sessions/{id}/students (FR-26: MANAGER, RECEPTIONIST, hoặc COACH phụ trách buổi) */
+  async listSessionStudents(sessionId: number, signal?: AbortSignal): Promise<SessionStudent[]> {
+    if (USE_MOCK_API) {
+      const { mockListSessionStudents } = await import('@/mocks/scheduleMock');
+      return unwrapApiResponse(await mockListSessionStudents(sessionId));
+    }
+    const { data } = await httpClient.get<ApiResponse<SessionStudent[]>>(
+      `/api/v1/class-sessions/${sessionId}/students`,
+      { signal },
+    );
+    return unwrapApiResponse(data);
   },
 
   // --------------------------------------------------------------------------

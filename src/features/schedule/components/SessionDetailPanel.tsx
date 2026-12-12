@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Ban, Pencil, Trash2, X } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
 import { StatusBadge } from '@/shared/components/StatusBadge';
-import { ClassSessionStatus } from '@/shared/constants/enums';
+import { ClassSessionStatus, UserRole } from '@/shared/constants/enums';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTimeVN, formatLocalDate, formatLocalTime } from '@/shared/utils/format';
 import {
@@ -11,10 +11,13 @@ import {
   getSessionEditability,
 } from '@/features/schedule/constants';
 import { getSessionView } from '@/features/schedule/sessionView';
+import { SessionRosterSection } from '@/features/schedule/components/SessionRosterSection';
 import type { ClassSession } from '@/features/schedule/types';
 
 interface SessionDetailPanelProps {
   session: ClassSession | null;
+  viewerId?: number;
+  viewerRole?: UserRole;
   isRefreshing?: boolean;
   canManage?: boolean;
   isMemberView?: boolean;
@@ -33,6 +36,8 @@ interface SessionDetailPanelProps {
 
 export function SessionDetailPanel({
   session,
+  viewerId,
+  viewerRole,
   isRefreshing = false,
   canManage = false,
   isMemberView = false,
@@ -65,7 +70,11 @@ export function SessionDetailPanel({
 
   if (!session) return null;
 
-  const view = getSessionView(session, isBooked);
+  const isTeaching =
+    viewerRole === UserRole.COACH &&
+    viewerId !== undefined &&
+    (session.coachId === viewerId || session.substituteCoachId === viewerId);
+  const view = getSessionView(session, isBooked, isTeaching);
   const editability = getSessionEditability(session);
   const details = [
     { label: 'Huấn luyện viên', value: session.coachName },
@@ -253,6 +262,10 @@ export function SessionDetailPanel({
             </>
           )}
         </div>
+      )}
+
+      {viewerId !== undefined && viewerRole !== undefined && (
+        <SessionRosterSection session={session} viewerId={viewerId} viewerRole={viewerRole} />
       )}
 
       {canManage && (

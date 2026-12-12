@@ -15,6 +15,7 @@ interface WeeklyScheduleGridProps {
   sessions: ClassSession[];
   selectedSessionId: number | null;
   bookedSessionIds: ReadonlySet<number>;
+  teachingSessionIds?: ReadonlySet<number>;
   onSelectSession: (session: ClassSession) => void;
 }
 
@@ -26,6 +27,7 @@ export function WeeklyScheduleGrid({
   sessions,
   selectedSessionId,
   bookedSessionIds,
+  teachingSessionIds,
   onSelectSession,
 }: WeeklyScheduleGridProps) {
   const todayKey = toDateKeyVN();
@@ -116,6 +118,7 @@ export function WeeklyScheduleGrid({
                   session={session}
                   layout="grid"
                   isBooked={bookedSessionIds.has(session.id)}
+                  isTeaching={teachingSessionIds?.has(session.id) ?? false}
                   isSelected={selectedSessionId === session.id}
                   onSelect={onSelectSession}
                   style={{

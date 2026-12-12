@@ -1,4 +1,4 @@
-import { ClassSessionStatus } from '@/shared/constants/enums';
+import { AttendanceStatus, BookingStatus, ClassSessionStatus } from '@/shared/constants/enums';
 import { ApiClientError, type ApiResponse } from '@/shared/types/api';
 import { toDateKeyVN } from '@/shared/utils/format';
 import {
@@ -19,6 +19,7 @@ import type {
   ScheduleDisciplineOption,
   ScheduleRoomOption,
   ScheduleSportClassOption,
+  SessionStudent,
   WeeklyClassSessionQuery,
 } from '@/features/schedule/types';
 
@@ -520,4 +521,92 @@ export async function mockDeleteClassSession(id: number): Promise<ApiResponse<nu
   }
   mockSessions = mockSessions.filter((s) => s.id !== id);
   return { code: 200, message: 'Class session deleted', data: null };
+}
+
+const MOCK_SESSION_STUDENTS: Record<number, SessionStudent[]> = {
+  101: [
+    {
+      bookingId: 9001,
+      memberId: 101,
+      memberName: 'Nguyễn Thảo Linh',
+      memberEmail: 'thao.linh@sportcore.vn',
+      memberPhone: '0912555142',
+      bookingStatus: BookingStatus.CONFIRMED,
+      bookedAt: '2026-12-01T02:10:00Z',
+      attendanceStatus: null,
+      checkedAt: null,
+    },
+    {
+      bookingId: 9002,
+      memberId: 102,
+      memberName: 'Trần Minh Khang',
+      memberEmail: 'minh.khang@sportcore.vn',
+      memberPhone: '0912555187',
+      bookingStatus: BookingStatus.CONFIRMED,
+      bookedAt: '2026-12-01T03:05:00Z',
+      attendanceStatus: null,
+      checkedAt: null,
+    },
+  ],
+  102: [
+    {
+      bookingId: 9011,
+      memberId: 103,
+      memberName: 'Lê Ngọc Anh',
+      memberEmail: 'ngoc.anh@sportcore.vn',
+      memberPhone: '0912555129',
+      bookingStatus: BookingStatus.CONFIRMED,
+      bookedAt: '2026-12-01T04:00:00Z',
+      attendanceStatus: AttendanceStatus.PRESENT,
+      checkedAt: '2026-12-01T10:55:00Z',
+    },
+    {
+      bookingId: 9012,
+      memberId: 104,
+      memberName: 'Phạm Quốc Bảo',
+      memberEmail: 'quoc.bao@sportcore.vn',
+      memberPhone: '0912555164',
+      bookingStatus: BookingStatus.CONFIRMED,
+      bookedAt: '2026-12-01T05:20:00Z',
+      attendanceStatus: null,
+      checkedAt: null,
+    },
+  ],
+  103: [
+    {
+      bookingId: 9021,
+      memberId: 101,
+      memberName: 'Nguyễn Thảo Linh',
+      memberEmail: 'thao.linh@sportcore.vn',
+      memberPhone: '0912555142',
+      bookingStatus: BookingStatus.CONFIRMED,
+      bookedAt: '2026-11-30T08:15:00Z',
+      attendanceStatus: AttendanceStatus.PRESENT,
+      checkedAt: '2026-11-30T23:32:00Z',
+    },
+    {
+      bookingId: 9022,
+      memberId: 105,
+      memberName: 'Vũ Hà My',
+      memberEmail: 'ha.my@sportcore.vn',
+      memberPhone: '0912555211',
+      bookingStatus: BookingStatus.CONFIRMED,
+      bookedAt: '2026-11-30T09:00:00Z',
+      attendanceStatus: AttendanceStatus.ABSENT,
+      checkedAt: '2026-11-30T23:45:00Z',
+    },
+  ],
+};
+
+export async function mockListSessionStudents(
+  sessionId: number,
+): Promise<ApiResponse<SessionStudent[]>> {
+  const exists = mockSessions.some((s) => s.id === sessionId);
+  if (!exists) {
+    throw new ApiClientError(404, 'Không tìm thấy buổi học.');
+  }
+  const students = (MOCK_SESSION_STUDENTS[sessionId] ?? [])
+    .map((item) => ({ ...item }))
+    .sort((a, b) => a.memberName.toLowerCase().localeCompare(b.memberName.toLowerCase()));
+  return { code: 200, message: 'Success', data: students };
 }

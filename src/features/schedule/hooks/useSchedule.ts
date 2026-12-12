@@ -14,6 +14,7 @@ export const SCHEDULE_QUERY_KEYS = {
   sessions: (query: ClassSessionListQuery) => ['schedule', 'sessions', query] as const,
   weekly: (query: WeeklyClassSessionQuery) => ['schedule', 'weekly', query] as const,
   sessionDetail: (id: number) => ['schedule', 'session', id] as const,
+  sessionStudents: (sessionId: number) => ['schedule', 'session', sessionId, 'students'] as const,
   disciplines: () => ['schedule', 'disciplines'] as const,
   rooms: () => ['schedule', 'rooms'] as const,
   sportClasses: () => ['schedule', 'sport-classes'] as const,
@@ -50,6 +51,15 @@ export function useClassSessionDetail(id: number | null) {
     queryKey: SCHEDULE_QUERY_KEYS.sessionDetail(id ?? -1),
     queryFn: ({ signal }) => scheduleApi.getClassSessionById(id as number, signal),
     enabled: id !== null,
+  });
+}
+
+/** FR-26: Danh sách học viên đã xác nhận của buổi học (MANAGER, RECEPTIONIST, hoặc COACH dạy buổi đó). */
+export function useSessionStudents(sessionId: number | null, enabled = true) {
+  return useQuery({
+    queryKey: SCHEDULE_QUERY_KEYS.sessionStudents(sessionId ?? -1),
+    queryFn: ({ signal }) => scheduleApi.listSessionStudents(sessionId as number, signal),
+    enabled: sessionId !== null && enabled,
   });
 }
 

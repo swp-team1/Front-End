@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AxiosResponse } from 'axios';
-import { ClassSessionStatus } from '@/shared/constants/enums';
+import { AttendanceStatus, BookingStatus, ClassSessionStatus } from '@/shared/constants/enums';
 import { httpClient } from '@/shared/api/httpClient';
 import {
   addDaysToDateKey,
@@ -214,5 +214,28 @@ describe('scheduleApi real endpoints (VITE_USE_MOCK=false)', () => {
 
     await scheduleApi.deleteClassSession(101);
     expect(deleteSpy).toHaveBeenCalledWith('/api/v1/class-sessions/101');
+  });
+
+  it('gọi đúng endpoint GET /api/v1/class-sessions/{id}/students (FR-26)', async () => {
+    const sampleStudents = [
+      {
+        bookingId: 9011,
+        memberId: 103,
+        memberName: 'Lê Ngọc Anh',
+        memberEmail: 'ngoc.anh@sportcore.vn',
+        memberPhone: '0912555129',
+        bookingStatus: BookingStatus.CONFIRMED,
+        bookedAt: '2026-12-01T04:00:00Z',
+        attendanceStatus: AttendanceStatus.PRESENT,
+        checkedAt: '2026-12-01T10:55:00Z',
+      },
+    ];
+    const getSpy = vi.spyOn(httpClient, 'get').mockResolvedValueOnce(okResponse(sampleStudents));
+
+    const students = await scheduleApi.listSessionStudents(101);
+    expect(students).toEqual(sampleStudents);
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/class-sessions/101/students', {
+      signal: undefined,
+    });
   });
 });
