@@ -1,4 +1,4 @@
-import type { ClassSessionStatus } from '@/shared/constants/enums';
+import type { AttendanceStatus, BookingStatus, ClassSessionStatus } from '@/shared/constants/enums';
 
 export type DayOfWeek =
   | 'MONDAY'
@@ -135,4 +135,17 @@ export interface ScheduleCoachOption {
   id: number;
   fullName: string;
   email: string;
+}
+
+/** GET /api/v1/class-sessions/{id}/students (FR-26: COACH dạy buổi đó, MANAGER, RECEPTIONIST) */
+export interface SessionStudent {
+  bookingId: number;
+  memberId: number;
+  memberName: string;
+  memberEmail: string;
+  memberPhone: string | null;
+  bookingStatus: BookingStatus;
+  bookedAt: string; // UTC ISO TIMESTAMPTZ
+  attendanceStatus: AttendanceStatus | null;
+  checkedAt: string | null; // UTC ISO TIMESTAMPTZ
 }
