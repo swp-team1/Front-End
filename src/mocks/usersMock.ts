@@ -1,17 +1,21 @@
 // Mock cho module users khi VITE_USE_MOCK=true.
 // Dữ liệu và cách lọc/phân trang giống GET /api/v1/users của BE nhánh dev,
 // để khi tắt mock thì trang chạy với BE thật không phải sửa.
-import { AccountStatus, USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
+import { AccountStatus, UserRole } from '@/shared/constants/enums';
 import { ApiClientError, type ApiResponse } from '@/shared/types/api';
 import type {
   AuditLogItem,
+  AuditLogListResponse,
+  AuditLogQuery,
   CreateUserRequest,
   UserItem,
   UserListQuery,
   UserListResponse,
 } from '@/features/users/types';
 
+const MOCK_ACTOR_ID = 301;
 const MOCK_ACTOR = 'Nguyễn Minh Quản';
+const MOCK_ACTOR_EMAIL = 'manager@sportcore.vn';
 
 let mockUsers: UserItem[] = [
   {
@@ -127,34 +131,50 @@ let mockUsers: UserItem[] = [
 let mockAuditLogs: AuditLogItem[] = [
   {
     id: 1,
+    actorId: MOCK_ACTOR_ID,
+    actorEmail: MOCK_ACTOR_EMAIL,
     actorName: MOCK_ACTOR,
-    action: 'Cập nhật giá gói VIP 12 tháng',
-    entityType: 'MembershipPackage',
-    entityId: 3,
+    action: 'ROLE_CHANGE',
+    entityType: 'User',
+    entityId: 201,
+    oldData: { role: UserRole.MEMBER },
+    newData: { role: UserRole.COACH },
     createdAt: '2026-12-01T02:42:00Z',
   },
   {
     id: 2,
+    actorId: 302,
+    actorEmail: 'reception@sportcore.vn',
     actorName: 'Lê Thị Lễ Tân',
-    action: 'Thêm thành viên Nguyễn Thảo Linh',
+    action: 'USER_CREATED',
     entityType: 'User',
     entityId: 101,
+    oldData: null,
+    newData: { role: UserRole.MEMBER, accountStatus: AccountStatus.ACTIVE },
     createdAt: '2026-12-01T02:18:00Z',
   },
   {
     id: 3,
-    actorName: 'Lê Thị Lễ Tân',
-    action: 'Ghi nhận thanh toán tiền mặt cho Trần Minh Khang',
-    entityType: 'Payment',
-    entityId: 55,
+    actorId: MOCK_ACTOR_ID,
+    actorEmail: MOCK_ACTOR_EMAIL,
+    actorName: MOCK_ACTOR,
+    action: 'STATUS_CHANGE',
+    entityType: 'User',
+    entityId: 106,
+    oldData: { accountStatus: AccountStatus.ACTIVE },
+    newData: { accountStatus: AccountStatus.LOCKED },
     createdAt: '2026-11-30T09:15:00Z',
   },
   {
     id: 4,
+    actorId: MOCK_ACTOR_ID,
+    actorEmail: MOCK_ACTOR_EMAIL,
     actorName: MOCK_ACTOR,
-    action: 'Vô hiệu hóa tài khoản HLV Ngô Đức Mạnh',
+    action: 'STATUS_CHANGE',
     entityType: 'User',
     entityId: 203,
+    oldData: { accountStatus: AccountStatus.ACTIVE },
+    newData: { accountStatus: AccountStatus.INACTIVE },
     createdAt: '2026-11-30T07:30:00Z',
   },
 ];
@@ -169,14 +189,23 @@ function findUser(userId: number): UserItem {
   return user;
 }
 
-function addAuditLog(action: string, entityId: number) {
+function addAuditLog(
+  action: string,
+  entityId: number,
+  oldData: Record<string, unknown> | null = null,
+  newData: Record<string, unknown> | null = null,
+) {
   mockAuditLogs = [
     {
       id: Date.now(),
+      actorId: MOCK_ACTOR_ID,
+      actorEmail: MOCK_ACTOR_EMAIL,
       actorName: MOCK_ACTOR,
       action,
       entityType: 'User',
       entityId,
+      oldData,
+      newData,
       createdAt: new Date().toISOString(),
     },
     ...mockAuditLogs,
@@ -236,10 +265,10 @@ export async function mockCreateUser(payload: CreateUserRequest): Promise<ApiRes
     lastLoginAt: null,
   };
   mockUsers = [created, ...mockUsers];
-  addAuditLog(
-    `Thêm ${USER_ROLE_LABELS[created.role].toLowerCase()} ${created.fullName}`,
-    created.id,
-  );
+  addAuditLog('USER_CREATED', created.id, null, {
+    role: created.role,
+    accountStatus: created.accountStatus,
+  });
 
   return { code: 201, message: 'User created successfully', data: created };
 }
@@ -249,9 +278,10 @@ export async function mockUpdateUserRole(
   role: UserRole,
 ): Promise<ApiResponse<UserItem>> {
   await delay(120);
-  const updated = { ...findUser(userId), role };
+  const existing = findUser(userId);
+  const updated = { ...existing, role };
   mockUsers = mockUsers.map((u) => (u.id === userId ? updated : u));
-  addAuditLog(`Đổi vai trò ${updated.fullName} thành ${USER_ROLE_LABELS[role]}`, userId);
+  addAuditLog('ROLE_CHANGE', userId, { role: existing.role }, { role });
   return { code: 200, message: 'User role updated successfully', data: updated };
 }
 
@@ -260,18 +290,48 @@ export async function mockUpdateUserStatus(
   accountStatus: AccountStatus,
 ): Promise<ApiResponse<UserItem>> {
   await delay(120);
-  const updated = { ...findUser(userId), accountStatus };
+  const existing = findUser(userId);
+  const updated = { ...existing, accountStatus };
   mockUsers = mockUsers.map((u) => (u.id === userId ? updated : u));
   addAuditLog(
-    accountStatus === AccountStatus.ACTIVE
-      ? `Kích hoạt lại tài khoản ${updated.fullName}`
-      : `Vô hiệu hóa tài khoản ${updated.fullName}`,
+    'STATUS_CHANGE',
     userId,
+    { accountStatus: existing.accountStatus },
+    { accountStatus },
   );
   return { code: 200, message: 'User status updated successfully', data: updated };
 }
 
-export async function mockFetchAuditLogs(limit: number): Promise<ApiResponse<AuditLogItem[]>> {
+export async function mockFetchAuditLogs(
+  query: AuditLogQuery,
+): Promise<ApiResponse<AuditLogListResponse>> {
   await delay(80);
-  return { code: 200, message: 'Success', data: mockAuditLogs.slice(0, limit) };
+  const actionFilter = query.action?.trim().toUpperCase();
+  const entityTypeFilter = query.entityType?.trim().toLowerCase();
+
+  const filtered = mockAuditLogs.filter((log) => {
+    if (actionFilter && log.action.toUpperCase() !== actionFilter) return false;
+    if (entityTypeFilter && log.entityType.toLowerCase() !== entityTypeFilter) return false;
+    if (query.actorId !== undefined && log.actorId !== query.actorId) return false;
+    if (query.from && log.createdAt < query.from) return false;
+    if (query.through && log.createdAt >= query.through) return false;
+    return true;
+  });
+
+  const totalElements = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalElements / query.size));
+  const items = filtered.slice(query.page * query.size, (query.page + 1) * query.size);
+
+  return {
+    code: 200,
+    message: 'Success',
+    data: {
+      items,
+      page: query.page,
+      size: query.size,
+      totalElements,
+      totalPages,
+      last: query.page >= totalPages - 1,
+    },
+  };
 }

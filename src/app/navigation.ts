@@ -83,15 +83,14 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Headphones,
     roles: [RECEPTIONIST, MANAGER, MEMBER],
   },
-
-  // Các trang chưa làm giao diện chi tiết
   {
     label: 'Nhật ký hệ thống',
     to: ROUTES.AUDIT_LOGS,
     icon: FileSearch,
     roles: [MANAGER],
-    upcoming: true,
   },
+
+  // Các trang chưa làm giao diện chi tiết
   {
     label: 'Điểm danh',
     to: ROUTES.ATTENDANCE,

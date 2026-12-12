@@ -39,12 +39,28 @@ export interface CreateUserRequest {
   bio?: string;
 }
 
-// Bảng audit_logs (ERD). BE chưa có API → đang dùng mock
+// Khớp AuditLogResponse của BE (GET /api/v1/audit-logs, chỉ Manager - FR-15)
 export interface AuditLogItem {
   id: number;
-  actorName: string;
+  actorId: number | null;
+  actorEmail: string | null;
+  actorName: string | null;
   action: string;
   entityType: string;
   entityId: number | null;
+  oldData: Record<string, unknown> | null;
+  newData: Record<string, unknown> | null;
   createdAt: string; // UTC ISO-8601
 }
+
+export interface AuditLogQuery {
+  action?: string;
+  entityType?: string;
+  actorId?: number;
+  from?: string; // UTC ISO-8601
+  through?: string; // UTC ISO-8601
+  page: number; // bắt đầu từ 0
+  size: number;
+}
+
+export type AuditLogListResponse = PaginatedData<AuditLogItem>;

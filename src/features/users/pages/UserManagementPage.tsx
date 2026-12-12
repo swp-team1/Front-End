@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { AccountStatus, UserRole } from '@/shared/constants/enums';
-import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { formatDateTimeVN } from '@/shared/utils/format';
 import { cn } from '@/shared/utils/cn';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -64,17 +63,22 @@ export function UserManagementPage() {
   const listRole =
     activeTab === 'members' || activeTab === 'coaches' ? TAB_ROLE[activeTab] : staffRole;
 
-  const { data: userList, isLoading } = useUsersList({
-    role: listRole,
-    status: statusFilter || undefined, // không gửi tham số khi chọn "Tất cả"
-    keyword: keyword.trim() || undefined,
-    page,
-    size: PAGE_SIZE,
-  });
+  const isDirectoryTab = activeTab !== 'audit';
+
+  const { data: userList, isLoading } = useUsersList(
+    {
+      role: listRole,
+      status: statusFilter || undefined, // không gửi tham số khi chọn "Tất cả"
+      keyword: keyword.trim() || undefined,
+      page,
+      size: PAGE_SIZE,
+    },
+    isDirectoryTab,
+  );
   const updateStatus = useUpdateUserStatus();
 
-  // BE dev chưa có API đọc nhật ký.
-  const showAuditLog = isManager && USE_MOCK_API;
+  // FR-15: Chỉ Manager được xem nhật ký hoạt động (GET /api/v1/audit-logs)
+  const showAuditLog = isManager;
 
   // Lễ tân chỉ tìm và xem thành viên (FR-06)
   const tabs: { key: UserTab; label: string }[] = isManager
@@ -109,7 +113,6 @@ export function UserManagementPage() {
   const totalPages = userList?.totalPages ?? 1;
   const rangeStart = totalElements === 0 ? 0 : page * PAGE_SIZE + 1;
   const rangeEnd = Math.min((page + 1) * PAGE_SIZE, totalElements);
-  const isDirectoryTab = activeTab !== 'audit';
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-6">
@@ -333,7 +336,7 @@ export function UserManagementPage() {
         <RecentAuditLogsCard limit={3} onViewAll={() => handleTabChange('audit')} />
       )}
 
-      {showAuditLog && activeTab === 'audit' && <RecentAuditLogsCard limit={50} expanded />}
+      {showAuditLog && activeTab === 'audit' && <RecentAuditLogsCard limit={10} expanded />}
 
       {canCreateUser && (
         <UserFormModal

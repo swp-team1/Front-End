@@ -9,7 +9,8 @@ import {
   mockUpdateUserStatus,
 } from '@/mocks/usersMock';
 import type {
-  AuditLogItem,
+  AuditLogListResponse,
+  AuditLogQuery,
   CreateUserRequest,
   UserItem,
   UserListQuery,
@@ -60,9 +61,14 @@ export const usersApi = {
     return unwrapApiResponse(data);
   },
 
-  // BE dev chưa có endpoint đọc nhật ký.
-  async getAuditLogs(limit: number): Promise<AuditLogItem[]> {
-    if (!USE_MOCK_API) return [];
-    return unwrapApiResponse(await mockFetchAuditLogs(limit));
+  // GET /api/v1/audit-logs?action=&entityType=&actorId=&from=&through=&page=&size= (Manager - FR-15)
+  async getAuditLogs(query: AuditLogQuery): Promise<AuditLogListResponse> {
+    if (USE_MOCK_API) {
+      return unwrapApiResponse(await mockFetchAuditLogs(query));
+    }
+    const { data } = await httpClient.get<ApiResponse<AuditLogListResponse>>('/api/v1/audit-logs', {
+      params: query,
+    });
+    return unwrapApiResponse(data);
   },
 };

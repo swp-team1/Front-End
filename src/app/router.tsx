@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
 import { UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
-import { configureForbiddenNavigation, USE_MOCK_API } from '@/shared/api/httpClient';
+import { configureForbiddenNavigation } from '@/shared/api/httpClient';
 import { ModulePlaceholderPage } from '@/shared/components/ModulePlaceholderPage';
 import { GuestOnlyRoute, ProtectedRoute, RoleGuard } from '@/features/auth/components/RouteGuards';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
@@ -12,6 +12,7 @@ import { ForbiddenPage } from '@/features/auth/pages/ForbiddenPage';
 import { HomePage } from '@/features/home/pages/HomePage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
+import { AuditLogsPage } from '@/features/users/pages/AuditLogsPage';
 import { ClassesRoute } from '@/app/ClassRoutes';
 import { MembershipsRoute } from '@/app/MembershipRoutes';
 import { BookingRoute } from '@/app/BookingRoute';
@@ -69,15 +70,10 @@ export const appRoutes: RouteObject[] = [
           },
           {
             path: ROUTES.AUDIT_LOGS,
-            element: USE_MOCK_API ? (
+            element: (
               <RoleGuard allowedRoles={[UserRole.MANAGER]}>
-                <ModulePlaceholderPage
-                  title="Nhật ký hệ thống"
-                  description="Theo dõi các thao tác quản trị quan trọng trên hệ thống."
-                />
+                <AuditLogsPage />
               </RoleGuard>
-            ) : (
-              <Navigate to={ROUTES.FORBIDDEN} replace />
             ),
           },
           {

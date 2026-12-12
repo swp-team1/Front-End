@@ -99,4 +99,26 @@ describe('UserManagementPage', () => {
       expect(screen.getByText('Phạm Hội Viên Mới')).toBeInTheDocument();
     });
   });
+
+  it('Manager xem và lọc nhật ký hoạt động theo hành động (FR-15)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('Nguyễn Thảo Linh')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('tab', { name: 'Nhật ký hoạt động' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Nhật ký hoạt động hệ thống/i })).toBeInTheDocument();
+    });
+
+    const actionSelect = screen.getByLabelText('Lọc theo hành động');
+    await user.selectOptions(actionSelect, 'ROLE_CHANGE');
+
+    await waitFor(() => {
+      expect(screen.getByText('Thay đổi vai trò người dùng')).toBeInTheDocument();
+      expect(screen.queryByText('Tạo tài khoản người dùng')).not.toBeInTheDocument();
+    });
+  });
 });

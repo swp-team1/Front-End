@@ -1,18 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AccountStatus, UserRole } from '@/shared/constants/enums';
 import { usersApi } from '@/features/users/api/usersApi';
-import type { CreateUserRequest, UserListQuery } from '@/features/users/types';
+import type { AuditLogQuery, CreateUserRequest, UserListQuery } from '@/features/users/types';
 
 export const USER_QUERY_KEYS = {
   all: ['users'] as const,
   list: (query: UserListQuery) => ['users', 'list', query] as const,
-  auditLogs: (limit: number) => ['users', 'audit-logs', limit] as const,
+  auditLogs: (query: AuditLogQuery) => ['users', 'audit-logs', query] as const,
 };
 
-export function useUsersList(query: UserListQuery) {
+export function useUsersList(query: UserListQuery, enabled = true) {
   return useQuery({
     queryKey: USER_QUERY_KEYS.list(query),
     queryFn: () => usersApi.list(query),
+    enabled,
   });
 }
 
@@ -48,10 +49,10 @@ export function useUpdateUserStatus() {
   });
 }
 
-export function useAuditLogs(limit: number, enabled = true) {
+export function useAuditLogs(query: AuditLogQuery, enabled = true) {
   return useQuery({
-    queryKey: USER_QUERY_KEYS.auditLogs(limit),
-    queryFn: () => usersApi.getAuditLogs(limit),
+    queryKey: USER_QUERY_KEYS.auditLogs(query),
+    queryFn: () => usersApi.getAuditLogs(query),
     enabled,
   });
 }
