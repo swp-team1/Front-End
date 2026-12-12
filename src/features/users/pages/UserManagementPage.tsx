@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { AccountStatus, UserRole } from '@/shared/constants/enums';
 import { formatDateTimeVN } from '@/shared/utils/format';
 import { cn } from '@/shared/utils/cn';
@@ -55,21 +55,36 @@ export function UserManagementPage() {
   const [activeTab, setActiveTab] = useState<UserTab>('members');
   const [staffRole, setStaffRole] = useState<UserRole>(UserRole.RECEPTIONIST);
   const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<AccountStatus | ''>('');
   const [page, setPage] = useState(0); // Spring Pageable đếm từ 0
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedKeyword(keyword.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [keyword]);
 
   const listRole =
     activeTab === 'members' || activeTab === 'coaches' ? TAB_ROLE[activeTab] : staffRole;
 
   const isDirectoryTab = activeTab !== 'audit';
 
-  const { data: userList, isLoading } = useUsersList(
+  const {
+    data: userList,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useUsersList(
     {
       role: listRole,
       status: statusFilter || undefined, // không gửi tham số khi chọn "Tất cả"
-      keyword: keyword.trim() || undefined,
+      keyword: debouncedKeyword || undefined,
       page,
       size: PAGE_SIZE,
     },
@@ -94,25 +109,40 @@ export function UserManagementPage() {
     setActiveTab(nextTab);
     setStatusFilter('');
     setPage(0);
+    setActionError(null);
   };
 
-  // Nút "Vô hiệu hóa" / "Kích hoạt" → PATCH /api/v1/users/{id}/status
-  const handleToggleStatus = (user: UserItem) => {
-    const nextStatus =
-      user.accountStatus === AccountStatus.ACTIVE ? AccountStatus.INACTIVE : AccountStatus.ACTIVE;
+  // Đổi trạng thái tài khoản → PATCH /api/v1/users/{id}/status (ACTIVE / INACTIVE / LOCKED)
+  const handleChangeStatus = (user: UserItem, nextStatus: AccountStatus) => {
     const question =
-      nextStatus === AccountStatus.INACTIVE
-        ? `Vô hiệu hóa tài khoản ${user.fullName}? Người này sẽ không đăng nhập được nữa.`
-        : `Kích hoạt lại tài khoản ${user.fullName}?`;
+      nextStatus === AccountStatus.LOCKED
+        ? `Khóa tài khoản ${user.fullName}? Người này sẽ không đăng nhập được nữa.`
+        : nextStatus === AccountStatus.INACTIVE
+          ? `Vô hiệu hóa tài khoản ${user.fullName}? Người này sẽ không đăng nhập được nữa.`
+          : user.accountStatus === AccountStatus.LOCKED
+            ? `Mở khóa tài khoản ${user.fullName}?`
+            : `Kích hoạt lại tài khoản ${user.fullName}?`;
     if (!window.confirm(question)) return;
-    updateStatus.mutate({ userId: user.id, accountStatus: nextStatus });
+
+    setActionError(null);
+    updateStatus.mutate(
+      { userId: user.id, accountStatus: nextStatus },
+      {
+        onError: (err) => {
+          setActionError(
+            err instanceof Error ? err.message : 'Không thể cập nhật trạng thái tài khoản.',
+          );
+        },
+      },
+    );
   };
 
   const items = userList?.items ?? [];
   const totalElements = userList?.totalElements ?? 0;
-  const totalPages = userList?.totalPages ?? 1;
+  const totalPages = Math.max(1, userList?.totalPages ?? 1);
   const rangeStart = totalElements === 0 ? 0 : page * PAGE_SIZE + 1;
   const rangeEnd = Math.min((page + 1) * PAGE_SIZE, totalElements);
+  const columnCount = isManager ? 6 : 5;
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-6">
@@ -138,7 +168,7 @@ export function UserManagementPage() {
                   setKeyword(e.target.value);
                   setPage(0);
                 }}
-                placeholder="Tìm theo tên hoặc email"
+                placeholder="Tìm theo tên, email hoặc số điện thoại"
                 aria-label="Tìm kiếm người dùng"
                 className="field w-full pr-3.5 pl-10"
               />
@@ -189,6 +219,23 @@ export function UserManagementPage() {
             )}
           </div>
 
+          {actionError && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 border-b border-danger/30 bg-danger-soft px-5 py-3 text-xs text-danger"
+            >
+              <span>{actionError}</span>
+              <button
+                type="button"
+                aria-label="Đóng thông báo lỗi"
+                onClick={() => setActionError(null)}
+                className="inline-flex h-5 w-5 items-center justify-center rounded text-danger hover:bg-danger/10"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] border-collapse text-left">
               <thead>
@@ -204,13 +251,31 @@ export function UserManagementPage() {
               <tbody className="divide-y divide-line text-sm">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-muted">
+                    <td colSpan={columnCount} className="px-5 py-10 text-center text-sm text-muted">
                       Đang tải danh sách người dùng...
+                    </td>
+                  </tr>
+                ) : isError ? (
+                  <tr>
+                    <td colSpan={columnCount} className="px-5 py-10 text-center">
+                      <p className="text-sm text-danger">
+                        {error instanceof Error
+                          ? error.message
+                          : 'Không thể tải danh sách người dùng.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void refetch()}
+                        className="btn btn-secondary mt-3 inline-flex items-center gap-1.5 text-xs"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Thử lại
+                      </button>
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-sm text-muted">
+                    <td colSpan={columnCount} className="px-5 py-10 text-center text-sm text-muted">
                       Không tìm thấy người dùng phù hợp với bộ lọc hiện tại.
                     </td>
                   </tr>
@@ -273,19 +338,39 @@ export function UserManagementPage() {
                                 >
                                   Đổi vai trò
                                 </button>
-                                <button
-                                  type="button"
-                                  disabled={updateStatus.isPending}
-                                  onClick={() => handleToggleStatus(user)}
-                                  className={cn(
-                                    'transition',
-                                    isActive
-                                      ? 'text-danger hover:text-danger'
-                                      : 'text-brand-ink hover:text-content',
-                                  )}
-                                >
-                                  {isActive ? 'Vô hiệu hóa' : 'Kích hoạt'}
-                                </button>
+                                {isActive ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={updateStatus.isPending}
+                                      onClick={() => handleChangeStatus(user, AccountStatus.LOCKED)}
+                                      className="text-warn transition hover:text-content"
+                                    >
+                                      Khóa
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={updateStatus.isPending}
+                                      onClick={() =>
+                                        handleChangeStatus(user, AccountStatus.INACTIVE)
+                                      }
+                                      className="text-danger transition hover:text-danger"
+                                    >
+                                      Vô hiệu hóa
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={updateStatus.isPending}
+                                    onClick={() => handleChangeStatus(user, AccountStatus.ACTIVE)}
+                                    className="text-brand-ink transition hover:text-content"
+                                  >
+                                    {user.accountStatus === AccountStatus.LOCKED
+                                      ? 'Mở khóa'
+                                      : 'Kích hoạt'}
+                                  </button>
+                                )}
                               </div>
                             )}
                           </td>

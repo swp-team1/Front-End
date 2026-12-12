@@ -222,7 +222,8 @@ export async function mockFetchUsers(query: UserListQuery): Promise<ApiResponse<
     return (
       !keyword ||
       user.fullName.toLowerCase().includes(keyword) ||
-      user.email.toLowerCase().includes(keyword)
+      user.email.toLowerCase().includes(keyword) ||
+      (user.phone?.toLowerCase().includes(keyword) ?? false)
     );
   });
 

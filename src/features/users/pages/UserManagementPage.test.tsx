@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserRole } from '@/shared/constants/enums';
 import { useAuthStore } from '@/features/auth/store/authStore';
+import { usersApi } from '@/features/users/api/usersApi';
 import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
 
 vi.hoisted(() => {
@@ -42,8 +43,8 @@ describe('UserManagementPage', () => {
       expect(screen.getByText('Nguyễn Thảo Linh')).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByPlaceholderText('Tìm theo tên hoặc email');
-    await user.type(searchInput, 'Ngọc Anh');
+    const searchInput = screen.getByPlaceholderText('Tìm theo tên, email hoặc số điện thoại');
+    await user.type(searchInput, '0912555129');
     await waitFor(() => {
       expect(screen.getByText('Lê Ngọc Anh')).toBeInTheDocument();
       expect(screen.queryByText('Nguyễn Thảo Linh')).not.toBeInTheDocument();
@@ -120,5 +121,47 @@ describe('UserManagementPage', () => {
       expect(screen.getByText('Thay đổi vai trò người dùng')).toBeInTheDocument();
       expect(screen.queryByText('Tạo tài khoản người dùng')).not.toBeInTheDocument();
     });
+  });
+
+  it('Manager khóa và mở khóa tài khoản người dùng', async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByText('Trần Minh Khang')).toBeInTheDocument();
+      });
+
+      const row = screen.getByText('Trần Minh Khang').closest('tr');
+      expect(row).not.toBeNull();
+      await user.click(within(row!).getByRole('button', { name: 'Khóa' }));
+
+      await waitFor(() => {
+        expect(within(row!).getByRole('button', { name: 'Mở khóa' })).toBeInTheDocument();
+      });
+
+      await user.click(within(row!).getByRole('button', { name: 'Mở khóa' }));
+
+      await waitFor(() => {
+        expect(within(row!).getByRole('button', { name: 'Khóa' })).toBeInTheDocument();
+      });
+    } finally {
+      confirmSpy.mockRestore();
+    }
+  });
+
+  it('hiển thị thông báo lỗi và nút thử lại khi API danh sách thất bại', async () => {
+    const listSpy = vi
+      .spyOn(usersApi, 'list')
+      .mockRejectedValueOnce(new Error('Không thể kết nối máy chủ'));
+    try {
+      renderPage();
+
+      expect(await screen.findByText('Không thể kết nối máy chủ')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Thử lại/i })).toBeInTheDocument();
+    } finally {
+      listSpy.mockRestore();
+    }
   });
 });

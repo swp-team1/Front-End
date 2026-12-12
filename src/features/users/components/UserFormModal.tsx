@@ -95,12 +95,14 @@ export function UserFormModal({
       onClose();
     } catch (error) {
       if (error instanceof ApiClientError && error.errors?.length) {
+        let mappedFieldError = false;
         for (const fieldError of error.errors) {
           if (FORM_FIELDS.includes(fieldError.field as FormField)) {
             setError(fieldError.field as FormField, { message: fieldError.message });
+            mappedFieldError = true;
           }
         }
-        return;
+        if (mappedFieldError) return;
       }
       setError('root', {
         message: error instanceof Error ? error.message : 'Không thể tạo người dùng',
