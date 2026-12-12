@@ -163,14 +163,15 @@ describe('reports real API integration (VITE_USE_MOCK=false)', () => {
     expect(report.kpi.activeClassesToday).toBe(12);
     expect(report.kpi.revenueGrowthPct).toBe(12.5);
     expect(report.kpi.newMembersInPeriod).toBe(18);
+    expect(report.kpi.newSubscriptionsInPeriod).toBe(24);
     expect(report.kpi.activeMembersGrowthPct).toBe(20);
 
     expect(report.revenueSeries.monthly).toEqual([
-      { label: 'T4/2026', revenueVnd: 45000000, newSignups: 18 },
+      { label: 'T4/2026', revenueVnd: 45000000, newSignups: 18, newSubscriptions: 24 },
     ]);
     expect(report.revenueSeries.weekly).toEqual([
-      { label: '01/04', revenueVnd: 3000000, newSignups: 5 },
-      { label: '02/04', revenueVnd: 4500000, newSignups: 4 },
+      { label: '01/04', revenueVnd: 3000000, newSignups: 5, newSubscriptions: 7 },
+      { label: '02/04', revenueVnd: 4500000, newSignups: 4, newSubscriptions: 6 },
     ]);
 
     expect(report.membershipDistribution).toHaveLength(2);
@@ -226,6 +227,8 @@ describe('reports real API integration (VITE_USE_MOCK=false)', () => {
       expect(screen.getByText('120')).toBeInTheDocument();
     });
     expect(screen.getByText('Gói VIP 3 Tháng')).toBeInTheDocument();
+    expect(screen.getByText(/\+24 gói đăng ký mới/i)).toBeInTheDocument();
+    expect(screen.getByText(/30 giao dịch đã thanh toán/i)).toBeInTheDocument();
     expect(screen.getByText('Thanh toán trực tuyến')).toBeInTheDocument();
     expect(screen.getByText('Yoga Cơ Bản')).toBeInTheDocument();
     expect(screen.getByText('12 buổi')).toBeInTheDocument();

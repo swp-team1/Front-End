@@ -42,19 +42,30 @@ function buildReportCsv(report: ManagerAnalyticsReport): string {
     [],
     ['Chỉ số KPI', 'Giá trị'],
     ['Tổng hội viên hoạt động', String(report.kpi.totalActiveMembers)],
+    ...(report.kpi.newMembersInPeriod !== undefined
+      ? [['Hội viên mới trong kỳ', String(report.kpi.newMembersInPeriod)]]
+      : []),
+    ...(report.kpi.newSubscriptionsInPeriod !== undefined
+      ? [['Gói đăng ký mới trong kỳ', String(report.kpi.newSubscriptionsInPeriod)]]
+      : []),
     ['Doanh thu (VNĐ)', String(report.kpi.monthlyRevenueVnd)],
+    ...(report.kpi.paidTransactions !== undefined
+      ? [['Số giao dịch đã thanh toán', String(report.kpi.paidTransactions)]]
+      : []),
     ['Tỷ lệ lấp đầy lớp học (%)', String(report.kpi.classOccupancyRatePct)],
     [
       report.kpi.sessionsLabel ?? 'Lớp học hoạt động hôm nay',
       String(report.kpi.activeClassesToday),
     ],
     [],
-    ['Phân bổ gói thành viên', report.distributionUnitLabel ?? 'Số hội viên', 'Tỷ lệ (%)'],
-    ...report.membershipDistribution.map((s) => [
-      s.name,
-      String(s.membersCount),
-      `${s.percentage}%`,
-    ]),
+    report.membershipDistribution.some((s) => s.revenueVnd !== undefined)
+      ? ['Phân bổ gói thành viên', report.distributionUnitLabel ?? 'Số hội viên', 'Doanh thu (VNĐ)', 'Tỷ lệ (%)']
+      : ['Phân bổ gói thành viên', report.distributionUnitLabel ?? 'Số hội viên', 'Tỷ lệ (%)'],
+    ...report.membershipDistribution.map((s) =>
+      s.revenueVnd !== undefined
+        ? [s.name, String(s.membersCount), String(s.revenueVnd), `${s.percentage}%`]
+        : [s.name, String(s.membersCount), `${s.percentage}%`],
+    ),
   ];
 
   if (report.revenueByPaymentMethod && report.revenueByPaymentMethod.length > 0) {

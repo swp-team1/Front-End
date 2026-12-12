@@ -133,17 +133,29 @@ function mergeRevenueAndRegistrationSeries(
   registrationPoints: RegistrationSeriesPointDto[],
   granularity: ReportSeriesGranularityDto,
 ): RevenueSignupPoint[] {
-  const byPeriod = new Map<string, { revenueVnd: number; newSignups: number }>();
+  const byPeriod = new Map<
+    string,
+    { revenueVnd: number; newSignups: number; newSubscriptions: number }
+  >();
 
   for (const item of revenuePoints) {
-    const existing = byPeriod.get(item.period) ?? { revenueVnd: 0, newSignups: 0 };
+    const existing = byPeriod.get(item.period) ?? {
+      revenueVnd: 0,
+      newSignups: 0,
+      newSubscriptions: 0,
+    };
     existing.revenueVnd += Number(item.revenue) || 0;
     byPeriod.set(item.period, existing);
   }
 
   for (const item of registrationPoints) {
-    const existing = byPeriod.get(item.period) ?? { revenueVnd: 0, newSignups: 0 };
+    const existing = byPeriod.get(item.period) ?? {
+      revenueVnd: 0,
+      newSignups: 0,
+      newSubscriptions: 0,
+    };
     existing.newSignups += Number(item.newMembers) || 0;
+    existing.newSubscriptions += Number(item.newSubscriptions) || 0;
     byPeriod.set(item.period, existing);
   }
 
@@ -153,6 +165,7 @@ function mergeRevenueAndRegistrationSeries(
       label: formatSeriesPeriodLabel(periodKey, granularity),
       revenueVnd: values.revenueVnd,
       newSignups: values.newSignups,
+      newSubscriptions: values.newSubscriptions,
     }));
 }
 
@@ -347,6 +360,10 @@ export const reportsApi = {
       (sum, item) => sum + (Number(item.newMembers) || 0),
       0,
     );
+    const currentNewSubscriptions = monthlyRegistrationsSeries.reduce(
+      (sum, item) => sum + (Number(item.newSubscriptions) || 0),
+      0,
+    );
     const prevNewMembers = prevMonthlyRegistrationsSeries.reduce(
       (sum, item) => sum + (Number(item.newMembers) || 0),
       0,
@@ -364,6 +381,7 @@ export const reportsApi = {
         totalActiveMembers: summary.activeMembers,
         activeMembersGrowthPct,
         newMembersInPeriod: currentNewMembers,
+        newSubscriptionsInPeriod: currentNewSubscriptions,
         monthlyRevenueVnd: summary.paidRevenue,
         revenueGrowthPct,
         paidTransactions: summary.paidTransactions,

@@ -59,6 +59,7 @@ export interface RevenueKpiSummary {
   totalActiveMembers: number;
   activeMembersGrowthPct: number | null;
   newMembersInPeriod?: number;
+  newSubscriptionsInPeriod?: number;
   monthlyRevenueVnd: number;
   revenueGrowthPct: number | null;
   paidTransactions?: number;
@@ -73,6 +74,7 @@ export interface RevenueSignupPoint {
   label: string;
   revenueVnd: number;
   newSignups: number;
+  newSubscriptions?: number;
 }
 
 export interface MembershipPlanSlice {

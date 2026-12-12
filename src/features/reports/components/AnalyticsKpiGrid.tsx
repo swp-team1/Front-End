@@ -70,9 +70,19 @@ export function AnalyticsKpiGrid({ kpi, period }: AnalyticsKpiGridProps) {
             </span>
           ) : null}
         </div>
-        {kpi.newMembersInPeriod !== undefined && kpi.activeMembersGrowthPct !== null && (
-          <p className="mt-1 text-xs text-muted">
-            +{new Intl.NumberFormat('vi-VN').format(kpi.newMembersInPeriod)} hội viên mới trong kỳ
+        {(kpi.newMembersInPeriod !== undefined || kpi.newSubscriptionsInPeriod !== undefined) && (
+          <p className="mt-1.5 text-xs text-muted tabular-nums">
+            {kpi.newMembersInPeriod !== undefined && kpi.activeMembersGrowthPct !== null
+              ? `+${new Intl.NumberFormat('vi-VN').format(kpi.newMembersInPeriod)} hội viên mới`
+              : null}
+            {kpi.newMembersInPeriod !== undefined &&
+            kpi.activeMembersGrowthPct !== null &&
+            kpi.newSubscriptionsInPeriod !== undefined
+              ? ' · '
+              : null}
+            {kpi.newSubscriptionsInPeriod !== undefined
+              ? `+${new Intl.NumberFormat('vi-VN').format(kpi.newSubscriptionsInPeriod)} gói đăng ký mới`
+              : null}
           </p>
         )}
       </div>
@@ -94,6 +104,11 @@ export function AnalyticsKpiGrid({ kpi, period }: AnalyticsKpiGridProps) {
             </span>
           ) : null}
         </div>
+        {kpi.paidTransactions !== undefined && kpi.revenueGrowthPct !== null && (
+          <p className="mt-1.5 text-xs text-muted tabular-nums">
+            {new Intl.NumberFormat('vi-VN').format(kpi.paidTransactions)} giao dịch đã thanh toán
+          </p>
+        )}
       </div>
 
       <div className="rounded-lg border border-line bg-surface p-5">
