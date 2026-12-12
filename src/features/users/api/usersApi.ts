@@ -28,7 +28,7 @@ export const usersApi = {
     return unwrapApiResponse(data);
   },
 
-  // POST /api/v1/users  (Manager) — BR01 email trùng, BR17 do BE kiểm tra
+  // POST /api/v1/users (Manager: mọi vai trò; Receptionist: chỉ MEMBER - FR-07) — BR01 email trùng, BR17 do BE kiểm tra
   async create(payload: CreateUserRequest): Promise<UserItem> {
     if (USE_MOCK_API) {
       return unwrapApiResponse(await mockCreateUser(payload));

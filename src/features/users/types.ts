@@ -25,7 +25,7 @@ export interface UserListQuery {
 
 export type UserListResponse = PaginatedData<UserItem>;
 
-// Khớp CreateUserRequest của BE (POST /api/v1/users, chỉ Manager)
+// Khớp CreateUserRequest của BE (POST /api/v1/users: Manager mọi vai trò, Lễ tân chỉ MEMBER - FR-07)
 export interface CreateUserRequest {
   email: string;
   password: string;
@@ -33,6 +33,10 @@ export interface CreateUserRequest {
   phone?: string;
   role: UserRole;
   accountStatus?: AccountStatus;
+  fitnessGoal?: string;
+  experienceLevel?: string;
+  specialization?: string;
+  bio?: string;
 }
 
 // Bảng audit_logs (ERD). BE chưa có API → đang dùng mock

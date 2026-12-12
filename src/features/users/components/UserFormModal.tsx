@@ -34,12 +34,20 @@ interface UserFormModalProps {
   // null = tạo mới; có giá trị = chỉ đổi vai trò (BE không có API sửa hồ sơ người khác)
   editingUser: UserItem | null;
   defaultRole: UserRole;
+  // FR-07: Lễ tân chỉ được tạo tài khoản MEMBER với trạng thái ACTIVE
+  memberOnly?: boolean;
   onClose: () => void;
 }
 
 const inputClass = 'field mt-1 w-full';
 
-export function UserFormModal({ open, editingUser, defaultRole, onClose }: UserFormModalProps) {
+export function UserFormModal({
+  open,
+  editingUser,
+  defaultRole,
+  memberOnly = false,
+  onClose,
+}: UserFormModalProps) {
   const createUser = useCreateUser();
   const updateRole = useUpdateUserRole();
 
@@ -67,18 +75,23 @@ export function UserFormModal({ open, editingUser, defaultRole, onClose }: UserF
         email: '',
         phone: '',
         password: '',
-        role: defaultRole,
+        role: memberOnly ? UserRole.MEMBER : defaultRole,
         accountStatus: AccountStatus.ACTIVE,
       });
     }
-  }, [open, editingUser, defaultRole, reset, resetRoleForm]);
+  }, [open, editingUser, defaultRole, memberOnly, reset, resetRoleForm]);
 
   if (!open) return null;
 
-  // Nút "Tạo người dùng" → POST /api/v1/users
+  // Nút "Tạo người dùng" / "Tạo thành viên" → POST /api/v1/users
   const onCreate = async (values: CreateUserValues) => {
     try {
-      await createUser.mutateAsync({ ...values, phone: values.phone || undefined });
+      await createUser.mutateAsync({
+        ...values,
+        phone: values.phone || undefined,
+        role: memberOnly ? UserRole.MEMBER : values.role,
+        accountStatus: memberOnly ? AccountStatus.ACTIVE : values.accountStatus,
+      });
       onClose();
     } catch (error) {
       if (error instanceof ApiClientError && error.errors?.length) {
@@ -110,12 +123,16 @@ export function UserFormModal({ open, editingUser, defaultRole, onClose }: UserF
 
   return (
     <Modal
-      title={editingUser ? 'Đổi vai trò' : 'Thêm người dùng mới'}
+      title={
+        editingUser ? 'Đổi vai trò' : memberOnly ? 'Thêm thành viên mới' : 'Thêm người dùng mới'
+      }
       description={
         <>
           {editingUser
             ? `${editingUser.fullName} · ${editingUser.email}`
-            : 'Tạo tài khoản cho thành viên, huấn luyện viên hoặc nhân viên.'}
+            : memberOnly
+              ? 'Tạo tài khoản hội viên mới tại quầy lễ tân.'
+              : 'Tạo tài khoản cho thành viên, huấn luyện viên hoặc nhân viên.'}
         </>
       }
       onClose={onClose}
@@ -195,30 +212,40 @@ export function UserFormModal({ open, editingUser, defaultRole, onClose }: UserF
             />
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="user-role" label="Vai trò" error={errors.role?.message}>
-              <select id="user-role" {...register('role')} className={inputClass}>
-                {Object.values(UserRole).map((role) => (
-                  <option key={role} value={role}>
-                    {USER_ROLE_LABELS[role]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field
-              id="user-accountStatus"
-              label="Trạng thái tài khoản"
-              error={errors.accountStatus?.message}
-            >
-              <select id="user-accountStatus" {...register('accountStatus')} className={inputClass}>
-                <option value={AccountStatus.ACTIVE}>Đang hoạt động</option>
-                <option value={AccountStatus.INACTIVE}>Ngừng hoạt động</option>
-                <option value={AccountStatus.LOCKED}>Đã khóa</option>
-              </select>
-            </Field>
-          </div>
+          {!memberOnly && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="user-role" label="Vai trò" error={errors.role?.message}>
+                <select id="user-role" {...register('role')} className={inputClass}>
+                  {Object.values(UserRole).map((role) => (
+                    <option key={role} value={role}>
+                      {USER_ROLE_LABELS[role]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field
+                id="user-accountStatus"
+                label="Trạng thái tài khoản"
+                error={errors.accountStatus?.message}
+              >
+                <select
+                  id="user-accountStatus"
+                  {...register('accountStatus')}
+                  className={inputClass}
+                >
+                  <option value={AccountStatus.ACTIVE}>Đang hoạt động</option>
+                  <option value={AccountStatus.INACTIVE}>Ngừng hoạt động</option>
+                  <option value={AccountStatus.LOCKED}>Đã khóa</option>
+                </select>
+              </Field>
+            </div>
+          )}
 
-          <ModalActions onClose={onClose} submitting={isSubmitting} label="Tạo người dùng" />
+          <ModalActions
+            onClose={onClose}
+            submitting={isSubmitting}
+            label={memberOnly ? 'Tạo thành viên' : 'Tạo người dùng'}
+          />
         </form>
       )}
     </Modal>

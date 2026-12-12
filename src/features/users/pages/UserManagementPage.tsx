@@ -45,9 +45,13 @@ const selectClass = 'field';
 
 export function UserManagementPage() {
   const currentUser = useAuthStore((s) => s.user);
-  // Phân quyền trên giao diện: chỉ Manager được tạo, đổi vai trò, đổi trạng thái, xem nhật ký.
-  // BE vẫn chặn bằng @PreAuthorize("hasRole('MANAGER')"); ẩn nút ở FE chỉ để tránh lỗi 403.
+  // Phân quyền trên giao diện:
+  // - Manager: tạo mọi vai trò, đổi vai trò, đổi trạng thái, xem nhật ký.
+  // - Receptionist: xem thành viên (FR-06) và tạo tài khoản thành viên (FR-07).
+  // BE vẫn chặn bằng @PreAuthorize; ẩn nút ở FE chỉ để tránh lỗi 403.
   const isManager = currentUser?.role === UserRole.MANAGER;
+  const isReceptionist = currentUser?.role === UserRole.RECEPTIONIST;
+  const canCreateUser = isManager || isReceptionist;
 
   const [activeTab, setActiveTab] = useState<UserTab>('members');
   const [staffRole, setStaffRole] = useState<UserRole>(UserRole.RECEPTIONIST);
@@ -167,7 +171,7 @@ export function UserManagementPage() {
               <option value={AccountStatus.LOCKED}>Đã khóa</option>
             </select>
 
-            {isManager && (
+            {canCreateUser && (
               <button
                 type="button"
                 onClick={() => {
@@ -177,7 +181,7 @@ export function UserManagementPage() {
                 className="btn btn-primary"
               >
                 <Plus className="h-4 w-4" />
-                Thêm người dùng
+                {isManager ? 'Thêm người dùng' : 'Thêm thành viên'}
               </button>
             )}
           </div>
@@ -331,11 +335,12 @@ export function UserManagementPage() {
 
       {showAuditLog && activeTab === 'audit' && <RecentAuditLogsCard limit={50} expanded />}
 
-      {isManager && (
+      {canCreateUser && (
         <UserFormModal
           open={modalOpen}
-          editingUser={editingUser}
-          defaultRole={listRole}
+          editingUser={isManager ? editingUser : null}
+          defaultRole={isReceptionist ? UserRole.MEMBER : listRole}
+          memberOnly={isReceptionist}
           onClose={() => setModalOpen(false)}
         />
       )}
