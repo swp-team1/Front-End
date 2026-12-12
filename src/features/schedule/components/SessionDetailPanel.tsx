@@ -70,7 +70,11 @@ export function SessionDetailPanel({
 
   if (!session) return null;
 
-  const view = getSessionView(session, isBooked);
+  const isTeaching =
+    viewerRole === UserRole.COACH &&
+    viewerId !== undefined &&
+    (session.coachId === viewerId || session.substituteCoachId === viewerId);
+  const view = getSessionView(session, isBooked, isTeaching);
   const editability = getSessionEditability(session);
   const details = [
     { label: 'Huấn luyện viên', value: session.coachName },

@@ -16,6 +16,7 @@ const TONE_CLASSES: Record<SessionTone, string> = {
 interface SessionButtonProps {
   session: ClassSession;
   isBooked: boolean;
+  isTeaching?: boolean;
   isSelected: boolean;
   /** grid: ô trong lịch tuần. list: hàng trong danh sách theo ngày trên điện thoại. */
   layout: 'grid' | 'list';
@@ -26,12 +27,13 @@ interface SessionButtonProps {
 export function SessionButton({
   session,
   isBooked,
+  isTeaching = false,
   isSelected,
   layout,
   style,
   onSelect,
 }: SessionButtonProps) {
-  const view = getSessionView(session, isBooked);
+  const view = getSessionView(session, isBooked, isTeaching);
   const start = formatLocalTime(session.startTime);
 
   return (

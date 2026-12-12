@@ -15,6 +15,7 @@ interface DayAgendaProps {
   sessions: ClassSession[];
   selectedSessionId: number | null;
   bookedSessionIds: ReadonlySet<number>;
+  teachingSessionIds?: ReadonlySet<number>;
   onSelectSession: (session: ClassSession) => void;
 }
 
@@ -24,6 +25,7 @@ export function DayAgenda({
   sessions,
   selectedSessionId,
   bookedSessionIds,
+  teachingSessionIds,
   onSelectSession,
 }: DayAgendaProps) {
   const dateKeys = getWeekDateKeys(weekStart);
@@ -81,6 +83,7 @@ export function DayAgenda({
             session={session}
             layout="list"
             isBooked={bookedSessionIds.has(session.id)}
+            isTeaching={teachingSessionIds?.has(session.id) ?? false}
             isSelected={selectedSessionId === session.id}
             onSelect={onSelectSession}
           />

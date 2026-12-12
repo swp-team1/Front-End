@@ -47,6 +47,7 @@ const selectBaseClass = 'field field-sm w-full sm:w-auto';
 const LEGEND = [
   { label: 'Còn chỗ', className: 'border-ok bg-ok-soft' },
   { label: 'Bạn đã đặt', className: 'border-brand bg-brand', memberOnly: true },
+  { label: 'Buổi tôi dạy', className: 'border-brand bg-brand', coachOnly: true },
   { label: 'Hết chỗ', className: 'border-muted bg-raised' },
   { label: 'Đã hủy', className: 'border-dashed border-danger bg-surface' },
 ];
@@ -122,6 +123,15 @@ export function WeeklyScheduleView({
     return items.filter((item) => item.status === statusFilter);
   }, [weeklyQuery.data, statusFilter]);
 
+  const teachingSessionIds = useMemo(() => {
+    if (!isCoachView) return new Set<number>();
+    return new Set(
+      filteredSessions
+        .filter((item) => item.coachId === viewerId || item.substituteCoachId === viewerId)
+        .map((item) => item.id),
+    );
+  }, [filteredSessions, isCoachView, viewerId]);
+
   const activeFromList =
     (selectedSessionId !== null
       ? filteredSessions.find((item) => item.id === selectedSessionId)
@@ -194,7 +204,9 @@ export function WeeklyScheduleView({
           )}
 
           <ul className="ml-auto flex flex-wrap gap-x-4 gap-y-1 text-xs max-md:hidden">
-            {LEGEND.filter((item) => !item.memberOnly || isMemberView).map((item) => (
+            {LEGEND.filter(
+              (item) => (!item.memberOnly || isMemberView) && (!item.coachOnly || isCoachView),
+            ).map((item) => (
               <li key={item.label} className="flex items-center gap-1.5">
                 <i
                   className={cn('h-3.5 w-3.5 rounded-[3px] border-[1.5px]', item.className)}
@@ -353,6 +365,7 @@ export function WeeklyScheduleView({
               sessions={filteredSessions}
               selectedSessionId={selectedSession?.id ?? null}
               bookedSessionIds={bookedSessionIds}
+              teachingSessionIds={teachingSessionIds}
               onSelectSession={handleSelectSession}
             />
           ) : (
@@ -361,6 +374,7 @@ export function WeeklyScheduleView({
               sessions={filteredSessions}
               selectedSessionId={selectedSessionId}
               bookedSessionIds={bookedSessionIds}
+              teachingSessionIds={teachingSessionIds}
               onSelectSession={handleSelectSession}
             />
           )}

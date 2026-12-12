@@ -143,4 +143,54 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
       expect(screen.queryByRole('button', { name: 'Hủy buổi' })).toBeNull();
     },
   );
+
+  it('COACH thấy buổi mình dạy nổi bật, xem được danh sách học viên buổi mình dạy và bị chặn xem buổi của HLV khác (FR-26)', async () => {
+    const user = userEvent.setup();
+    useAuthStore.getState().switchDemoRole(UserRole.COACH);
+    renderSchedulePage();
+
+    // Mặc định đang chọn buổi #101 (do HLV #4 dạy, không phải COACH demo #2)
+    expect(
+      await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Chỉ huấn luyện viên phụ trách buổi học này hoặc nhân viên/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Nguyễn Thảo Linh')).toBeNull();
+
+    // Chọn buổi #102 (Boxing Cardio Buổi Tối) do COACH #2 dạy
+    await user.click(screen.getByRole('button', { name: /Boxing Cardio Buổi Tối.*Tôi dạy/i }));
+
+    expect(await screen.findByText('Lê Ngọc Anh')).toBeInTheDocument();
+    expect(screen.getByText('Phạm Quốc Bảo')).toBeInTheDocument();
+    expect(screen.getByText('Có mặt')).toBeInTheDocument();
+    expect(screen.getByText('Chưa điểm danh')).toBeInTheDocument();
+
+    // Lọc "Chỉ buổi tôi dạy" chỉ giữ lại buổi của HLV #2
+    await user.click(screen.getByLabelText('Chỉ buổi tôi dạy'));
+    expect(screen.queryByRole('button', { name: /Morning Vinyasa Yoga/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Boxing Cardio Buổi Tối/i })).toBeInTheDocument();
+  });
+
+  it('MANAGER và RECEPTIONIST xem được danh sách học viên theo buổi, MEMBER không thấy (FR-26)', async () => {
+    // MANAGER mặc định
+    const { unmount } = renderSchedulePage();
+    expect(await screen.findByText('Nguyễn Thảo Linh')).toBeInTheDocument();
+    expect(screen.getByText('Trần Minh Khang')).toBeInTheDocument();
+    unmount();
+
+    // RECEPTIONIST
+    useAuthStore.getState().switchDemoRole(UserRole.RECEPTIONIST);
+    const { unmount: unmountReception } = renderSchedulePage();
+    expect(await screen.findByText('Nguyễn Thảo Linh')).toBeInTheDocument();
+    unmountReception();
+
+    // MEMBER không thấy section danh sách học viên
+    useAuthStore.getState().switchDemoRole(UserRole.MEMBER);
+    renderSchedulePage();
+    expect(
+      await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Danh sách học viên' })).toBeNull();
+  });
 });
