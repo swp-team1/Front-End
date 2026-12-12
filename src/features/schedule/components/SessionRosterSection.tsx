@@ -27,7 +27,7 @@ function matchesStudent(student: SessionStudent, keyword: string): boolean {
   const q = keyword.toLowerCase();
   return (
     student.memberName.toLowerCase().includes(q) ||
-    student.memberEmail.toLowerCase().includes(q) ||
+    student.memberEmail?.toLowerCase().includes(q) ||
     (student.memberPhone?.toLowerCase().includes(q) ?? false)
   );
 }
@@ -161,8 +161,7 @@ export function SessionRosterSection({
                     <StatusBadge label={badge.label} tone={badge.tone} />
                   </div>
                   <p className="truncate text-xs text-muted">
-                    {student.memberPhone ? `${student.memberPhone} · ` : ''}
-                    {student.memberEmail}
+                    {[student.memberPhone, student.memberEmail].filter(Boolean).join(' · ')}
                   </p>
                   <p className="text-[11px] text-muted tabular-nums">
                     {student.checkedAt

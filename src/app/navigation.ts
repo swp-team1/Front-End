@@ -97,8 +97,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: FileSearch,
     roles: [MANAGER],
   },
-
-  // Các trang chưa làm giao diện chi tiết
   {
     label: 'Điểm danh',
     to: ROUTES.ATTENDANCE,

@@ -48,9 +48,7 @@ export function DashboardLayout() {
 
   if (!user) return null;
 
-  const visibleItems = NAV_ITEMS.filter(
-    (item) => item.roles.includes(user.role) && (USE_MOCK_API || item.to !== ROUTES.AUDIT_LOGS),
-  );
+  const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
 
   const upcomingItems = visibleItems.filter((item) => item.upcoming);
 

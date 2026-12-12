@@ -142,7 +142,7 @@ export interface SessionStudent {
   bookingId: number;
   memberId: number;
   memberName: string;
-  memberEmail: string;
+  memberEmail: string | null;
   memberPhone: string | null;
   bookingStatus: BookingStatus;
   bookedAt: string; // UTC ISO TIMESTAMPTZ

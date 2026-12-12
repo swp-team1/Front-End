@@ -25,7 +25,14 @@ export function useMarkAttendance() {
   return useMutation({
     mutationFn: attendanceApi.mark,
     // Lỗi 409 "đã điểm danh" cũng cần tải lại để thấy bản ghi người khác vừa tạo.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ROOT }),
+    onSettled: async (_, __, { classSessionId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ROOT }),
+        queryClient.invalidateQueries({
+          queryKey: ['schedule', 'session', classSessionId, 'students'],
+        }),
+      ]);
+    },
   });
 }
 

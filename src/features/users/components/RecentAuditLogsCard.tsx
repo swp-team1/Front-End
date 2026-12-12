@@ -87,7 +87,7 @@ export function RecentAuditLogsCard({
           </button>
         )}
         {expanded && (
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
             <select
               aria-label="Lọc theo hành động"
               value={actionFilter}
@@ -95,7 +95,7 @@ export function RecentAuditLogsCard({
                 setActionFilter(e.target.value);
                 setPage(0);
               }}
-              className="field"
+              className="field min-w-0 max-w-full"
             >
               {ACTION_FILTER_OPTIONS.map((opt) => (
                 <option key={opt.value || 'all'} value={opt.value}>
@@ -110,7 +110,7 @@ export function RecentAuditLogsCard({
                 setEntityTypeFilter(e.target.value);
                 setPage(0);
               }}
-              className="field"
+              className="field min-w-0 max-w-full"
             >
               {ENTITY_FILTER_OPTIONS.map((opt) => (
                 <option key={opt.value || 'all'} value={opt.value}>
@@ -148,8 +148,8 @@ export function RecentAuditLogsCard({
             const detailSummary = expanded ? formatAuditDetail(log) : null;
 
             return (
-              <div key={log.id} className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
+              <div key={log.id} className="flex flex-col items-start justify-between gap-1 sm:flex-row sm:gap-3">
+                <div className="flex min-w-0 max-w-full items-start gap-3 [overflow-wrap:anywhere]">
                   <span
                     aria-hidden="true"
                     className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand"
@@ -175,7 +175,7 @@ export function RecentAuditLogsCard({
                     )}
                   </div>
                 </div>
-                <span className="shrink-0 text-xs font-medium text-muted">
+                <span className="shrink-0 pl-5 text-xs font-medium text-muted sm:pl-0">
                   {formatDateTimeVN(log.createdAt)}
                 </span>
               </div>

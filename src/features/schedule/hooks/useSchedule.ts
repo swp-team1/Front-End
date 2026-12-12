@@ -60,6 +60,7 @@ export function useSessionStudents(sessionId: number | null, enabled = true) {
     queryKey: SCHEDULE_QUERY_KEYS.sessionStudents(sessionId ?? -1),
     queryFn: ({ signal }) => scheduleApi.listSessionStudents(sessionId as number, signal),
     enabled: sessionId !== null && enabled,
+    staleTime: 0,
   });
 }
 
