@@ -21,10 +21,15 @@ const COACHES = [
   { id: 4, name: 'Trần Lan Anh' },
 ];
 const MEMBERS = [
-  { id: 4, name: 'Phạm Văn Học Viên', phone: '0901000004' },
-  { id: 101, name: 'Nguyễn Thảo Linh', phone: '0901000101' },
-  { id: 102, name: 'Trần Minh Khang', phone: null },
-  { id: 104, name: 'Phạm Quốc Bảo', phone: '0901000104' },
+  { id: 4, name: 'Phạm Văn Học Viên', phone: '0901000004', fitnessGoal: 'Tăng sức bền và giảm mỡ' },
+  {
+    id: 101,
+    name: 'Nguyễn Thảo Linh',
+    phone: '0901000101',
+    fitnessGoal: 'Cải thiện độ dẻo dai cột sống',
+  },
+  { id: 102, name: 'Trần Minh Khang', phone: null, fitnessGoal: 'Tăng cơ toàn thân' },
+  { id: 104, name: 'Phạm Quốc Bảo', phone: '0901000104', fitnessGoal: null },
 ];
 type MockMember = (typeof MEMBERS)[number];
 
@@ -134,6 +139,7 @@ export async function mockSessionStudents(sessionId: number) {
       memberName: member.name,
       memberEmail: `hocvien${member.id}@example.com`,
       memberPhone: member.phone,
+      fitnessGoal: member.fitnessGoal,
       bookingStatus: BookingStatus.CONFIRMED,
       bookedAt: new Date(`${session.sessionDate}T00:00:00+07:00`).toISOString(),
       attendanceStatus: record?.status ?? null,
