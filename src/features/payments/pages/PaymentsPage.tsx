@@ -21,7 +21,10 @@ export function PaymentsPage({ viewer }: { viewer: { role: UserRole; id: number 
   if (viewer.role !== UserRole.MANAGER && viewer.role !== UserRole.RECEPTIONIST) return null;
 
   // BR29: Chỉ RECEPTIONIST mới được ghi nhận thu tiền tại quầy. MANAGER chỉ xem, lọc, đối soát và xuất báo cáo.
-  const handoff = viewer.role === UserRole.RECEPTIONIST ? readCounterHandoff(location.state) : null;
+  const handoff =
+    viewer.role === UserRole.RECEPTIONIST
+      ? readCounterHandoff(location.state, location.search)
+      : null;
   const counterPanel =
     viewer.role === UserRole.RECEPTIONIST ? (
       <CounterPaymentPanel

@@ -1,4 +1,4 @@
-import type { AccountStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import type { AccountStatus, PackageType, SubscriptionStatus } from '@/shared/constants/enums';
 
 // Khớp MembershipPackageResponse của BE (GET /api/v1/membership-packages[/manage])
 export interface MembershipPackage {
@@ -7,8 +7,10 @@ export interface MembershipPackage {
   description: string | null;
   price: number; // BigDecimal serialized as JSON number (VND)
   durationDays: number;
-  sessionLimit: number | null; // null = không giới hạn số buổi
+  sessionLimit: number | null; // null = không giới hạn số buổi (chỉ áp dụng gói lớp nhóm)
   isActive: boolean;
+  packageType?: PackageType | null;
+  sessionDurationMinutes?: number | null; // 30 | 45 | 60 | 90 khi là gói PERSONAL_TRAINING
 }
 
 // Khớp MembershipPackageRequest của BE (POST / PUT /api/v1/membership-packages)
@@ -19,6 +21,8 @@ export interface MembershipPackagePayload {
   durationDays: number;
   sessionLimit: number | null;
   isActive: boolean;
+  packageType?: PackageType;
+  sessionDurationMinutes?: number | null;
 }
 
 // Khớp SubscriptionResponse của BE và SubscriptionResponseDto trong contract Payment
@@ -31,6 +35,8 @@ export interface MemberSubscription {
   startDate: string; // LocalDate YYYY-MM-DD (không múi giờ)
   endDate: string; // LocalDate YYYY-MM-DD (không múi giờ)
   remainingSessions: number | null;
+  packageType?: PackageType | null;
+  sessionDurationMinutes?: number | null; // snapshot thời lượng buổi PT tại thời điểm mua
 }
 
 // Khớp CreateSubscriptionRequest của BE

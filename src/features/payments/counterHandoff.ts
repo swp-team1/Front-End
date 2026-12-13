@@ -1,9 +1,11 @@
+import { parsePaymentId } from '@/shared/constants/routes';
+
 export interface CounterHandoff {
   memberId: number;
   subscriptionId: number;
 }
 
-export function readCounterHandoff(state: unknown): CounterHandoff | null {
+function readCounterHandoffFromState(state: unknown): CounterHandoff | null {
   if (!state || typeof state !== 'object' || !('from' in state) || state.from !== 'memberships')
     return null;
   if (!('memberId' in state) || !('subscription' in state)) return null;
@@ -18,4 +20,16 @@ export function readCounterHandoff(state: unknown): CounterHandoff | null {
     subscriptionId > 0
     ? { memberId, subscriptionId }
     : null;
+}
+
+function readCounterHandoffFromSearch(search: string | undefined): CounterHandoff | null {
+  if (!search) return null;
+  const params = new URLSearchParams(search);
+  const memberId = parsePaymentId(params.get('collectMemberId'));
+  const subscriptionId = parsePaymentId(params.get('collectSubscriptionId'));
+  return memberId !== null && subscriptionId !== null ? { memberId, subscriptionId } : null;
+}
+
+export function readCounterHandoff(state: unknown, search?: string): CounterHandoff | null {
+  return readCounterHandoffFromState(state) ?? readCounterHandoffFromSearch(search);
 }

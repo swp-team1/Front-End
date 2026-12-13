@@ -1,13 +1,20 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { PackageType } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND } from '@/shared/utils/format';
-import { formatSessionLimit } from '@/features/memberships/constants';
+import { isPtPackage } from '@/shared/utils/packageType';
+import {
+  formatPackageTypeSummary,
+  formatSessionLimit,
+  resolvePackageType,
+} from '@/features/memberships/constants';
 import { useDeletePackage, useManagerPackages } from '@/features/memberships/hooks/useMemberships';
 import { PackageFormModal } from '@/features/memberships/components/PackageFormModal';
 import type { MembershipPackage } from '@/features/memberships/types';
 
 type ActiveFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
+type PackageTypeFilter = 'ALL' | PackageType;
 
 export function ManagerPackagesPanel() {
   const { data: packages = [], isLoading, isError, error, refetch } = useManagerPackages();
@@ -15,6 +22,7 @@ export function ManagerPackagesPanel() {
 
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<ActiveFilter>('ALL');
+  const [typeFilter, setTypeFilter] = useState<PackageTypeFilter>('ALL');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPackage, setEditingPackage] = useState<MembershipPackage | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
@@ -35,12 +43,13 @@ export function ManagerPackagesPanel() {
     return packages.filter((pkg) => {
       if (statusFilter === 'ACTIVE' && !pkg.isActive) return false;
       if (statusFilter === 'INACTIVE' && pkg.isActive) return false;
+      if (typeFilter !== 'ALL' && resolvePackageType(pkg.packageType) !== typeFilter) return false;
       if (!q) return true;
       return (
         pkg.name.toLowerCase().includes(q) || (pkg.description?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [packages, keyword, statusFilter]);
+  }, [packages, keyword, statusFilter, typeFilter]);
 
   const handleOpenCreate = () => {
     setFeedback(null);
@@ -117,6 +126,17 @@ export function ManagerPackagesPanel() {
           </div>
 
           <select
+            aria-label="Lọc loại gói tập"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as PackageTypeFilter)}
+            className="field field-sm"
+          >
+            <option value="ALL">Tất cả loại gói</option>
+            <option value={PackageType.GROUP_CLASS}>Gói lớp nhóm</option>
+            <option value={PackageType.PERSONAL_TRAINING}>Gói PT 1-1</option>
+          </select>
+
+          <select
             aria-label="Lọc trạng thái gói"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as ActiveFilter)}
@@ -165,6 +185,7 @@ export function ManagerPackagesPanel() {
               <thead>
                 <tr className="border-b border-line bg-raised text-xs font-semibold text-muted">
                   <th className="px-5 py-3">Gói thành viên</th>
+                  <th className="px-4 py-3">Loại gói</th>
                   <th className="px-4 py-3">Giá gói</th>
                   <th className="px-4 py-3">Thời hạn</th>
                   <th className="px-4 py-3">Số buổi</th>
@@ -173,57 +194,73 @@ export function ManagerPackagesPanel() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filteredPackages.map((pkg) => (
-                  <tr key={pkg.id} className="transition hover:bg-raised">
-                    <td className="max-w-xs px-5 py-3.5">
-                      <p className="font-semibold text-content">{pkg.name}</p>
-                      {pkg.description && (
-                        <p className="mt-0.5 line-clamp-2 text-xs text-muted">{pkg.description}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 font-semibold whitespace-nowrap text-content">
-                      {formatCurrencyVND(pkg.price)}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-content">
-                      {pkg.durationDays} ngày
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-content">
-                      {formatSessionLimit(pkg.sessionLimit)}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <span
-                        className={
-                          pkg.isActive
-                            ? 'inline-flex items-center rounded-md bg-ok-soft px-2.5 py-0.5 text-xs font-medium text-ok ring-1 ring-ok/40 ring-inset'
-                            : 'inline-flex items-center rounded-md bg-raised px-2.5 py-0.5 text-xs font-medium text-muted ring-1 ring-line ring-inset'
-                        }
-                      >
-                        {pkg.isActive ? 'Đang mở bán' : 'Tạm ngưng'}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(pkg)}
-                          className="btn btn-secondary btn-sm"
+                {filteredPackages.map((pkg) => {
+                  const pt = isPtPackage(pkg.packageType);
+                  return (
+                    <tr key={pkg.id} className="transition hover:bg-raised">
+                      <td className="max-w-xs px-5 py-3.5">
+                        <p className="font-semibold text-content">{pkg.name}</p>
+                        {pkg.description && (
+                          <p className="mt-0.5 line-clamp-2 text-xs text-muted">
+                            {pkg.description}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span
+                          className={
+                            pt
+                              ? 'inline-flex items-center rounded-md bg-brand/15 px-2.5 py-0.5 text-xs font-medium text-brand-ink ring-1 ring-brand/40 ring-inset'
+                              : 'inline-flex items-center rounded-md bg-info-soft px-2.5 py-0.5 text-xs font-medium text-info ring-1 ring-info/40 ring-inset'
+                          }
                         >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(pkg)}
-                          disabled={deletePackage.isPending}
-                          className="btn btn-danger btn-sm"
+                          {formatPackageTypeSummary(pkg.packageType, pkg.sessionDurationMinutes)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-semibold whitespace-nowrap text-content">
+                        {formatCurrencyVND(pkg.price)}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-content">
+                        {pkg.durationDays} ngày
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-content">
+                        {formatSessionLimit(pkg.sessionLimit)}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span
+                          className={
+                            pkg.isActive
+                              ? 'inline-flex items-center rounded-md bg-ok-soft px-2.5 py-0.5 text-xs font-medium text-ok ring-1 ring-ok/40 ring-inset'
+                              : 'inline-flex items-center rounded-md bg-raised px-2.5 py-0.5 text-xs font-medium text-muted ring-1 ring-line ring-inset'
+                          }
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Xóa
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {pkg.isActive ? 'Đang mở bán' : 'Tạm ngưng'}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(pkg)}
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(pkg)}
+                            disabled={deletePackage.isPending}
+                            className="btn btn-danger btn-sm"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Xóa
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

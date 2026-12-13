@@ -5,7 +5,11 @@ import { PaymentMethod, PaymentStatus } from '@/shared/constants/enums';
 import { ApiClientError, type ApiResponse } from '@/shared/types/api';
 import { toDateKeyVN } from '@/shared/utils/format';
 import { getPaymentDisplayState } from '@/features/payments/paymentStatus';
-import { settleCounterSubscriptionMock } from '@/mocks/membershipsMock';
+import {
+  findMockSubscriptionById,
+  settleCounterSubscriptionMock,
+  syncMockSubscriptionOnPaymentPaid,
+} from '@/mocks/membershipsMock';
 import {
   type CounterMember,
   type MemberPaymentRecord,
@@ -381,13 +385,18 @@ export async function mockFetchCheckoutBySubscription(
     return mockFetchCheckout(existing.id, memberId);
   }
 
-  if (!subscriptionSnapshot || subscriptionSnapshot.id !== subscriptionId) {
+  const resolvedSnapshot =
+    subscriptionSnapshot && subscriptionSnapshot.id === subscriptionId
+      ? subscriptionSnapshot
+      : findMockSubscriptionById(subscriptionId, memberId);
+
+  if (!resolvedSnapshot) {
     throw new ApiClientError(404, 'Không tìm thấy gói đăng ký chờ thanh toán');
   }
 
   const nextId = all.reduce((max, item) => Math.max(max, item.id), 9000) + 1;
-  const startDate = subscriptionSnapshot.startDate;
-  const endDate = subscriptionSnapshot.endDate;
+  const startDate = resolvedSnapshot.startDate;
+  const endDate = resolvedSnapshot.endDate;
   const startMs = Date.parse(`${startDate}T00:00:00Z`);
   const endMs = Date.parse(`${endDate}T00:00:00Z`);
   const durationDays =
@@ -401,8 +410,8 @@ export async function mockFetchCheckoutBySubscription(
     memberId,
     memberName: 'Phạm Văn Học Viên',
     memberEmail: 'member@sportcenter.vn',
-    packageName: subscriptionSnapshot.membershipPackageName,
-    amount: subscriptionSnapshot.price,
+    packageName: resolvedSnapshot.membershipPackageName,
+    amount: resolvedSnapshot.price,
     method: PaymentMethod.ONLINE,
     status: PaymentStatus.PENDING,
     orderCode: String(nextId),
@@ -476,6 +485,7 @@ export async function mockSimulatePaid(
     paidAt: new Date().toISOString(),
     transactionReference: `FT${Date.now()}`,
   });
+  syncMockSubscriptionOnPaymentPaid(updated.subscriptionId);
   return { code: 200, message: 'Payment paid', data: updated };
 }
 

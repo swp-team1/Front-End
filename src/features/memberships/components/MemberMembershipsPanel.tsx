@@ -1,18 +1,21 @@
-import { useState, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CreditCard, Package } from 'lucide-react';
 import { Notice } from '@/shared/components/Notice';
 import { EmptyState, ErrorState, LoadingRows } from '@/shared/components/StateBlock';
-import { SubscriptionStatus } from '@/shared/constants/enums';
+import { PackageType, SubscriptionStatus } from '@/shared/constants/enums';
 import { PHOTOS } from '@/shared/constants/photos';
-import { paymentSubscriptionCheckoutPath } from '@/shared/constants/routes';
+import { paymentSubscriptionCheckoutPath, ROUTES } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { cn } from '@/shared/utils/cn';
 import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
+import { isPtPackage } from '@/shared/utils/packageType';
 import {
   canRenewSubscription,
   findPendingPaymentSubscription,
+  formatPackageTypeSummary,
   formatSessionLimit,
+  resolvePackageType,
 } from '@/features/memberships/constants';
 import {
   useActivePackages,
@@ -42,8 +45,16 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyPackageId, setBusyPackageId] = useState<number | null>(null);
   const [busyRenewSubId, setBusyRenewSubId] = useState<number | null>(null);
+  const [catalogTypeFilter, setCatalogTypeFilter] = useState<'ALL' | PackageType>('ALL');
 
-  const packages = packagesQuery.data ?? [];
+  const packages = useMemo(() => packagesQuery.data ?? [], [packagesQuery.data]);
+  const filteredPackages = useMemo(
+    () =>
+      catalogTypeFilter === 'ALL'
+        ? packages
+        : packages.filter((pkg) => resolvePackageType(pkg.packageType) === catalogTypeFilter),
+    [packages, catalogTypeFilter],
+  );
   const subscriptions = subscriptionsQuery.data ?? [];
   const pendingSubscription = findPendingPaymentSubscription(subscriptions);
   const isMutating = createSubscription.isPending || renewSubscription.isPending;
@@ -142,8 +153,12 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
           <div className="min-w-0 flex-1 basis-60">
             <p className="font-bold">Bạn đang có gói chờ thanh toán (#{pendingSubscription.id})</p>
             <p className="text-sm">
-              {pendingSubscription.membershipPackageName},{' '}
-              {formatCurrencyVND(pendingSubscription.price)}, dùng từ{' '}
+              {pendingSubscription.membershipPackageName} (
+              {formatPackageTypeSummary(
+                pendingSubscription.packageType,
+                pendingSubscription.sessionDurationMinutes,
+              )}
+              ), {formatCurrencyVND(pendingSubscription.price)}, dùng từ{' '}
               {formatLocalDate(pendingSubscription.startDate)} đến{' '}
               {formatLocalDate(pendingSubscription.endDate)}
             </p>
@@ -183,18 +198,32 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
                 Chọn một gói bên dưới để bắt đầu đặt lớp và tập luyện.
               </EmptyState>
             )}
-            {active.map((sub) => (
-              <CurrentPass
-                key={sub.id}
-                subscription={sub}
-                action={renewButton(sub)}
-                hint={
-                  pendingSubscription
-                    ? 'Trả xong gói đang chờ thì mới gia hạn được.'
-                    : 'Gói gia hạn nối tiếp ngay sau ngày hết hạn.'
-                }
-              />
-            ))}
+            {active.map((sub) => {
+              const pt = isPtPackage(sub.packageType);
+              return (
+                <CurrentPass
+                  key={sub.id}
+                  subscription={sub}
+                  action={
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {renewButton(sub)}
+                      {pt && (
+                        <Link to={ROUTES.PT} className="btn btn-primary">
+                          Đặt lịch PT 1-1
+                        </Link>
+                      )}
+                    </div>
+                  }
+                  hint={
+                    pendingSubscription
+                      ? 'Trả xong gói đang chờ thì mới gia hạn được.'
+                      : pt
+                        ? 'Gói PT 1-1 hoạt động song song với gói lớp nhóm; thời lượng buổi đã cố định lúc mua.'
+                        : 'Gói gia hạn nối tiếp ngay sau ngày hết hạn.'
+                  }
+                />
+              );
+            })}
           </div>
           {scheduled.length > 0 && (
             <div className="grid gap-5">
@@ -219,13 +248,25 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
       )}
 
       <section className="pt-5">
-        <header className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h2 className="text-lg font-bold">Gói đang mở bán</h2>
-          <p className="text-muted">
-            {pendingSubscription
-              ? 'Bạn cần hoàn tất gói đang chờ trước khi mua thêm.'
-              : 'Còn gói đang dùng thì gói mới tự nối tiếp, không mất ngày nào.'}
-          </p>
+        <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h2 className="text-lg font-bold">Gói đang mở bán</h2>
+            <p className="text-muted">
+              {pendingSubscription
+                ? 'Bạn cần hoàn tất gói đang chờ trước khi mua thêm.'
+                : 'Gói lớp nhóm tự nối tiếp khi còn hạn; gói PT 1-1 kích hoạt ngay và chạy song song.'}
+            </p>
+          </div>
+          <select
+            aria-label="Lọc loại gói mở bán"
+            value={catalogTypeFilter}
+            onChange={(e) => setCatalogTypeFilter(e.target.value as 'ALL' | PackageType)}
+            className="field field-sm"
+          >
+            <option value="ALL">Tất cả loại gói</option>
+            <option value={PackageType.GROUP_CLASS}>Gói lớp nhóm</option>
+            <option value={PackageType.PERSONAL_TRAINING}>Gói PT 1-1</option>
+          </select>
         </header>
 
         {packagesQuery.isPending ? (
@@ -239,36 +280,50 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
             }
             onRetry={() => void packagesQuery.refetch()}
           />
-        ) : packages.length === 0 ? (
+        ) : filteredPackages.length === 0 ? (
           <EmptyState icon={Package} title="Hiện chưa có gói nào đang mở bán" />
         ) : (
           <ul>
-            {packages.map((pkg) => (
-              <li
-                key={pkg.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 border-t border-line py-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_130px_auto]"
-              >
-                <div className="min-w-0">
-                  <h3 className="font-bold">{pkg.name}</h3>
-                  {pkg.description && <p className="text-sm text-muted">{pkg.description}</p>}
-                </div>
-                <p className="text-sm text-muted max-md:col-start-1">
-                  {pkg.durationDays} ngày, {formatSessionLimit(pkg.sessionLimit).toLowerCase()}
-                </p>
-                <p className="text-lg font-bold whitespace-nowrap tabular-nums max-md:col-start-1 md:text-right">
-                  {formatCurrencyVND(pkg.price)}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void handlePurchase(pkg)}
-                  disabled={isMutating || Boolean(pendingSubscription)}
-                  aria-label={`Mua gói ngay: ${pkg.name}`}
-                  className="btn btn-secondary max-md:col-start-2 max-md:row-span-3 max-md:row-start-1"
+            {filteredPackages.map((pkg) => {
+              const pt = isPtPackage(pkg.packageType);
+              return (
+                <li
+                  key={pkg.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 border-t border-line py-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_130px_auto]"
                 >
-                  {busyPackageId === pkg.id ? 'Đang tạo…' : 'Mua gói'}
-                </button>
-              </li>
-            ))}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold">{pkg.name}</h3>
+                      <span
+                        className={
+                          pt
+                            ? 'inline-flex items-center rounded-md bg-brand/15 px-2 py-0.5 text-xs font-medium text-brand-ink ring-1 ring-brand/40 ring-inset'
+                            : 'inline-flex items-center rounded-md bg-info-soft px-2 py-0.5 text-xs font-medium text-info ring-1 ring-info/40 ring-inset'
+                        }
+                      >
+                        {formatPackageTypeSummary(pkg.packageType, pkg.sessionDurationMinutes)}
+                      </span>
+                    </div>
+                    {pkg.description && <p className="text-sm text-muted">{pkg.description}</p>}
+                  </div>
+                  <p className="text-sm text-muted max-md:col-start-1">
+                    {pkg.durationDays} ngày, {formatSessionLimit(pkg.sessionLimit).toLowerCase()}
+                  </p>
+                  <p className="text-lg font-bold whitespace-nowrap tabular-nums max-md:col-start-1 md:text-right">
+                    {formatCurrencyVND(pkg.price)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void handlePurchase(pkg)}
+                    disabled={isMutating || Boolean(pendingSubscription)}
+                    aria-label={`Mua gói ngay: ${pkg.name}`}
+                    className="btn btn-secondary max-md:col-start-2 max-md:row-span-3 max-md:row-start-1"
+                  >
+                    {busyPackageId === pkg.id ? 'Đang tạo…' : 'Mua gói'}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -286,7 +341,10 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
               >
                 <div>
                   <p className="font-semibold">{sub.membershipPackageName}</p>
-                  <p className="text-sm text-muted">Mã gói #{sub.id}</p>
+                  <p className="text-sm text-muted">
+                    Mã gói #{sub.id} ·{' '}
+                    {formatPackageTypeSummary(sub.packageType, sub.sessionDurationMinutes)}
+                  </p>
                 </div>
                 <p className="text-sm text-muted tabular-nums">
                   {formatLocalDate(sub.startDate)} đến {formatLocalDate(sub.endDate)}
@@ -326,7 +384,12 @@ function CurrentPass({
         className="h-48 w-full object-cover object-[50%_25%] md:absolute md:inset-y-0 md:right-0 md:h-full md:w-[55%] md:[mask-image:linear-gradient(90deg,transparent,#000_45%)]"
       />
       <div className="relative max-w-xl p-6 sm:p-7">
-        <SubscriptionStatusBadge status={subscription.status} />
+        <div className="flex flex-wrap items-center gap-2">
+          <SubscriptionStatusBadge status={subscription.status} />
+          <span className="inline-flex items-center rounded-md bg-white/10 px-2.5 py-0.5 text-xs font-medium text-shell-content">
+            {formatPackageTypeSummary(subscription.packageType, subscription.sessionDurationMinutes)}
+          </span>
+        </div>
         <h2 className="mt-3 font-display text-4xl leading-tight font-extrabold sm:text-5xl">
           {subscription.membershipPackageName}
         </h2>
