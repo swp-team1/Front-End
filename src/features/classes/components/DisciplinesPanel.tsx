@@ -19,6 +19,7 @@ import {
   useCreateDiscipline,
   useDeleteDiscipline,
   useDisciplines,
+  useSportClasses,
   useUpdateDiscipline,
 } from '@/features/classes/hooks/useClasses';
 import type { ActiveFilter, Discipline, DisciplinePayload } from '@/features/classes/types';
@@ -54,6 +55,15 @@ export function DisciplinesPanel({ canManage, activeOnlyCatalog = false }: Disci
     error,
     refetch,
   } = useDisciplines(fetchActiveOnly);
+  const { data: allSportClasses = [] } = useSportClasses({ activeOnly: false });
+
+  const deletingClassCount = useMemo(
+    () =>
+      deletingDiscipline
+        ? allSportClasses.filter((item) => item.disciplineId === deletingDiscipline.id).length
+        : 0,
+    [allSportClasses, deletingDiscipline],
+  );
 
   const createMutation = useCreateDiscipline();
   const updateMutation = useUpdateDiscipline();
@@ -375,7 +385,11 @@ export function DisciplinesPanel({ canManage, activeOnlyCatalog = false }: Disci
             open={deletingDiscipline !== null}
             title="Xóa mềm bộ môn"
             itemName={deletingDiscipline?.name ?? ''}
-            description="Bộ môn sẽ được đánh dấu xóa mềm và ngừng hoạt động. Các lớp học mới sẽ không thể chọn bộ môn này nữa."
+            description={
+              deletingClassCount > 0
+                ? `Hiện có ${deletingClassCount} lớp học đang thuộc bộ môn này. Bộ môn sẽ bị xóa mềm và ngừng hoạt động; các lớp hiện có cần đổi sang bộ môn đang hoạt động trước khi cập nhật.`
+                : 'Bộ môn sẽ được đánh dấu xóa mềm và ngừng hoạt động. Các lớp học mới sẽ không thể chọn bộ môn này nữa.'
+            }
             isSubmitting={deleteMutation.isPending}
             errorMessage={deleteError}
             onClose={() => {

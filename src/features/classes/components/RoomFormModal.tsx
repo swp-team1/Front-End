@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useMemo, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2 } from 'lucide-react';
+import { AlertTriangle, Info, Loader2 } from 'lucide-react';
 import { Modal } from '@/shared/components/Modal';
 import { ApiClientError } from '@/shared/types/api';
+import { useFutureScheduledSessionsByRoom } from '@/features/classes/hooks/useClasses';
 import type { Room, RoomPayload } from '@/features/classes/types';
 
 const roomFormSchema = z.object({
@@ -54,6 +55,7 @@ export function RoomFormModal({
     register,
     handleSubmit,
     reset,
+    control,
     setError,
     formState: { errors },
   } = useForm<RoomFormValues>({
@@ -65,6 +67,18 @@ export function RoomFormModal({
       isActive: true,
     },
   });
+
+  const watchedIsActive = useWatch({ control, name: 'isActive' });
+  const futureSessionsQuery = useFutureScheduledSessionsByRoom(
+    open && editingRoom ? editingRoom.id : null,
+  );
+  const futureSessions = useMemo(() => futureSessionsQuery.data ?? [], [futureSessionsQuery.data]);
+  const maxFutureBookedCount = useMemo(
+    () =>
+      futureSessions.reduce((highest, session) => Math.max(highest, session.currentBookings), 0),
+    [futureSessions],
+  );
+  const isCheckingFutureBookings = open && editingRoom !== null && futureSessionsQuery.isLoading;
 
   useEffect(() => {
     if (!open) return;
@@ -92,11 +106,20 @@ export function RoomFormModal({
 
   const handleFormSubmit = handleSubmit(async (values) => {
     setServerError(null);
+    const parsedCapacity = Number(values.capacity);
+    if (isEditMode && maxFutureBookedCount > 0 && parsedCapacity < maxFutureBookedCount) {
+      setError('capacity', {
+        type: 'manual',
+        message: `Sức chứa phòng không được thấp hơn ${maxFutureBookedCount} (số học viên đã đặt ở buổi học sắp tới).`,
+      });
+      return;
+    }
+
     try {
       await onSubmit({
         name: values.name.trim(),
         description: values.description?.trim() ? values.description.trim() : null,
-        capacity: Number(values.capacity),
+        capacity: parsedCapacity,
         isActive: values.isActive,
       });
     } catch (error) {
@@ -113,7 +136,29 @@ export function RoomFormModal({
             }
           }
         }
-        if (!mappedField && error.code === 409) {
+        const normalizedMsg = error.message.toLowerCase();
+        if (
+          !mappedField &&
+          (error.code === 400 || error.code === 409) &&
+          (normalizedMsg.includes('capacity') ||
+            normalizedMsg.includes('booking') ||
+            normalizedMsg.includes('sức chứa') ||
+            normalizedMsg.includes('đặt chỗ'))
+        ) {
+          setError('capacity', {
+            type: 'server',
+            message: error.message,
+          });
+          mappedField = true;
+        }
+        if (
+          !mappedField &&
+          error.code === 409 &&
+          (normalizedMsg.includes('name') ||
+            normalizedMsg.includes('exists') ||
+            normalizedMsg.includes('tên') ||
+            normalizedMsg.includes('tồn tại'))
+        ) {
           setError('name', {
             type: 'server',
             message: 'Tên phòng tập đã tồn tại trong hệ thống.',
@@ -174,7 +219,7 @@ export function RoomFormModal({
           <input
             id="room-capacity"
             type="number"
-            min={1}
+            min={isEditMode ? Math.max(1, maxFutureBookedCount) : 1}
             step={1}
             placeholder="Ví dụ: 25"
             {...register('capacity')}
@@ -184,6 +229,38 @@ export function RoomFormModal({
             <p className="mt-1 text-xs font-medium text-danger">{errors.capacity.message}</p>
           )}
         </div>
+
+        {isEditMode && isCheckingFutureBookings && (
+          <div className="flex items-center gap-2 rounded-md border border-line bg-raised px-3.5 py-2.5 text-xs text-muted">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-ink" />
+            <span>Đang kiểm tra các buổi học sắp tới tại phòng này...</span>
+          </div>
+        )}
+
+        {isEditMode && !isCheckingFutureBookings && maxFutureBookedCount > 0 && (
+          <div
+            role="note"
+            className="flex items-start gap-2.5 rounded-md border border-info/40 bg-info-soft px-3.5 py-2.5 text-xs text-info"
+          >
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" />
+            <span>
+              Phòng hiện có <strong>{futureSessions.length}</strong> buổi học sắp tới (nhiều nhất{' '}
+              <strong>{maxFutureBookedCount}</strong> học viên đã đặt chỗ). Sức chứa phòng không thể
+              thấp hơn <strong>{maxFutureBookedCount}</strong>.
+            </span>
+          </div>
+        )}
+
+        {isEditMode && !isCheckingFutureBookings && !watchedIsActive && futureSessions.length > 0 && (
+          <div className="flex items-start gap-2.5 rounded-md border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-xs text-warn">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            <span>
+              Phòng này vẫn còn <strong>{futureSessions.length}</strong> buổi học sắp tới đã xếp
+              lịch. Tạm ngưng phòng sẽ chặn đặt thêm chỗ mới; hãy chuyển phòng hoặc hủy buổi ở trang{' '}
+              <strong>Lịch học</strong> nếu phòng đóng cửa bảo trì.
+            </span>
+          </div>
+        )}
 
         <div>
           <label
@@ -227,9 +304,19 @@ export function RoomFormModal({
           >
             Hủy
           </button>
-          <button type="submit" disabled={isSubmitting} className="btn btn-primary">
-            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isEditMode ? 'Lưu thay đổi' : 'Tạo phòng tập'}
+          <button
+            type="submit"
+            disabled={isSubmitting || isCheckingFutureBookings}
+            className="btn btn-primary"
+          >
+            {(isSubmitting || isCheckingFutureBookings) && (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            )}
+            {isCheckingFutureBookings
+              ? 'Đang kiểm tra...'
+              : isEditMode
+                ? 'Lưu thay đổi'
+                : 'Tạo phòng tập'}
           </button>
         </div>
       </form>

@@ -228,6 +228,7 @@ function createInitialFutureSessions(): FutureClassSessionSummary[] {
     {
       id: 9101,
       sportClassId: 1,
+      roomId: 1,
       sessionDate: addDaysVN(today, 1),
       startTime: '07:00:00',
       endTime: '08:00:00',
@@ -238,6 +239,7 @@ function createInitialFutureSessions(): FutureClassSessionSummary[] {
     {
       id: 9102,
       sportClassId: 1,
+      roomId: 1,
       sessionDate: addDaysVN(today, 3),
       startTime: '07:00:00',
       endTime: '08:00:00',
@@ -248,6 +250,7 @@ function createInitialFutureSessions(): FutureClassSessionSummary[] {
     {
       id: 9103,
       sportClassId: 3,
+      roomId: 2,
       sessionDate: addDaysVN(today, 2),
       startTime: '18:00:00',
       endTime: '19:00:00',
@@ -258,6 +261,7 @@ function createInitialFutureSessions(): FutureClassSessionSummary[] {
     {
       id: 9104,
       sportClassId: 4,
+      roomId: 3,
       sessionDate: addDaysVN(today, 2),
       startTime: '19:00:00',
       endTime: '20:00:00',
@@ -341,6 +345,17 @@ export function getMockFutureSessionsForClass(sportClassId: number): FutureClass
     .filter(
       (session) =>
         session.sportClassId === sportClassId &&
+        session.status === ClassSessionStatus.SCHEDULED &&
+        isUpcomingSessionVN(session.sessionDate, session.startTime),
+    )
+    .map((session) => ({ ...session }));
+}
+
+export function getMockFutureSessionsForRoom(roomId: number): FutureClassSessionSummary[] {
+  return futureSessionsStore
+    .filter(
+      (session) =>
+        session.roomId === roomId &&
         session.status === ClassSessionStatus.SCHEDULED &&
         isUpcomingSessionVN(session.sessionDate, session.startTime),
     )
@@ -577,6 +592,24 @@ export async function mockUpdateRoom(id: number, payload: RoomPayload): Promise<
     ]);
   }
 
+  const upcomingSessions = getMockFutureSessionsForRoom(id);
+  const maxBooked = upcomingSessions.reduce(
+    (highest, session) => Math.max(highest, session.currentBookings),
+    0,
+  );
+  if (payload.capacity < maxBooked) {
+    throw new ApiClientError(
+      409,
+      `Không thể giảm sức chứa phòng xuống ${payload.capacity} vì buổi học sắp tới tại phòng này đã có ${maxBooked} học viên đặt chỗ.`,
+      [
+        {
+          field: 'capacity',
+          message: `Sức chứa phòng không được thấp hơn ${maxBooked} (số học viên đã đặt ở buổi học sắp tới).`,
+        },
+      ],
+    );
+  }
+
   existing.name = name;
   existing.description = trimToNull(payload.description);
   existing.capacity = payload.capacity;
@@ -584,6 +617,16 @@ export async function mockUpdateRoom(id: number, payload: RoomPayload): Promise<
     existing.isActive = payload.isActive;
   }
   existing.updatedAt = new Date().toISOString();
+
+  futureSessionsStore = futureSessionsStore.map((session) =>
+    session.roomId === id &&
+    session.status === ClassSessionStatus.SCHEDULED &&
+    isUpcomingSessionVN(session.sessionDate, session.startTime) &&
+    session.capacity > payload.capacity
+      ? { ...session, capacity: payload.capacity }
+      : session,
+  );
+
   emitChange({ type: 'ROOM_CHANGED', roomId: existing.id });
 
   return { code: 200, message: 'Room updated', data: toRoomDto(existing) };
@@ -681,6 +724,17 @@ export async function mockListFutureScheduledSessions(
     code: 200,
     message: 'Success',
     data: getMockFutureSessionsForClass(sportClassId),
+  };
+}
+
+export async function mockListFutureScheduledSessionsByRoom(
+  roomId: number,
+): Promise<ApiResponse<FutureClassSessionSummary[]>> {
+  await delay(80);
+  return {
+    code: 200,
+    message: 'Success',
+    data: getMockFutureSessionsForRoom(roomId),
   };
 }
 

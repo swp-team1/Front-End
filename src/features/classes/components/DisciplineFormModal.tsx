@@ -97,7 +97,15 @@ export function DisciplineFormModal({
             }
           }
         }
-        if (!mappedField && error.code === 409) {
+        const normalizedMsg = error.message.toLowerCase();
+        if (
+          !mappedField &&
+          error.code === 409 &&
+          (normalizedMsg.includes('name') ||
+            normalizedMsg.includes('exists') ||
+            normalizedMsg.includes('tên') ||
+            normalizedMsg.includes('tồn tại'))
+        ) {
           setError('name', {
             type: 'server',
             message: 'Tên bộ môn đã tồn tại trong hệ thống.',

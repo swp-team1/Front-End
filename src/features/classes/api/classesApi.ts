@@ -25,6 +25,7 @@ import {
   mockGetSportClass,
   mockListDisciplines,
   mockListFutureScheduledSessions,
+  mockListFutureScheduledSessionsByRoom,
   mockListRooms,
   mockListSportClasses,
   mockUpdateDiscipline,
@@ -243,6 +244,25 @@ export const classesApi = {
       {
         params: {
           sportClassId,
+          startDate: toDateKeyVN(),
+          status: ClassSessionStatus.SCHEDULED,
+        },
+      },
+    );
+    return unwrapApiResponse(data).filter((session) =>
+      isUpcomingSessionVN(session.sessionDate, session.startTime),
+    );
+  },
+
+  async listFutureScheduledSessionsByRoom(roomId: number): Promise<FutureClassSessionSummary[]> {
+    if (USE_MOCK_API) {
+      return unwrapApiResponse(await mockListFutureScheduledSessionsByRoom(roomId));
+    }
+    const { data } = await httpClient.get<ApiResponse<FutureClassSessionSummary[]>>(
+      CLASS_SESSIONS_BASE_PATH,
+      {
+        params: {
+          roomId,
           startDate: toDateKeyVN(),
           status: ClassSessionStatus.SCHEDULED,
         },

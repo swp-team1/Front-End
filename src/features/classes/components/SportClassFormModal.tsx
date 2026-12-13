@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertTriangle, Info, Loader2 } from 'lucide-react';
@@ -65,6 +65,7 @@ export function SportClassFormModal({
     register,
     handleSubmit,
     reset,
+    control,
     setError,
     formState: { errors },
   } = useForm<SportClassFormValues>({
@@ -77,6 +78,8 @@ export function SportClassFormModal({
       isActive: true,
     },
   });
+
+  const watchedIsActive = useWatch({ control, name: 'isActive' });
 
   const currentDisciplineIsActive =
     editingClass !== null && activeDisciplines.some((d) => d.id === editingClass.disciplineId);
@@ -332,6 +335,17 @@ export function SportClassFormModal({
             <p className="mt-1 text-xs font-medium text-danger">{errors.description.message}</p>
           )}
         </div>
+
+        {isEditMode && !isCheckingFutureBookings && !watchedIsActive && futureSessions.length > 0 && (
+          <div className="flex items-start gap-2.5 rounded-md border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-xs text-warn">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            <span>
+              Lớp này đang có <strong>{futureSessions.length}</strong> buổi học sắp tới. Tạm ngưng
+              lớp sẽ chặn đặt thêm chỗ mới nhưng không tự hủy các buổi đã xếp; cần vào{' '}
+              <strong>Lịch học</strong> để hủy buổi và hoàn lượt cho học viên nếu ngừng dạy.
+            </span>
+          </div>
+        )}
 
         <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-raised p-3.5">
           <input

@@ -60,6 +60,7 @@ export interface SportClassListParams {
 export interface FutureClassSessionSummary {
   id: number;
   sportClassId: number;
+  roomId?: number;
   sessionDate: string;
   startTime: string;
   endTime: string;
