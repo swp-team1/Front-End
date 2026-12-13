@@ -9,6 +9,7 @@ export const reportKeys = {
 
 export function useManagerAnalyticsReport(period: ReportPeriod) {
   return useQuery({
+    staleTime: 0,
     queryKey: reportKeys.overview(period),
     queryFn: ({ signal }) => reportsApi.getOverview(period, signal),
   });

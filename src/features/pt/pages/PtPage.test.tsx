@@ -50,8 +50,15 @@ describe('PtPage', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/12 giờ trước giờ tập/)).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Đặt buổi PT' }));
+    const calls = vi.spyOn(ptApi, 'book');
+    const confirm = within(dialog).getByRole('button', { name: 'Đặt buổi PT' });
+    // Hai lần xác nhận ngay trước khi React kịp cập nhật trạng thái pending.
+    act(() => {
+      confirm.click();
+      confirm.click();
+    });
     expect(await screen.findByText(/Đã đặt buổi PT 07:00–08:00/)).toBeInTheDocument();
+    expect(calls).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(/Còn 5 buổi/)).toBeInTheDocument();
   });
 
@@ -74,13 +81,20 @@ describe('PtPage', () => {
   });
 
   it('Hội viên hủy lịch còn trên 12 giờ và được hoàn buổi', async () => {
+    const calls = vi.spyOn(ptApi, 'cancel');
     renderAs(UserRole.MEMBER);
     const upcoming = await screen.findByRole('region', { name: 'Sắp tới' });
     await userEvent.click(within(upcoming).getByRole('button', { name: 'Hủy lịch' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Lý do hủy/), 'Đi công tác');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy lịch hẹn' }));
+    const confirm = within(dialog).getByRole('button', { name: 'Hủy lịch hẹn' });
+    // Hai lần xác nhận ngay trước khi React kịp cập nhật trạng thái pending.
+    act(() => {
+      confirm.click();
+      confirm.click();
+    });
     expect(await screen.findByText('Đã hủy lịch hẹn và hoàn 1 buổi.')).toBeInTheDocument();
+    expect(calls).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Lý do hủy: Đi công tác')).toBeInTheDocument();
     expect(await screen.findByText(/Còn 7 buổi/)).toBeInTheDocument();
   });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { PtBookingStatus, UserRole } from '@/shared/constants/enums';
 import { formatDateTimeVN, formatLocalDate, formatLocalTime } from '@/shared/utils/format';
@@ -239,11 +239,15 @@ function ActionModal({
     (action.kind === 'cancel' ? canCancelPt(role, current, at) : canMarkPt(role, current, at));
   const [expired, setExpired] = useState(false);
   const blocked = expired || !allowed(now);
+  // Khóa đồng bộ vì hai lần nhấn có thể đến trước lần render isPending.
+  const submitting = useRef(false);
   const submit = async () => {
+    if (submitting.current) return;
     if (!allowed(Date.now())) {
       setExpired(true);
       return;
     }
+    submitting.current = true;
     try {
       if (action.kind === 'cancel') {
         await cancel.mutateAsync({ id: booking.id, reason: text, actorRole: role });
@@ -252,6 +256,7 @@ function ActionModal({
       }
       onDone(copy.done);
     } catch {
+      submitting.current = false;
       // Lỗi hiện trong hộp thoại.
     }
   };

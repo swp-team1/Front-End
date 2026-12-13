@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CalendarX } from 'lucide-react';
 import { UserRole } from '@/shared/constants/enums';
 import { formatDateTimeVN, formatLocalDate, formatLocalTime } from '@/shared/utils/format';
@@ -266,8 +266,12 @@ function ConfirmBooking({
   ).toISOString();
   const time = `${formatLocalTime(slot.startTime)}–${formatLocalTime(slot.endTime)}`;
 
+  // Khóa đồng bộ vì hai lần nhấn có thể đến trước lần render isPending.
+  const submitting = useRef(false);
   const submit = async () => {
+    if (submitting.current) return;
     if (!available || checking || book.isPending) return;
+    submitting.current = true;
     try {
       await book.mutateAsync({
         memberId,
@@ -281,6 +285,7 @@ function ConfirmBooking({
         `Đã đặt buổi PT ${time} ngày ${formatLocalDate(date)} với ${coachName}. Gói trừ 1 buổi.`,
       );
     } catch {
+      submitting.current = false;
       // Lỗi hiện trong hộp thoại; giờ trống được tải lại sau khi đặt thất bại.
     }
   };

@@ -11,6 +11,7 @@ export const USER_QUERY_KEYS = {
 
 export function useUsersList(query: UserListQuery, enabled = true) {
   return useQuery({
+    staleTime: 0,
     queryKey: USER_QUERY_KEYS.list(query),
     queryFn: () => usersApi.list(query),
     enabled,
@@ -51,6 +52,7 @@ export function useUpdateUserStatus() {
 
 export function useAuditLogs(query: AuditLogQuery, enabled = true) {
   return useQuery({
+    staleTime: 0,
     queryKey: USER_QUERY_KEYS.auditLogs(query),
     queryFn: () => usersApi.getAuditLogs(query),
     enabled,
