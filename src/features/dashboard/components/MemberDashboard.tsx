@@ -1,3 +1,4 @@
+import { pendingForMember, PENDING_CONFLICT } from '@/shared/utils/pendingSubscription';
 import { CalendarPlus, CreditCard, Dumbbell, Lock } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { buttonClass } from '@/shared/components/buttonClass';
@@ -222,9 +223,7 @@ export function MemberDashboard({ memberId, todayKey }: { memberId: number; toda
   const payments = useMyPayments(memberId);
   const bookings = useMyBookings(memberId);
 
-  const pending = (subscriptions.data ?? []).filter(
-    (item) => item.status === SubscriptionStatus.PENDING_PAYMENT,
-  );
+  const { subscription: pending, conflict } = pendingForMember(subscriptions.data);
   const confirmed = (bookings.data ?? []).filter((b) => b.status === BookingStatus.CONFIRMED);
   const next = confirmed
     .filter((booking) => vietnamTime(booking.sessionDate, booking.startTime) > Date.now())
@@ -233,7 +232,8 @@ export function MemberDashboard({ memberId, todayKey }: { memberId: number; toda
   return (
     <div className="space-y-5">
       {/* Chờ biết chắc giao dịch có đang đối soát không rồi mới hiện nút thanh toán. */}
-      {pending.length > 0 && payments.isError && (
+      {conflict && <p role="alert">{PENDING_CONFLICT}</p>}
+      {pending && payments.isError && (
         <ErrorState
           message="Chưa kiểm tra được trạng thái thanh toán."
           onRetry={() => void payments.refetch()}
@@ -243,17 +243,17 @@ export function MemberDashboard({ memberId, todayKey }: { memberId: number; toda
         !subscriptions.isFetching &&
         payments.isSuccess &&
         !payments.isFetching &&
-        pending.map((item) => (
+        pending && (
           <PendingPaymentBar
-            key={item.id}
-            subscription={item}
+            key={pending.id}
+            subscription={pending}
             isReconciling={payments.data.some(
               (payment) =>
-                payment.subscriptionId === item.id &&
+                payment.subscriptionId === pending.id &&
                 payment.status === PaymentStatus.RECONCILIATION_REQUIRED,
             )}
           />
-        ))}
+        )}
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <QueryBlock query={subscriptions} rows={5}>

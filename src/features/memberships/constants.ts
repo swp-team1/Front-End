@@ -67,17 +67,6 @@ export function canRenewSubscription(subscription: Pick<MemberSubscription, 'sta
   return RENEWABLE_STATUSES.has(subscription.status);
 }
 
-/**
- * Tìm gói đang ở trạng thái PENDING_PAYMENT.
- * Theo contract BE & Payment: nếu đã tồn tại gói PENDING_PAYMENT thì dùng lại ID đó
- * thay vì gọi POST tạo mới (BE sẽ trả 409 Conflict).
- */
-export function findPendingPaymentSubscription(
-  subscriptions: readonly MemberSubscription[],
-): MemberSubscription | undefined {
-  return subscriptions.find((sub) => sub.status === SubscriptionStatus.PENDING_PAYMENT);
-}
-
 export function formatSessionLimit(sessionLimit: number | null): string {
   return sessionLimit === null ? 'Không giới hạn buổi' : `${sessionLimit} buổi tập`;
 }

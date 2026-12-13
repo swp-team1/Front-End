@@ -116,7 +116,13 @@ it('handoff chỉ giữ ID và từ chối gói không thuộc danh sách của 
   expect(
     readCounterHandoff({ from: 'memberships', memberId: 4, subscription: { id: '31' } }),
   ).toBeNull();
-  expect(readCounterHandoff(null, '?collectMemberId=4&collectSubscriptionId=31')).toEqual(handoff);
+  const state = { from: 'memberships', memberId: 4, subscription: { id: 31, price: 1 } };
+  const path = '?collectMemberId=4&collectSubscriptionId=31';
+  expect(readCounterHandoff(null, path)).toEqual(handoff);
+  expect(readCounterHandoff(state, path)).toEqual(handoff);
+  expect(readCounterHandoff(state, path + '&collectMemberId=5')).toBeNull();
+  expect(readCounterHandoff(state, '?collectMemberId=5&collectSubscriptionId=31')).toBeNull();
+  expect(readCounterHandoff(state, '?collectMemberId=4&collectSubscriptionId=32')).toBeNull();
   expect(readCounterHandoff(null, '?collectMemberId=0&collectSubscriptionId=31')).toBeNull();
   expect(readCounterHandoff(null, '?collectMemberId=4&collectSubscriptionId=abc')).toBeNull();
   vi.spyOn(paymentsApi, 'listCounterSubscriptions').mockResolvedValue([

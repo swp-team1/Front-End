@@ -80,8 +80,11 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
     weekQuery.data?.find((item) => item.id === sessionId)?.sessionDate ??
     (mondayOf(toDateKeyVN(new Date(now))) === week ? toDateKeyVN(new Date(now)) : week);
   const issue = pickedSession && entries ? bookingIssue(pickedSession, entries, now) : null;
+  const confirmed = entries?.find(
+    (item) => item.classSessionId === pickedSession?.id && item.status === BookingStatus.CONFIRMED,
+  );
   const selected =
-    pickedSession && subscriptions.isSuccess
+    pickedSession && !confirmed && subscriptions.isSuccess
       ? pickSubscription(subscriptions.data, pickedSession)
       : undefined;
 
@@ -142,11 +145,17 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
         booking.subscriptionId <= 0
       )
         throw new Error('Máy chủ chưa xác nhận đúng chỗ đã chọn.');
+      const used = subscriptions.data?.find((sub) => sub.id === booking.subscriptionId);
+      const receipt = used
+        ? used.membershipPackageName + ' (#' + booking.subscriptionId + ')'
+        : 'đăng ký #' + booking.subscriptionId;
       setNotice(
         'Đã đặt chỗ ' +
           booking.className +
           ' cho ' +
           booking.memberName +
+          '. Gói sử dụng: ' +
+          receipt +
           (booking.creditStatus === BookingCreditStatus.DEDUCTED ? '. Gói tập trừ 1 buổi.' : '.'),
       );
     } catch (failure) {
@@ -362,9 +371,11 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
                     <p role="status" className="text-sm text-muted">
                       Đang kiểm tra gói tập và chỗ đã đặt…
                     </p>
+                  ) : confirmed ? (
+                    <p>Đã đặt bằng đăng ký #{confirmed.subscriptionId}</p>
                   ) : selected ? (
                     <div className="text-sm">
-                      <p className="text-muted">Dùng gói</p>
+                      <p className="text-muted">Gói dự kiến</p>
                       <p className="font-semibold text-content">{selected.membershipPackageName}</p>
                       <p className="text-muted tabular-nums">
                         Hết hạn {formatLocalDate(selected.endDate)} ·{' '}

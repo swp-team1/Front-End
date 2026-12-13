@@ -76,13 +76,13 @@ it.each([
   {
     viewer: memberViewer,
     createPath: '/api/v1/bookings',
-    createBody: input,
+    createBody: { classSessionId: input.classSessionId },
     cancelPath: '/api/v1/bookings/5/cancel',
   },
   {
     viewer: staff,
     createPath: '/api/v1/bookings/staff',
-    createBody: { ...input, memberId: 4 },
+    createBody: { classSessionId: input.classSessionId, memberId: 4 },
     cancelPath: '/api/v1/bookings/5/staff-cancel',
   },
 ])(

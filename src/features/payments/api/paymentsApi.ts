@@ -118,7 +118,12 @@ export const paymentsApi = {
         },
       );
       const user = unwrapApiResponse(data);
-      if (user.role === UserRole.MEMBER && user.accountStatus === AccountStatus.ACTIVE) return user;
+      if (
+        user.id === memberId &&
+        user.role === UserRole.MEMBER &&
+        user.accountStatus === AccountStatus.ACTIVE
+      )
+        return user;
     }
     throw new ApiClientError(404, 'Không tìm thấy hội viên đang hoạt động.');
   },

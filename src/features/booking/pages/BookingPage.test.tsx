@@ -117,12 +117,13 @@ it.each([UserRole.MEMBER, UserRole.RECEPTIONIST])(
   async (role) => {
     const cancelled = {
       ...booked,
+      subscriptionId: 7,
       status: BookingStatus.CANCELLED,
       creditStatus: BookingCreditStatus.REFUNDED,
       cancellationReason: 'Bận việc',
     };
     post
-      .mockResolvedValueOnce({ data: { data: booked } })
+      .mockResolvedValueOnce({ data: { data: { ...booked, subscriptionId: 7 } } })
       .mockResolvedValueOnce({ data: { data: cancelled } });
 
     // Ban đầu chưa có booking để test luồng đặt mới, rồi hiện booking sau khi tạo xong
@@ -149,10 +150,15 @@ it.each([UserRole.MEMBER, UserRole.RECEPTIONIST])(
     const submit = screen.getByRole('button', { name: 'Xác nhận đặt chỗ' });
     await waitFor(() => expect(submit).toBeEnabled());
 
-    activeBookings = [booked];
+    // BE nhìn thấy gói khác tại thời điểm khóa giao dịch.
+    const actual = { ...booked, subscriptionId: 7 };
+    activeBookings = [actual];
     await userEvent.click(submit);
     expect(await screen.findByText(/Gói tập trừ 1 buổi/)).toBeInTheDocument();
 
+    expect(screen.getByText(/Gói sử dụng: đăng ký #7/)).toBeVisible();
+    expect(screen.getByText('Đã đặt bằng đăng ký #7')).toBeVisible();
+    expect(screen.queryByText('Gói 12 buổi')).not.toBeInTheDocument();
     const cancel = await screen.findByRole('button', { name: /Hủy chỗ Yoga sáng/ });
     const dialog = screen.getByRole<HTMLDialogElement>('dialog', { hidden: true });
     dialog.showModal ??= () => dialog.setAttribute('open', '');

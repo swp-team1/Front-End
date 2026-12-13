@@ -176,7 +176,18 @@ describe('Trang tổng quan ở chế độ API thật', () => {
     expect(await within(panel('Hôm nay')).findByText('Zumba')).toBeInTheDocument();
   });
 
-  it('tách gói PT cần đối soát khỏi gói nhóm đang chờ', async () => {
+  it('không mời thanh toán lại gói duy nhất đang đối soát', async () => {
+    renderAs(UserRole.MEMBER, 4, [], {
+      '/api/v1/subscriptions/me': () => [
+        { ...subscriptions[0], id: 51, status: 'PENDING_PAYMENT' },
+      ],
+      '/api/v1/payments/me': () => [{ subscriptionId: 51, status: 'RECONCILIATION_REQUIRED' }],
+    });
+    expect(await screen.findByText(/Đang đối soát với PayOS/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
+  });
+
+  it('khóa thanh toán nếu API trả đồng thời gói PT và gói nhóm chờ', async () => {
     renderAs(UserRole.MEMBER, 4, [], {
       '/api/v1/subscriptions/me': () => [
         {
@@ -190,15 +201,8 @@ describe('Trang tổng quan ở chế độ API thật', () => {
       ],
       '/api/v1/payments/me': () => [{ subscriptionId: 51, status: 'RECONCILIATION_REQUIRED' }],
     });
-    expect(await screen.findByText(/PT 45 đang chờ thanh toán/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Xem trạng thái' })).toHaveAttribute(
-      'href',
-      '/payments',
-    );
-    expect(screen.getByRole('link', { name: 'Tiếp tục thanh toán' })).toHaveAttribute(
-      'href',
-      '/payments/subscriptions/52/checkout',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/nhiều gói chờ/);
+    expect(screen.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
   });
 
   it('Học viên: chỉ gọi API của chính mình', async () => {

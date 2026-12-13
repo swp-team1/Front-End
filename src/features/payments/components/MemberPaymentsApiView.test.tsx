@@ -105,7 +105,18 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     vi.restoreAllMocks();
   });
 
-  it('hai gói chờ giữ riêng guard đối soát và đường dẫn checkout', async () => {
+  it('giữ khóa đối soát với một gói chờ duy nhất', async () => {
+    const locked = { ...PENDING_PAYMENT, status: PaymentStatus.RECONCILIATION_REQUIRED };
+    vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue([locked]);
+    vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue(locked);
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue(SUBSCRIPTIONS);
+    vi.spyOn(paymentsApi, 'listMyInvoices').mockResolvedValue([]);
+    renderView();
+    expect(await screen.findByText(/Cần đối soát giao dịch #102/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Thanh toán qua PayOS' })).toBeNull();
+  });
+
+  it('không cho chọn tùy ý khi BE trả hai gói chờ', async () => {
     const locked = { ...PENDING_PAYMENT, status: PaymentStatus.RECONCILIATION_REQUIRED };
     vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue([locked]);
     vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue(locked);
@@ -115,12 +126,9 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     ]);
     vi.spyOn(paymentsApi, 'listMyInvoices').mockResolvedValue([]);
     renderView();
-    expect(await screen.findByText(/Cần đối soát giao dịch #102/)).toBeInTheDocument();
-    expect(screen.getAllByRole('region', { name: 'Gói đăng ký chờ thanh toán' })).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Thanh toán qua PayOS' })).toHaveAttribute(
-      'href',
-      '/payments/subscriptions/203/checkout',
-    );
+    expect(await screen.findByText(/nhiều gói chờ/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Thanh toán qua PayOS' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Gói đăng ký chờ thanh toán' })).toBeNull();
   });
 
   it('hiển thị trạng thái đang tải rồi chuyển sang trạng thái rỗng khi API trả mảng rỗng', async () => {

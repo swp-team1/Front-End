@@ -1,3 +1,4 @@
+import { pendingForMember, PENDING_CONFLICT } from '@/shared/utils/pendingSubscription';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { PaymentMethod, SubscriptionStatus, UserRole } from '@/shared/constants/enums';
@@ -42,9 +43,8 @@ export function CounterPaymentPanel({
   );
   const payment = useCounterPayment();
   const locked = !USE_MOCK_API && !realPaymentWrites.offline;
-  const pending =
-    subscriptions.data?.filter((item) => item.status === SubscriptionStatus.PENDING_PAYMENT) ?? [];
-  const selected = pending.find((item) => item.id === subscriptionId);
+  const { subscription: pending, conflict } = pendingForMember(subscriptions.data);
+  const selected = pending?.id === subscriptionId ? pending : undefined;
   const selectedSubPayments =
     selected && !USE_MOCK_API
       ? (memberPayments.data ?? []).filter((item) => item.subscriptionId === selected.id)
@@ -91,15 +91,18 @@ export function CounterPaymentPanel({
     setBusy(true);
     setError(null);
     try {
-      const [latest, latestPayments] = await Promise.all([
+      const [latestMember, latest, latestPayments] = await Promise.all([
+        member.refetch(),
         subscriptions.refetch(),
         USE_MOCK_API ? Promise.resolve(null) : memberPayments.refetch(),
       ]);
       if (!mounted.current) return;
-      const current = latest.data?.find((item) => item.id === selected.id);
+      const current = pendingForMember(latest.data).subscription;
+      if (!latestMember.isSuccess) throw latestMember.error;
       if (latest.error) throw latest.error;
       if (
         !current ||
+        current.id !== selected.id ||
         current.status !== SubscriptionStatus.PENDING_PAYMENT ||
         current.price !== confirmedAmount
       ) {
@@ -122,7 +125,7 @@ export function CounterPaymentPanel({
       }
       await payment.mutateAsync({
         viewerId,
-        member: member.data,
+        member: latestMember.data,
         subscription: current,
         paymentMethod: method,
         confirmedAmount,
@@ -230,7 +233,7 @@ export function CounterPaymentPanel({
           </button>
         </div>
       )}
-      {member.data && (
+      {member.isSuccess && (
         <form
           aria-label="Ghi nhận tại quầy"
           onSubmit={(event) => void submit(event)}
@@ -244,10 +247,11 @@ export function CounterPaymentPanel({
               Gói được chọn không nằm trong danh sách chờ thanh toán của hội viên này.
             </p>
           )}
-          {subscriptions.isSuccess && pending.length === 0 && !result && (
+          {subscriptions.isSuccess && !pending && !conflict && !result && (
             <p className="text-sm text-muted">Hội viên không có gói chờ thanh toán.</p>
           )}
-          {pending.length > 0 && !result && (
+          {conflict && <p role="alert">{PENDING_CONFLICT}</p>}
+          {subscriptions.isSuccess && pending && !result && (
             <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label className="min-w-0 text-sm font-medium">
                 Gói chờ thanh toán
@@ -261,11 +265,9 @@ export function CounterPaymentPanel({
                   }}
                 >
                   <option value="">Chọn gói</option>
-                  {pending.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.membershipPackageName} (#{item.id})
-                    </option>
-                  ))}
+                  <option value={pending.id}>
+                    {pending.membershipPackageName} (#{pending.id})
+                  </option>
                 </select>
               </label>
               {selected && (

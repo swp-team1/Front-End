@@ -1,3 +1,4 @@
+import { pendingForMember, PENDING_CONFLICT } from '@/shared/utils/pendingSubscription';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Clock, ExternalLink, RefreshCw } from 'lucide-react';
@@ -469,6 +470,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
   const isSubscriptionPending =
     matchedSubscription === undefined ||
     matchedSubscription.status === SubscriptionStatus.PENDING_PAYMENT;
+  const pendingConflict = pendingForMember(subscriptions).conflict;
   const checkoutReadConfirmed =
     subscriptionsQuery.isSuccess &&
     !subscriptionsQuery.isFetching &&
@@ -476,7 +478,9 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
     !paymentsQuery.isFetching &&
     (props.entry !== 'payment' || (paymentDetailQuery.isSuccess && !paymentDetailQuery.isFetching));
   const checkoutStateReady =
-    checkoutReadConfirmed && matchedSubscription?.status === SubscriptionStatus.PENDING_PAYMENT;
+    !pendingConflict &&
+    checkoutReadConfirmed &&
+    matchedSubscription?.status === SubscriptionStatus.PENDING_PAYMENT;
 
   const idempotencyKey =
     targetSubscriptionId !== undefined
@@ -543,6 +547,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
             !isOwnedPayos502RecoveryPayment(item, effectiveRecoveryMarker)),
       );
       if (
+        pendingForMember(latestSubscriptions.data).conflict ||
         !currentPayments ||
         currentSubscription?.status !== SubscriptionStatus.PENDING_PAYMENT ||
         currentPayments.some((item) => item.status === PaymentStatus.PAID) ||
@@ -674,6 +679,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
 
   const memberReconciliationGuide = getReconciliationGuidance(UserRole.MEMBER);
 
+  if (pendingConflict) return <p role="alert">{PENDING_CONFLICT}</p>;
   return (
     <div className="space-y-5">
       <PaymentFlowStepper

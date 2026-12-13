@@ -1,3 +1,4 @@
+import { pendingForMember, PENDING_CONFLICT } from '@/shared/utils/pendingSubscription';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -16,7 +17,6 @@ import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
 import {
   canRenewSubscription,
-  findPendingPaymentSubscription,
   formatPackageTypeSummary,
   formatSessionLimit,
 } from '@/features/memberships/constants';
@@ -67,7 +67,7 @@ export function StaffCounterSubscriptionsPanel() {
   const members = membersQuery.data ?? [];
   const activePackages = packagesQuery.data ?? [];
   const memberSubscriptions = memberSubsQuery.data ?? [];
-  const pendingSubscription = findPendingPaymentSubscription(memberSubscriptions);
+  const { subscription: pendingSubscription, conflict } = pendingForMember(memberSubscriptions);
   const isMutating = createForMember.isPending || renewForMember.isPending;
 
   const selectedPackage: MembershipPackage | undefined = activePackages.find(
@@ -276,7 +276,9 @@ export function StaffCounterSubscriptionsPanel() {
 
       {/* Cột phải: Gói hiện tại & đăng ký / gia hạn hộ */}
       <div className="space-y-5 lg:col-span-8">
-        {!selectedMember ? (
+        {conflict ? (
+          <p role="alert">{PENDING_CONFLICT}</p>
+        ) : !selectedMember ? (
           <div className="flex min-h-[320px] flex-col items-center justify-center rounded-lg border border-dashed border-line bg-surface p-8 text-center">
             <Users className="h-10 w-10 text-muted" />
             <p className="mt-3 text-sm font-semibold text-content">

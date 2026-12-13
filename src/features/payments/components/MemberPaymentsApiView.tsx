@@ -1,3 +1,4 @@
+import { pendingForMember, PENDING_CONFLICT } from '@/shared/utils/pendingSubscription';
 import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -56,10 +57,7 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
     [subscriptions],
   );
 
-  const pendingSubscriptions = useMemo(
-    () => subscriptions.filter((sub) => sub.status === SubscriptionStatus.PENDING_PAYMENT),
-    [subscriptions],
-  );
+  const { subscription: pending, conflict } = pendingForMember(subscriptions);
 
   const defaultPaymentId = paymentsQuery.error ? null : (payments[0]?.id ?? null);
   const selectedPaymentId = selectedId ?? defaultPaymentId;
@@ -100,17 +98,17 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
         />
       )}
 
-      {/* F10: BE cho mỗi loại gói một gói chờ, nên có thể cùng lúc chờ gói nhóm và gói PT. */}
-      {pendingSubscriptions.map((subscription) => (
+      {conflict && <p role="alert">{PENDING_CONFLICT}</p>}
+      {pending && (
         <PendingSubscriptionBar
-          key={subscription.id}
-          subscription={subscription}
+          key={pending.id}
+          subscription={pending}
           payments={payments}
           paymentsPending={paymentsQuery.isPending}
           paymentsFailed={Boolean(paymentsQuery.error)}
           onSelectPayment={selectPayment}
         />
-      ))}
+      )}
 
       <div
         className={cn(
@@ -231,6 +229,7 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
             memberId={memberId}
             paymentId={selectedPaymentId}
             subscriptionsById={subscriptionsById}
+            pendingConflict={conflict}
             headingRef={detailHeadingRef}
           />
         )}
@@ -339,10 +338,12 @@ function MemberPaymentDetailPanel({
   memberId,
   paymentId,
   subscriptionsById,
+  pendingConflict,
   headingRef,
 }: {
   memberId: number;
   paymentId: number;
+  pendingConflict: boolean;
   subscriptionsById: Map<number, SubscriptionResponseDto>;
   headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
@@ -432,6 +433,7 @@ function MemberPaymentDetailPanel({
           {detail.status === PaymentStatus.FAILED &&
             detail.method === PaymentMethod.ONLINE &&
             detail.canRetryOnline === true &&
+            !pendingConflict &&
             linkedSubscription?.status === SubscriptionStatus.PENDING_PAYMENT && (
               <Link
                 to={paymentSubscriptionCheckoutPath(detail.subscriptionId)}
@@ -442,7 +444,8 @@ function MemberPaymentDetailPanel({
               </Link>
             )}
 
-          {detail.status === PaymentStatus.PENDING &&
+          {!pendingConflict &&
+            detail.status === PaymentStatus.PENDING &&
             (detail.method === PaymentMethod.ONLINE ? (
               detectOnlineGateway(detail) === 'VNPAY' ? (
                 <p className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn">

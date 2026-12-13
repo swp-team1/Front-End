@@ -168,11 +168,21 @@ describe('ClassesPage', () => {
     ).toBeInTheDocument();
 
     fireEvent.change(within(dialog).getByLabelText(/Sức chứa tối đa/i), {
+      target: { value: '12' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu thay đổi/i }));
+    expect(
+      await within(dialog).findByText(/Sức chứa phòng không được thấp hơn 20/i),
+    ).toBeInTheDocument();
+
+    fireEvent.change(within(dialog).getByLabelText(/Sức chứa tối đa/i), {
       target: { value: '20' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: /Lưu thay đổi/i }));
 
-    expect(await screen.findByText(/Đã cập nhật phòng tập "Studio A — Tầng 2"/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Đã cập nhật phòng tập "Studio A — Tầng 2"/i),
+    ).toBeInTheDocument();
   });
 
   it('renders a read-only active catalog for MEMBER with no CRUD actions', async () => {

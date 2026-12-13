@@ -293,6 +293,12 @@ describe('MembershipsPage', () => {
     expect(screen.getByTestId('location-state')).toHaveTextContent('"memberId":101');
   });
 
+  it('không cho tạo thêm gói PT khi đã có gói nhóm chờ thanh toán', async () => {
+    await expect(
+      membershipsApi.createMySubscription(4, { membershipPackageId: 6 }),
+    ).rejects.toMatchObject({ code: 409 });
+  });
+
   it('Mock Payment thanh toán thành công → đồng bộ ngay trạng thái subscription sang SCHEDULED/ACTIVE', async () => {
     // Trường hợp 1: Subscription #501 của Member #4 bắt đầu trong tương lai -> SCHEDULED
     await mockSimulatePaid(9001, 4);

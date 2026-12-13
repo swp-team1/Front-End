@@ -1,3 +1,4 @@
+import { pendingForMember, PENDING_CONFLICT } from '@/shared/utils/pendingSubscription';
 import { useState, type FormEvent } from 'react';
 import { Receipt, Search, UserPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -32,9 +33,7 @@ function MemberRow({ member }: { member: DashboardMember }) {
   const activePt = subscriptions.data?.filter(
     (item) => item.status === SubscriptionStatus.ACTIVE && isPtPackage(item.packageType),
   );
-  const pending = subscriptions.data?.filter(
-    (item) => item.status === SubscriptionStatus.PENDING_PAYMENT,
-  );
+  const { subscription: pending, conflict } = pendingForMember(subscriptions.data);
 
   return (
     <li className="grid items-center gap-x-6 gap-y-2 border-t border-line py-3.5 first:border-0 first:pt-1 md:grid-cols-[1fr_1.4fr_auto]">
@@ -59,12 +58,13 @@ function MemberRow({ member }: { member: DashboardMember }) {
             PT 1-1: <b>{item.membershipPackageName}</b>, còn {item.remainingSessions ?? 0} buổi
           </p>
         ))}
-        {pending?.map((item) => (
-          <p key={item.id} className="mt-1 flex flex-wrap items-center gap-2">
+        {conflict && <p role="alert">{PENDING_CONFLICT}</p>}
+        {pending && (
+          <p className="mt-1 flex flex-wrap items-center gap-2">
             <StatusBadge label="Chờ thanh toán" tone="warning" />
-            {item.membershipPackageName}, {formatCurrencyVND(item.price)}
+            {pending.membershipPackageName}, {formatCurrencyVND(pending.price)}
           </p>
-        ))}
+        )}
       </div>
       <div className="flex gap-2">
         <Link to={ROUTES.MEMBERSHIPS} className={buttonClass('secondary', 'sm')}>

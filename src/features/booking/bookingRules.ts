@@ -30,7 +30,8 @@ export const BOOKING_ERRORS: Record<string, string> = {
     'Buổi học trùng giờ với một chỗ đã đặt.',
   'Member has a booking that overlaps another class session':
     'Buổi học trùng giờ với một lớp học khác đã đặt.',
-  'Member has an overlapping PT session at this time': 'Hội viên có lịch PT 1-1 trùng khung giờ này.',
+  'Member has an overlapping PT session at this time':
+    'Hội viên có lịch PT 1-1 trùng khung giờ này.',
   'Class session is full': 'Buổi học vừa hết chỗ.',
   'Subscription has no remaining sessions': 'Gói tập đã hết số buổi.',
   'Booking is already cancelled': 'Chỗ này đã được hủy trước đó.',
@@ -76,7 +77,7 @@ export function eligibleSubscription(subscription: BookingSubscription, session:
 
 /**
  * BR26: nhiều gói cùng dùng được thì chọn gói hết hạn sớm nhất.
- * BE không tự chọn (request bắt buộc có subscriptionId) nên FE chọn rồi gửi lên.
+ * FE chỉ dự kiến. BE chọn dưới khóa và trả subscriptionId thực tế.
  */
 export function pickSubscription(
   subscriptions: BookingSubscription[],

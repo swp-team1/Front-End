@@ -1,3 +1,4 @@
+import { pendingForMember, PENDING_CONFLICT } from '@/shared/utils/pendingSubscription';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CreditCard, Package } from 'lucide-react';
@@ -12,7 +13,6 @@ import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
 import { isPtPackage } from '@/shared/utils/packageType';
 import {
   canRenewSubscription,
-  findPendingPaymentSubscription,
   formatPackageTypeSummary,
   formatSessionLimit,
   resolvePackageType,
@@ -56,7 +56,7 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
     [packages, catalogTypeFilter],
   );
   const subscriptions = subscriptionsQuery.data ?? [];
-  const pendingSubscription = findPendingPaymentSubscription(subscriptions);
+  const { subscription: pendingSubscription, conflict } = pendingForMember(subscriptions);
   const isMutating = createSubscription.isPending || renewSubscription.isPending;
 
   const goToCheckout = (subscription: MemberSubscription) => {
@@ -122,6 +122,8 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
       setBusyRenewSubId(null);
     }
   };
+
+  if (conflict) return <p role="alert">{PENDING_CONFLICT}</p>;
 
   const renewButton = (subscription: MemberSubscription) => (
     <button
@@ -387,7 +389,10 @@ function CurrentPass({
         <div className="flex flex-wrap items-center gap-2">
           <SubscriptionStatusBadge status={subscription.status} />
           <span className="inline-flex items-center rounded-md bg-white/10 px-2.5 py-0.5 text-xs font-medium text-shell-content">
-            {formatPackageTypeSummary(subscription.packageType, subscription.sessionDurationMinutes)}
+            {formatPackageTypeSummary(
+              subscription.packageType,
+              subscription.sessionDurationMinutes,
+            )}
           </span>
         </div>
         <h2 className="mt-3 font-display text-4xl leading-tight font-extrabold sm:text-5xl">

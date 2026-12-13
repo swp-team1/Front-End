@@ -78,7 +78,11 @@ export function RoomFormModal({
       futureSessions.reduce((highest, session) => Math.max(highest, session.currentBookings), 0),
     [futureSessions],
   );
-  const isCheckingFutureBookings = open && editingRoom !== null && futureSessionsQuery.isLoading;
+  const minCapacity = futureSessions.reduce(
+    (highest, session) => Math.max(highest, session.capacity),
+    maxFutureBookedCount,
+  );
+  const isCheckingFutureBookings = open && editingRoom !== null && futureSessionsQuery.isFetching;
 
   useEffect(() => {
     if (!open) return;
@@ -107,12 +111,26 @@ export function RoomFormModal({
   const handleFormSubmit = handleSubmit(async (values) => {
     setServerError(null);
     const parsedCapacity = Number(values.capacity);
-    if (isEditMode && maxFutureBookedCount > 0 && parsedCapacity < maxFutureBookedCount) {
-      setError('capacity', {
-        type: 'manual',
-        message: `Sức chứa phòng không được thấp hơn ${maxFutureBookedCount} (số học viên đã đặt ở buổi học sắp tới).`,
-      });
-      return;
+    if (editingRoom && parsedCapacity < editingRoom.capacity) {
+      const latest = await futureSessionsQuery.refetch();
+      if (!latest.isSuccess) {
+        setServerError(
+          'Chưa kiểm tra được lịch sắp tới. Vui lòng thử lại trước khi giảm sức chứa.',
+        );
+        return;
+      }
+      const booked = latest.data.reduce((max, s) => Math.max(max, s.currentBookings), 0);
+      const required = latest.data.reduce((max, s) => Math.max(max, s.capacity), booked);
+      if (parsedCapacity < required) {
+        setError('capacity', {
+          type: 'manual',
+          message:
+            parsedCapacity < booked
+              ? `Sức chứa phòng không được thấp hơn ${booked} (số học viên đã đặt ở buổi học sắp tới).`
+              : `Sức chứa phòng không được thấp hơn ${required} (sức chứa buổi học sắp tới). Hãy cập nhật lịch trước.`,
+        });
+        return;
+      }
     }
 
     try {
@@ -219,7 +237,7 @@ export function RoomFormModal({
           <input
             id="room-capacity"
             type="number"
-            min={isEditMode ? Math.max(1, maxFutureBookedCount) : 1}
+            min={isEditMode ? Math.max(1, minCapacity) : 1}
             step={1}
             placeholder="Ví dụ: 25"
             {...register('capacity')}
@@ -237,7 +255,7 @@ export function RoomFormModal({
           </div>
         )}
 
-        {isEditMode && !isCheckingFutureBookings && maxFutureBookedCount > 0 && (
+        {isEditMode && !isCheckingFutureBookings && minCapacity > 0 && (
           <div
             role="note"
             className="flex items-start gap-2.5 rounded-md border border-info/40 bg-info-soft px-3.5 py-2.5 text-xs text-info"
@@ -246,21 +264,24 @@ export function RoomFormModal({
             <span>
               Phòng hiện có <strong>{futureSessions.length}</strong> buổi học sắp tới (nhiều nhất{' '}
               <strong>{maxFutureBookedCount}</strong> học viên đã đặt chỗ). Sức chứa phòng không thể
-              thấp hơn <strong>{maxFutureBookedCount}</strong>.
+              thấp hơn <strong>{minCapacity}</strong>.
             </span>
           </div>
         )}
 
-        {isEditMode && !isCheckingFutureBookings && !watchedIsActive && futureSessions.length > 0 && (
-          <div className="flex items-start gap-2.5 rounded-md border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-xs text-warn">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-            <span>
-              Phòng này vẫn còn <strong>{futureSessions.length}</strong> buổi học sắp tới đã xếp
-              lịch. Tạm ngưng phòng sẽ chặn đặt thêm chỗ mới; hãy chuyển phòng hoặc hủy buổi ở trang{' '}
-              <strong>Lịch học</strong> nếu phòng đóng cửa bảo trì.
-            </span>
-          </div>
-        )}
+        {isEditMode &&
+          !isCheckingFutureBookings &&
+          !watchedIsActive &&
+          futureSessions.length > 0 && (
+            <div className="flex items-start gap-2.5 rounded-md border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-xs text-warn">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+              <span>
+                Phòng này vẫn còn <strong>{futureSessions.length}</strong> buổi học sắp tới đã xếp
+                lịch. Tạm ngưng phòng sẽ chặn đặt thêm chỗ mới; hãy chuyển phòng hoặc hủy buổi ở
+                trang <strong>Lịch học</strong> nếu phòng đóng cửa bảo trì.
+              </span>
+            </div>
+          )}
 
         <div>
           <label

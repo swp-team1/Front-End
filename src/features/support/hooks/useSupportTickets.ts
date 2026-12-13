@@ -57,6 +57,7 @@ export function useUpdateSupportTicket() {
 export function useStaffSupportRequests(params: StaffSupportListParams) {
   return useQuery({
     queryKey: SUPPORT_QUERY_KEYS.staffList(params),
+    staleTime: 0,
     queryFn: ({ signal }) => supportApi.listStaffRequests(params, signal),
   });
 }
@@ -64,6 +65,7 @@ export function useStaffSupportRequests(params: StaffSupportListParams) {
 export function useMySupportRequests() {
   return useQuery({
     queryKey: SUPPORT_QUERY_KEYS.myList(),
+    staleTime: 0,
     queryFn: ({ signal }) => supportApi.listMyRequests(signal),
   });
 }
@@ -71,6 +73,7 @@ export function useMySupportRequests() {
 export function useSupportRequestDetail(requestId: number | null) {
   return useQuery({
     queryKey: SUPPORT_QUERY_KEYS.detail(requestId ?? -1),
+    staleTime: 0,
     queryFn: ({ signal }) => supportApi.getRequestById(requestId as number, signal),
     enabled: requestId !== null,
   });

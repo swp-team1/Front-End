@@ -104,7 +104,9 @@ export const bookingApi = {
     const isStaff = viewer.role === UserRole.RECEPTIONIST;
     const { data } = await httpClient.post<ApiResponse<BookingRecord>>(
       isStaff ? bookingsPath + '/staff' : bookingsPath,
-      isStaff ? { ...payload, memberId: member.id } : payload,
+      isStaff
+        ? { classSessionId: payload.classSessionId, memberId: member.id }
+        : { classSessionId: payload.classSessionId },
     );
     return unwrapApiResponse(data);
   },

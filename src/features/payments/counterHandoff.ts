@@ -31,5 +31,21 @@ function readCounterHandoffFromSearch(search: string | undefined): CounterHandof
 }
 
 export function readCounterHandoff(state: unknown, search?: string): CounterHandoff | null {
-  return readCounterHandoffFromState(state) ?? readCounterHandoffFromSearch(search);
+  const fromState = readCounterHandoffFromState(state);
+  const params = new URLSearchParams(search);
+  if (!params.has('collectMemberId') && !params.has('collectSubscriptionId')) return fromState;
+  if (
+    params.getAll('collectMemberId').length !== 1 ||
+    params.getAll('collectSubscriptionId').length !== 1
+  )
+    return null;
+  const fromSearch = readCounterHandoffFromSearch(search);
+  if (
+    !fromSearch ||
+    (fromState &&
+      (fromState.memberId !== fromSearch.memberId ||
+        fromState.subscriptionId !== fromSearch.subscriptionId))
+  )
+    return null;
+  return fromSearch;
 }
