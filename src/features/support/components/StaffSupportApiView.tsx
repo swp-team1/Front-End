@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -47,6 +47,10 @@ interface StaffSupportApiViewProps {
 }
 
 const inputBaseClass = 'field w-full';
+const MAX_SUBJECT_LENGTH = 200;
+const MAX_TEXT_LENGTH = 10000;
+
+type AssigneeFilter = 'ALL' | 'MINE' | 'UNASSIGNED';
 
 function formatApiError(error: unknown, fallback: string): string {
   if (error instanceof ApiClientError) {
@@ -82,6 +86,7 @@ function StaffCreateTicketPanel({
   onSubmit,
 }: StaffCreateTicketPanelProps) {
   const [memberKeyword, setMemberKeyword] = useState('');
+  const [debouncedMemberKeyword, setDebouncedMemberKeyword] = useState('');
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');
   const [subject, setSubject] = useState('');
   const [category, setCategory] = useState<string>('BOOKING');
@@ -89,10 +94,18 @@ function StaffCreateTicketPanel({
   const [description, setDescription] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const { data: members = [], isLoading: isLoadingMembers } = useSupportMemberLookup(
-    memberKeyword,
-    true,
-  );
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedMemberKeyword(memberKeyword.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [memberKeyword]);
+
+  const {
+    data: members = [],
+    isLoading: isLoadingMembers,
+    isError: isMemberLookupError,
+  } = useSupportMemberLookup(debouncedMemberKeyword, true);
 
   const displayedError = validationError ?? mutationError;
 
@@ -103,19 +116,29 @@ function StaffCreateTicketPanel({
       setValidationError('Vui lòng chọn thành viên cần tạo yêu cầu hỗ trợ.');
       return;
     }
-    if (!subject.trim()) {
+    const trimmedSubject = subject.trim();
+    if (!trimmedSubject) {
       setValidationError('Vui lòng nhập tiêu đề yêu cầu hỗ trợ.');
       return;
     }
-    if (!description.trim()) {
+    if (trimmedSubject.length > MAX_SUBJECT_LENGTH) {
+      setValidationError(`Tiêu đề không được vượt quá ${MAX_SUBJECT_LENGTH} ký tự.`);
+      return;
+    }
+    const trimmedDescription = description.trim();
+    if (!trimmedDescription) {
       setValidationError('Vui lòng nhập mô tả chi tiết yêu cầu hỗ trợ.');
+      return;
+    }
+    if (trimmedDescription.length > MAX_TEXT_LENGTH) {
+      setValidationError(`Mô tả chi tiết không được vượt quá ${MAX_TEXT_LENGTH} ký tự.`);
       return;
     }
 
     setValidationError(null);
     onSubmit(numericMemberId, {
-      subject: subject.trim(),
-      description: description.trim(),
+      subject: trimmedSubject,
+      description: trimmedDescription,
       category,
       priority,
     });
@@ -184,6 +207,11 @@ function StaffCreateTicketPanel({
               </option>
             ))}
           </select>
+          {isMemberLookupError && (
+            <p className="mt-1 text-xs text-danger">
+              Không thể tải danh sách học viên. Vui lòng thử tìm lại.
+            </p>
+          )}
         </div>
 
         <div>
@@ -389,6 +417,10 @@ function StaffTicketProcessPanel({
       setValidationError(
         'Vui lòng nhập kết quả xử lý trước khi chuyển sang trạng thái Đã giải quyết.',
       );
+      return;
+    }
+    if (status === SupportRequestStatus.RESOLVED && trimmedResolution.length > MAX_TEXT_LENGTH) {
+      setValidationError(`Kết quả xử lý không được vượt quá ${MAX_TEXT_LENGTH} ký tự.`);
       return;
     }
 
@@ -644,6 +676,7 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
   const [statusFilter, setStatusFilter] = useState<SupportRequestStatus | 'ALL'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [priorityFilter, setPriorityFilter] = useState<string>('ALL');
+  const [assigneeFilter, setAssigneeFilter] = useState<AssigneeFilter>('ALL');
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [panelMode, setPanelMode] = useState<'edit' | 'create'>('edit');
   const [panelFeedback, setPanelFeedback] = useState<{ ticketId: number; message: string } | null>(
@@ -668,16 +701,38 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
 
   const tickets = useMemo(() => {
     const q = keyword.trim().toLowerCase();
-    if (!q) return rawTickets;
-    return rawTickets.filter(
-      (item) =>
+    return rawTickets.filter((item) => {
+      if (assigneeFilter === 'MINE' && item.assignedStaffId !== viewerId) return false;
+      if (assigneeFilter === 'UNASSIGNED' && item.assignedStaffId !== null) return false;
+      if (!q) return true;
+      return (
         item.ticketCode.toLowerCase().includes(q) ||
         item.memberName.toLowerCase().includes(q) ||
         item.memberCode.toLowerCase().includes(q) ||
         item.subject.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q),
-    );
-  }, [rawTickets, keyword]);
+        item.description.toLowerCase().includes(q)
+      );
+    });
+  }, [rawTickets, keyword, assigneeFilter, viewerId]);
+
+  const hasActiveFilters = Boolean(
+    keyword.trim() ||
+      statusFilter !== 'ALL' ||
+      categoryFilter !== 'ALL' ||
+      priorityFilter !== 'ALL' ||
+      assigneeFilter !== 'ALL',
+  );
+
+  const handleResetFilters = () => {
+    setKeyword('');
+    setStatusFilter('ALL');
+    setCategoryFilter('ALL');
+    setPriorityFilter('ALL');
+    setAssigneeFilter('ALL');
+    setSelectedTicketId(null);
+    setPanelFeedback(null);
+    setMutationError(null);
+  };
 
   const activeTicketFromList: SupportRequestRecord | null =
     (selectedTicketId !== null
@@ -726,6 +781,7 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
           setStatusFilter('ALL');
           setCategoryFilter('ALL');
           setPriorityFilter('ALL');
+          setAssigneeFilter('ALL');
           setKeyword('');
           setSelectedTicketId(created.id);
           setPanelMode('edit');
@@ -856,6 +912,8 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
               onChange={(e) => {
                 setCategoryFilter(e.target.value);
                 setSelectedTicketId(null);
+                setPanelFeedback(null);
+                setMutationError(null);
               }}
               className="field field-sm"
             >
@@ -873,6 +931,8 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
               onChange={(e) => {
                 setPriorityFilter(e.target.value);
                 setSelectedTicketId(null);
+                setPanelFeedback(null);
+                setMutationError(null);
               }}
               className="field field-sm"
             >
@@ -883,6 +943,28 @@ export function StaffSupportApiView({ viewerId, viewerRole }: StaffSupportApiVie
                 </option>
               ))}
             </select>
+
+            <select
+              aria-label="Lọc theo người phụ trách"
+              value={assigneeFilter}
+              onChange={(e) => {
+                setAssigneeFilter(e.target.value as AssigneeFilter);
+                setSelectedTicketId(null);
+                setPanelFeedback(null);
+                setMutationError(null);
+              }}
+              className="field field-sm"
+            >
+              <option value="ALL">Tất cả người xử lý</option>
+              <option value="MINE">Phiếu của tôi</option>
+              <option value="UNASSIGNED">Chưa phân công</option>
+            </select>
+
+            {hasActiveFilters && (
+              <button type="button" onClick={handleResetFilters} className="btn btn-secondary btn-sm">
+                Xóa bộ lọc
+              </button>
+            )}
           </div>
 
           <button

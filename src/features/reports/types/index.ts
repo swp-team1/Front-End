@@ -1,4 +1,9 @@
-export type ReportPeriod = 'this_month' | 'this_quarter' | 'this_year';
+export type ReportPeriod = 'this_month' | 'this_quarter' | 'this_year' | 'custom';
+
+export interface CustomReportDateRange {
+  startDate: string;
+  endDate: string;
+}
 
 export type ChartGranularity = 'monthly' | 'weekly';
 
@@ -59,6 +64,7 @@ export interface RevenueKpiSummary {
   totalActiveMembers: number;
   activeMembersGrowthPct: number | null;
   newMembersInPeriod?: number;
+  newSubscriptionsInPeriod?: number;
   monthlyRevenueVnd: number;
   revenueGrowthPct: number | null;
   paidTransactions?: number;
@@ -73,6 +79,7 @@ export interface RevenueSignupPoint {
   label: string;
   revenueVnd: number;
   newSignups: number;
+  newSubscriptions?: number;
 }
 
 export interface MembershipPlanSlice {

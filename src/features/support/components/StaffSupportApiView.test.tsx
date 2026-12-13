@@ -193,4 +193,79 @@ describe('StaffSupportApiView (BR30 strict transition & resolution alignment)', 
       assignedStaffId: 3,
     });
   });
+
+  it('lọc theo người phụ trách (Phiếu của tôi / Chưa phân công) và xóa bộ lọc', async () => {
+    const user = userEvent.setup();
+    const myTicket = makeTicket({
+      id: 401,
+      ticketCode: '#TK-401',
+      subject: 'Phiếu đã giao cho tôi',
+      assignedStaffId: 3,
+      assignedStaffName: 'Lê Thị Lễ Tân',
+    });
+    const unassignedTicket = makeTicket({
+      id: 402,
+      ticketCode: '#TK-402',
+      subject: 'Phiếu chưa phân công',
+      assignedStaffId: null,
+      assignedStaffName: null,
+    });
+
+    vi.spyOn(supportApi, 'listStaffRequests').mockResolvedValue([myTicket, unassignedTicket]);
+    vi.spyOn(supportApi, 'getRequestById').mockImplementation(async (id) =>
+      id === 401 ? myTicket : unassignedTicket,
+    );
+
+    renderStaffView(3, UserRole.RECEPTIONIST);
+
+    expect(await screen.findByText('#TK-401')).toBeInTheDocument();
+    expect(screen.getByText('#TK-402')).toBeInTheDocument();
+
+    const assigneeSelect = screen.getByLabelText('Lọc theo người phụ trách');
+    await user.selectOptions(assigneeSelect, 'UNASSIGNED');
+    expect(screen.queryByText('#TK-401')).not.toBeInTheDocument();
+    expect(screen.getByText('#TK-402')).toBeInTheDocument();
+
+    await user.selectOptions(assigneeSelect, 'MINE');
+    expect(screen.getByText('#TK-401')).toBeInTheDocument();
+    expect(screen.queryByText('#TK-402')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    expect(screen.getByText('#TK-401')).toBeInTheDocument();
+    expect(screen.getByText('#TK-402')).toBeInTheDocument();
+  });
+
+  it('chặn tạo phiếu hỗ trợ khi tiêu đề vượt quá 200 ký tự theo DTO BE', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(supportApi, 'listStaffRequests').mockResolvedValue([]);
+    vi.spyOn(supportApi, 'searchMembers').mockResolvedValue([
+      {
+        id: 12,
+        fullName: 'Nguyễn Văn A',
+        email: 'member@sportcenter.vn',
+        phone: '0901000012',
+        role: UserRole.MEMBER,
+      },
+    ]);
+    const createSpy = vi.spyOn(supportApi, 'createForMember');
+
+    renderStaffView(3, UserRole.RECEPTIONIST);
+
+    await user.click(await screen.findByRole('button', { name: /Tạo yêu cầu mới/i }));
+    const createAside = await screen.findByRole('complementary', {
+      name: /Tạo yêu cầu hỗ trợ hộ thành viên/i,
+    });
+    const memberSelect = await within(createAside).findByLabelText(/Thành viên/i);
+    await within(createAside).findByRole('option', { name: /Nguyễn Văn A/i });
+    await user.selectOptions(memberSelect, '12');
+
+    await user.type(within(createAside).getByLabelText(/Tiêu đề yêu cầu/i), 'A'.repeat(201));
+    await user.type(within(createAside).getByLabelText(/Mô tả chi tiết/i), 'Chi tiết hợp lệ');
+    await user.click(within(createAside).getByRole('button', { name: 'Tạo yêu cầu' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tiêu đề không được vượt quá 200 ký tự.',
+    );
+    expect(createSpy).not.toHaveBeenCalled();
+  });
 });

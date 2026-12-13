@@ -1,6 +1,7 @@
 import { Package } from 'lucide-react';
 import { Panel } from '@/shared/components/Panel';
 import { EmptyState } from '@/shared/components/StateBlock';
+import { formatCurrencyVND } from '@/shared/utils/format';
 import type { MembershipPlanSlice } from '@/features/reports/types';
 
 interface MembershipDistributionCardProps {
@@ -32,12 +33,17 @@ export function MembershipDistributionCard({
             {slices.map((slice) => (
               <li key={slice.id} className="py-2.5">
                 <div className="flex justify-between gap-3">
-                  <span className="min-w-0">{slice.name}</span>
+                  <span className="min-w-0 font-medium">{slice.name}</span>
                   <span className="flex shrink-0 gap-3 text-sm tabular-nums">
                     <span className="text-muted">{format(slice.membersCount)}</span>
                     <b>{slice.percentage}%</b>
                   </span>
                 </div>
+                {slice.revenueVnd !== undefined && (
+                  <p className="mt-0.5 text-xs text-muted tabular-nums">
+                    Doanh thu: {formatCurrencyVND(slice.revenueVnd)}
+                  </p>
+                )}
                 <div className="mt-1.5 h-2 overflow-hidden rounded bg-raised">
                   <div
                     className="h-full rounded-r bg-bar"

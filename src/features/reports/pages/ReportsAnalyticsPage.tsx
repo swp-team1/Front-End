@@ -13,17 +13,26 @@ import { ErrorState } from '@/shared/components/StateBlock';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { formatCurrencyVND } from '@/shared/utils/format';
+import {
+  resolveReportPeriod,
+  validateCustomReportRange,
+} from '@/features/reports/api/reportsApi';
 import { useManagerAnalyticsReport } from '@/features/reports/hooks/useReports';
 import { AnalyticsKpiGrid } from '@/features/reports/components/AnalyticsKpiGrid';
 import { RevenueSignupsChartCard } from '@/features/reports/components/RevenueSignupsChartCard';
 import { MembershipDistributionCard } from '@/features/reports/components/MembershipDistributionCard';
 import { ClassEnrollmentTableCard } from '@/features/reports/components/ClassEnrollmentTableCard';
-import type { ManagerAnalyticsReport, ReportPeriod } from '@/features/reports/types';
+import type {
+  CustomReportDateRange,
+  ManagerAnalyticsReport,
+  ReportPeriod,
+} from '@/features/reports/types';
 
 const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
   { value: 'this_month', label: 'Tháng này' },
   { value: 'this_quarter', label: 'Quý này' },
   { value: 'this_year', label: 'Năm nay' },
+  { value: 'custom', label: 'Tùy chọn khoảng ngày' },
 ];
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
@@ -42,19 +51,30 @@ function buildReportCsv(report: ManagerAnalyticsReport): string {
     [],
     ['Chỉ số KPI', 'Giá trị'],
     ['Tổng hội viên hoạt động', String(report.kpi.totalActiveMembers)],
+    ...(report.kpi.newMembersInPeriod !== undefined
+      ? [['Hội viên mới trong kỳ', String(report.kpi.newMembersInPeriod)]]
+      : []),
+    ...(report.kpi.newSubscriptionsInPeriod !== undefined
+      ? [['Gói đăng ký mới trong kỳ', String(report.kpi.newSubscriptionsInPeriod)]]
+      : []),
     ['Doanh thu (VNĐ)', String(report.kpi.monthlyRevenueVnd)],
+    ...(report.kpi.paidTransactions !== undefined
+      ? [['Số giao dịch đã thanh toán', String(report.kpi.paidTransactions)]]
+      : []),
     ['Tỷ lệ lấp đầy lớp học (%)', String(report.kpi.classOccupancyRatePct)],
     [
       report.kpi.sessionsLabel ?? 'Lớp học hoạt động hôm nay',
       String(report.kpi.activeClassesToday),
     ],
     [],
-    ['Phân bổ gói thành viên', report.distributionUnitLabel ?? 'Số hội viên', 'Tỷ lệ (%)'],
-    ...report.membershipDistribution.map((s) => [
-      s.name,
-      String(s.membersCount),
-      `${s.percentage}%`,
-    ]),
+    report.membershipDistribution.some((s) => s.revenueVnd !== undefined)
+      ? ['Phân bổ gói thành viên', report.distributionUnitLabel ?? 'Số hội viên', 'Doanh thu (VNĐ)', 'Tỷ lệ (%)']
+      : ['Phân bổ gói thành viên', report.distributionUnitLabel ?? 'Số hội viên', 'Tỷ lệ (%)'],
+    ...report.membershipDistribution.map((s) =>
+      s.revenueVnd !== undefined
+        ? [s.name, String(s.membersCount), String(s.revenueVnd), `${s.percentage}%`]
+        : [s.name, String(s.membersCount), `${s.percentage}%`],
+    ),
   ];
 
   if (report.revenueByPaymentMethod && report.revenueByPaymentMethod.length > 0) {
@@ -102,11 +122,25 @@ function buildReportCsv(report: ManagerAnalyticsReport): string {
 
 export function ReportsAnalyticsPage() {
   const [period, setPeriod] = useState<ReportPeriod>('this_month');
+  const [customRange, setCustomRange] = useState<CustomReportDateRange>(
+    () => resolveReportPeriod('this_month').current,
+  );
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
-  const { data: report, isLoading, isError, error, refetch } = useManagerAnalyticsReport(period);
+  const customRangeError = period === 'custom' ? validateCustomReportRange(customRange) : null;
+  const {
+    data: report,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useManagerAnalyticsReport(
+    period,
+    period === 'custom' ? customRange : undefined,
+    customRangeError === null,
+  );
   const isMockMode = report?.isMockData ?? USE_MOCK_API;
 
   useEffect(() => {
@@ -204,6 +238,52 @@ export function ReportsAnalyticsPage() {
           </div>
         }
       />
+
+      {period === 'custom' && (
+        <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface px-4 py-3">
+          <div>
+            <label
+              htmlFor="report-custom-start"
+              className="mb-1 block text-xs font-medium text-muted"
+            >
+              Từ ngày
+            </label>
+            <input
+              id="report-custom-start"
+              type="date"
+              value={customRange.startDate}
+              onChange={(e) => {
+                setCustomRange((prev) => ({ ...prev, startDate: e.target.value }));
+                setExportNotice(null);
+              }}
+              className="field field-sm"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="report-custom-end"
+              className="mb-1 block text-xs font-medium text-muted"
+            >
+              Đến ngày
+            </label>
+            <input
+              id="report-custom-end"
+              type="date"
+              value={customRange.endDate}
+              onChange={(e) => {
+                setCustomRange((prev) => ({ ...prev, endDate: e.target.value }));
+                setExportNotice(null);
+              }}
+              className="field field-sm"
+            />
+          </div>
+          {customRangeError && (
+            <p role="alert" className="text-xs font-medium text-danger">
+              {customRangeError}
+            </p>
+          )}
+        </div>
+      )}
 
       {exportNotice && (
         <Notice tone="success" onClose={() => setExportNotice(null)}>

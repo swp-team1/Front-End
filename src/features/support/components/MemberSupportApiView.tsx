@@ -21,6 +21,8 @@ import {
 import type { SupportRequestRecord, SupportTicketPriority } from '@/features/support/types';
 
 const inputBaseClass = 'field w-full';
+const MAX_SUBJECT_LENGTH = 200;
+const MAX_DESCRIPTION_LENGTH = 10000;
 
 function formatApiError(error: unknown, fallback: string): string {
   if (error instanceof ApiClientError) {
@@ -78,20 +80,30 @@ export function MemberSupportApiView() {
 
   const handleSubmitCreate = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!subject.trim()) {
+    const trimmedSubject = subject.trim();
+    if (!trimmedSubject) {
       setFormError('Vui lòng nhập tiêu đề yêu cầu hỗ trợ.');
       return;
     }
-    if (!description.trim()) {
+    if (trimmedSubject.length > MAX_SUBJECT_LENGTH) {
+      setFormError(`Tiêu đề không được vượt quá ${MAX_SUBJECT_LENGTH} ký tự.`);
+      return;
+    }
+    const trimmedDescription = description.trim();
+    if (!trimmedDescription) {
       setFormError('Vui lòng nhập mô tả chi tiết yêu cầu của bạn.');
+      return;
+    }
+    if (trimmedDescription.length > MAX_DESCRIPTION_LENGTH) {
+      setFormError(`Mô tả chi tiết không được vượt quá ${MAX_DESCRIPTION_LENGTH} ký tự.`);
       return;
     }
 
     setFormError(null);
     createMyRequest.mutate(
       {
-        subject: subject.trim(),
-        description: description.trim(),
+        subject: trimmedSubject,
+        description: trimmedDescription,
         category,
         priority,
       },

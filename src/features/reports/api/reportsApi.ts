@@ -4,6 +4,7 @@ import { toDateKeyVN } from '@/shared/utils/format';
 import type {
   ClassEnrollmentItem,
   ClassOccupancyDto,
+  CustomReportDateRange,
   ManagerAnalyticsReport,
   MembershipPlanSlice,
   PaymentMethodBreakdownItem,
@@ -47,8 +48,56 @@ function formatRangeLabel(startDate: string, endDate: string): string {
   return `${sd}/${sm}/${sy} – ${ed}/${em}/${ey}`;
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function parseIsoDateUtc(isoDate: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+function formatUtcDateIso(utcMs: number): string {
+  const d = new Date(utcMs);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+
+/** Khớp RevenueReportService.validateDateRange: endDate >= startDate và tối đa 366 ngày. */
+export function validateCustomReportRange(range: CustomReportDateRange): string | null {
+  if (!ISO_DATE_RE.test(range.startDate) || !ISO_DATE_RE.test(range.endDate)) {
+    return 'Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc hợp lệ.';
+  }
+  const startMs = parseIsoDateUtc(range.startDate);
+  const endMs = parseIsoDateUtc(range.endDate);
+  if (endMs < startMs) {
+    return 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.';
+  }
+  const spanDays = Math.round((endMs - startMs) / MS_PER_DAY) + 1;
+  if (spanDays > 366) {
+    return 'Khoảng ngày báo cáo không được vượt quá 366 ngày.';
+  }
+  return null;
+}
+
+export function resolveCustomReportPeriod(range: CustomReportDateRange): ResolvedReportPeriod {
+  const startMs = parseIsoDateUtc(range.startDate);
+  const endMs = parseIsoDateUtc(range.endDate);
+  const spanDays = Math.max(1, Math.round((endMs - startMs) / MS_PER_DAY) + 1);
+  const prevEndMs = startMs - MS_PER_DAY;
+  const prevStartMs = prevEndMs - (spanDays - 1) * MS_PER_DAY;
+  const prevStartDate = formatUtcDateIso(prevStartMs);
+  const prevEndDate = formatUtcDateIso(prevEndMs);
+
+  return {
+    current: { startDate: range.startDate, endDate: range.endDate },
+    previous: { startDate: prevStartDate, endDate: prevEndDate },
+    periodLabel: 'Khoảng tùy chọn',
+    dateRangeLabel: formatRangeLabel(range.startDate, range.endDate),
+    comparisonTargetLabel: 'so với kỳ liền trước',
+  };
+}
+
 export function resolveReportPeriod(
-  period: ReportPeriod,
+  period: Exclude<ReportPeriod, 'custom'>,
   now: Date = new Date(),
 ): ResolvedReportPeriod {
   const todayKey = toDateKeyVN(now);
@@ -133,17 +182,29 @@ function mergeRevenueAndRegistrationSeries(
   registrationPoints: RegistrationSeriesPointDto[],
   granularity: ReportSeriesGranularityDto,
 ): RevenueSignupPoint[] {
-  const byPeriod = new Map<string, { revenueVnd: number; newSignups: number }>();
+  const byPeriod = new Map<
+    string,
+    { revenueVnd: number; newSignups: number; newSubscriptions: number }
+  >();
 
   for (const item of revenuePoints) {
-    const existing = byPeriod.get(item.period) ?? { revenueVnd: 0, newSignups: 0 };
+    const existing = byPeriod.get(item.period) ?? {
+      revenueVnd: 0,
+      newSignups: 0,
+      newSubscriptions: 0,
+    };
     existing.revenueVnd += Number(item.revenue) || 0;
     byPeriod.set(item.period, existing);
   }
 
   for (const item of registrationPoints) {
-    const existing = byPeriod.get(item.period) ?? { revenueVnd: 0, newSignups: 0 };
+    const existing = byPeriod.get(item.period) ?? {
+      revenueVnd: 0,
+      newSignups: 0,
+      newSubscriptions: 0,
+    };
     existing.newSignups += Number(item.newMembers) || 0;
+    existing.newSubscriptions += Number(item.newSubscriptions) || 0;
     byPeriod.set(item.period, existing);
   }
 
@@ -153,6 +214,7 @@ function mergeRevenueAndRegistrationSeries(
       label: formatSeriesPeriodLabel(periodKey, granularity),
       revenueVnd: values.revenueVnd,
       newSignups: values.newSignups,
+      newSubscriptions: values.newSubscriptions,
     }));
 }
 
@@ -305,14 +367,23 @@ export const reportsApi = {
     return unwrapApiResponse(data);
   },
 
-  async getOverview(period: ReportPeriod, signal?: AbortSignal): Promise<ManagerAnalyticsReport> {
+  async getOverview(
+    period: ReportPeriod,
+    signal?: AbortSignal,
+    customRange?: CustomReportDateRange,
+  ): Promise<ManagerAnalyticsReport> {
     if (USE_MOCK_API) {
       const { mockFetchManagerAnalyticsReport } = await import('@/mocks/reportsMock');
-      const mockReport = unwrapApiResponse(await mockFetchManagerAnalyticsReport(period));
+      const mockReport = unwrapApiResponse(
+        await mockFetchManagerAnalyticsReport(period, customRange),
+      );
       return { ...mockReport, isMockData: true };
     }
 
-    const resolved = resolveReportPeriod(period);
+    const resolved =
+      period === 'custom'
+        ? resolveCustomReportPeriod(customRange ?? resolveReportPeriod('this_month').current)
+        : resolveReportPeriod(period);
     const { startDate, endDate } = resolved.current;
     const { startDate: prevStartDate, endDate: prevEndDate } = resolved.previous;
 
@@ -347,6 +418,10 @@ export const reportsApi = {
       (sum, item) => sum + (Number(item.newMembers) || 0),
       0,
     );
+    const currentNewSubscriptions = monthlyRegistrationsSeries.reduce(
+      (sum, item) => sum + (Number(item.newSubscriptions) || 0),
+      0,
+    );
     const prevNewMembers = prevMonthlyRegistrationsSeries.reduce(
       (sum, item) => sum + (Number(item.newMembers) || 0),
       0,
@@ -364,6 +439,7 @@ export const reportsApi = {
         totalActiveMembers: summary.activeMembers,
         activeMembersGrowthPct,
         newMembersInPeriod: currentNewMembers,
+        newSubscriptionsInPeriod: currentNewSubscriptions,
         monthlyRevenueVnd: summary.paidRevenue,
         revenueGrowthPct,
         paidTransactions: summary.paidTransactions,

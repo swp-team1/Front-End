@@ -3,6 +3,7 @@
 import type { ApiResponse } from '@/shared/types/api';
 import type {
   ClassEnrollmentItem,
+  CustomReportDateRange,
   ManagerAnalyticsReport,
   ReportPeriod,
 } from '@/features/reports/types';
@@ -46,7 +47,7 @@ const CLASS_ENROLLMENTS_TODAY: ClassEnrollmentItem[] = [
   },
 ];
 
-const MOCK_REPORTS_BY_PERIOD: Record<ReportPeriod, ManagerAnalyticsReport> = {
+const MOCK_REPORTS_BY_PERIOD: Record<Exclude<ReportPeriod, 'custom'>, ManagerAnalyticsReport> = {
   this_month: {
     period: 'this_month',
     periodLabel: 'Tháng này',
@@ -186,7 +187,25 @@ const MOCK_REPORTS_BY_PERIOD: Record<ReportPeriod, ManagerAnalyticsReport> = {
 
 export async function mockFetchManagerAnalyticsReport(
   period: ReportPeriod,
+  customRange?: CustomReportDateRange,
 ): Promise<ApiResponse<ManagerAnalyticsReport>> {
+  if (period === 'custom') {
+    const base = MOCK_REPORTS_BY_PERIOD.this_month;
+    const label =
+      customRange?.startDate && customRange?.endDate
+        ? `${customRange.startDate.split('-').reverse().join('/')} – ${customRange.endDate.split('-').reverse().join('/')}`
+        : base.dateRangeLabel;
+    return {
+      code: 200,
+      message: 'Success',
+      data: {
+        ...base,
+        period: 'custom',
+        periodLabel: 'Khoảng tùy chọn',
+        dateRangeLabel: label,
+      },
+    };
+  }
   return {
     code: 200,
     message: 'Success',
