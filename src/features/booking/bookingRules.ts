@@ -9,12 +9,17 @@ export const CREATE_BOOKING_LOCKED =
   'Tạm dừng đặt chỗ mới cho đến khi máy chủ tự chọn gói tập hết hạn sớm nhất.';
 export const CANCEL_BOOKING_LOCKED =
   'Tạm dừng hủy chỗ trong khi máy chủ hoàn thiện kiểm tra để mỗi chỗ chỉ được hoàn buổi một lần.';
-// Reopen writes once the server enforces BR26 for creation and BR25 for concurrent cancellations.
-export const bookingRealWrites = { create: false, cancel: false } as const;
+// BE origin/dev (b4f15d5) đã áp dụng BR26 (tự chọn gói lớp nhóm hết hạn sớm nhất dưới khóa)
+// và BR25 (cancelIfConfirmed nguyên tử chống hoàn lượt hai lần) cùng kiểm tra trùng lịch PT.
+export const bookingRealWrites = { create: true, cancel: true } as const;
 
 /** Câu từ chối của BookingService (BE) → câu hiện cho người dùng. */
 export const BOOKING_ERRORS: Record<string, string> = {
   'Subscription is not active': 'Gói tập này chưa kích hoạt hoặc đã hết hiệu lực.',
+  'No active group-class subscription is valid on the class session date':
+    'Không có gói lớp nhóm nào còn hiệu lực và còn buổi vào ngày học.',
+  'Personal training subscriptions cannot be used for group classes':
+    'Gói PT 1-1 chỉ dùng cho lịch PT, không dùng để đặt lớp nhóm.',
   'Class session is not available for booking': 'Buổi học không còn mở đặt chỗ.',
   'Class or room is not active': 'Lớp hoặc phòng tập đã ngừng hoạt động.',
   'Class session has already started': 'Buổi học đã bắt đầu.',
@@ -23,6 +28,9 @@ export const BOOKING_ERRORS: Record<string, string> = {
   'Member already has an active booking for this session': 'Hội viên đã đặt buổi này.',
   'Member already has a booking that overlaps this session':
     'Buổi học trùng giờ với một chỗ đã đặt.',
+  'Member has a booking that overlaps another class session':
+    'Buổi học trùng giờ với một lớp học khác đã đặt.',
+  'Member has an overlapping PT session at this time': 'Hội viên có lịch PT 1-1 trùng khung giờ này.',
   'Class session is full': 'Buổi học vừa hết chỗ.',
   'Subscription has no remaining sessions': 'Gói tập đã hết số buổi.',
   'Booking is already cancelled': 'Chỗ này đã được hủy trước đó.',

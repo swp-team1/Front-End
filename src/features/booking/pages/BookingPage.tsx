@@ -138,7 +138,8 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
         booking.status !== BookingStatus.CONFIRMED ||
         booking.memberId !== member.id ||
         booking.classSessionId !== pickedSession.id ||
-        booking.subscriptionId !== selected.id
+        !Number.isSafeInteger(booking.subscriptionId) ||
+        booking.subscriptionId <= 0
       )
         throw new Error('Máy chủ chưa xác nhận đúng chỗ đã chọn.');
       setNotice(

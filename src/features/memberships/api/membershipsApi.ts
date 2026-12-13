@@ -1,17 +1,6 @@
 import { httpClient, unwrapApiResponse, USE_MOCK_API } from '@/shared/api/httpClient';
 import { AccountStatus, UserRole } from '@/shared/constants/enums';
 import type { ApiResponse, PaginatedData } from '@/shared/types/api';
-import {
-  mockCreatePackage,
-  mockCreateSubscription,
-  mockDeletePackage,
-  mockListActivePackages,
-  mockListPackagesForManager,
-  mockListSubscriptionsForMember,
-  mockRenewSubscription,
-  mockSearchMembers,
-  mockUpdatePackage,
-} from '@/mocks/membershipsMock';
 import type {
   CreateSubscriptionPayload,
   MemberLookupOption,
@@ -19,6 +8,10 @@ import type {
   MembershipPackagePayload,
   MemberSubscription,
 } from '@/features/memberships/types';
+
+async function loadMembershipsMock() {
+  return import('@/mocks/membershipsMock');
+}
 
 interface UserSummaryDto {
   id: number;
@@ -32,6 +25,7 @@ export const membershipsApi = {
   /** GET /api/v1/membership-packages — danh sách gói đang mở bán */
   async listActivePackages(): Promise<MembershipPackage[]> {
     if (USE_MOCK_API) {
+      const { mockListActivePackages } = await loadMembershipsMock();
       return unwrapApiResponse(await mockListActivePackages());
     }
     const { data } = await httpClient.get<ApiResponse<MembershipPackage[]>>(
@@ -43,6 +37,7 @@ export const membershipsApi = {
   /** GET /api/v1/membership-packages/manage — toàn bộ gói chưa xóa mềm (MANAGER) */
   async listPackagesForManager(): Promise<MembershipPackage[]> {
     if (USE_MOCK_API) {
+      const { mockListPackagesForManager } = await loadMembershipsMock();
       return unwrapApiResponse(await mockListPackagesForManager());
     }
     const { data } = await httpClient.get<ApiResponse<MembershipPackage[]>>(
@@ -54,6 +49,7 @@ export const membershipsApi = {
   /** POST /api/v1/membership-packages — tạo gói mới (MANAGER) */
   async createPackage(payload: MembershipPackagePayload): Promise<MembershipPackage> {
     if (USE_MOCK_API) {
+      const { mockCreatePackage } = await loadMembershipsMock();
       return unwrapApiResponse(await mockCreatePackage(payload));
     }
     const { data } = await httpClient.post<ApiResponse<MembershipPackage>>(
@@ -66,6 +62,7 @@ export const membershipsApi = {
   /** PUT /api/v1/membership-packages/{id} — cập nhật gói (MANAGER) */
   async updatePackage(id: number, payload: MembershipPackagePayload): Promise<MembershipPackage> {
     if (USE_MOCK_API) {
+      const { mockUpdatePackage } = await loadMembershipsMock();
       return unwrapApiResponse(await mockUpdatePackage(id, payload));
     }
     const { data } = await httpClient.put<ApiResponse<MembershipPackage>>(
@@ -78,6 +75,7 @@ export const membershipsApi = {
   /** DELETE /api/v1/membership-packages/{id} — xóa mềm gói (MANAGER) */
   async deletePackage(id: number): Promise<void> {
     if (USE_MOCK_API) {
+      const { mockDeletePackage } = await loadMembershipsMock();
       await mockDeletePackage(id);
       return;
     }
@@ -87,6 +85,7 @@ export const membershipsApi = {
   /** GET /api/v1/subscriptions/me — danh sách gói của học viên đang đăng nhập (MEMBER) */
   async listMySubscriptions(memberId: number): Promise<MemberSubscription[]> {
     if (USE_MOCK_API) {
+      const { mockListSubscriptionsForMember } = await loadMembershipsMock();
       return unwrapApiResponse(await mockListSubscriptionsForMember(memberId));
     }
     const { data } = await httpClient.get<ApiResponse<MemberSubscription[]>>(
@@ -101,6 +100,7 @@ export const membershipsApi = {
     payload: CreateSubscriptionPayload,
   ): Promise<MemberSubscription> {
     if (USE_MOCK_API) {
+      const { mockCreateSubscription } = await loadMembershipsMock();
       return unwrapApiResponse(await mockCreateSubscription(memberId, payload));
     }
     const { data } = await httpClient.post<ApiResponse<MemberSubscription>>(
@@ -116,6 +116,7 @@ export const membershipsApi = {
     subscriptionId: number,
   ): Promise<MemberSubscription> {
     if (USE_MOCK_API) {
+      const { mockRenewSubscription } = await loadMembershipsMock();
       return unwrapApiResponse(await mockRenewSubscription(memberId, subscriptionId));
     }
     const { data } = await httpClient.post<ApiResponse<MemberSubscription>>(
@@ -127,6 +128,7 @@ export const membershipsApi = {
   /** GET /api/v1/subscriptions/members/{memberId} — xem gói của 1 học viên (MANAGER/RECEPTIONIST) */
   async listMemberSubscriptions(memberId: number): Promise<MemberSubscription[]> {
     if (USE_MOCK_API) {
+      const { mockListSubscriptionsForMember } = await loadMembershipsMock();
       return unwrapApiResponse(await mockListSubscriptionsForMember(memberId));
     }
     const { data } = await httpClient.get<ApiResponse<MemberSubscription[]>>(
@@ -141,6 +143,7 @@ export const membershipsApi = {
     payload: CreateSubscriptionPayload,
   ): Promise<MemberSubscription> {
     if (USE_MOCK_API) {
+      const { mockCreateSubscription } = await loadMembershipsMock();
       return unwrapApiResponse(await mockCreateSubscription(memberId, payload));
     }
     const { data } = await httpClient.post<ApiResponse<MemberSubscription>>(
@@ -156,6 +159,7 @@ export const membershipsApi = {
     subscriptionId: number,
   ): Promise<MemberSubscription> {
     if (USE_MOCK_API) {
+      const { mockRenewSubscription } = await loadMembershipsMock();
       return unwrapApiResponse(await mockRenewSubscription(memberId, subscriptionId));
     }
     const { data } = await httpClient.post<ApiResponse<MemberSubscription>>(
@@ -167,6 +171,7 @@ export const membershipsApi = {
   /** GET /api/v1/users?role=MEMBER&status=ACTIVE — tìm học viên cho quầy lễ tân / quản lý */
   async searchMembers(keyword: string): Promise<MemberLookupOption[]> {
     if (USE_MOCK_API) {
+      const { mockSearchMembers } = await loadMembershipsMock();
       return unwrapApiResponse(await mockSearchMembers(keyword));
     }
     const { data } = await httpClient.get<ApiResponse<PaginatedData<UserSummaryDto>>>(

@@ -147,6 +147,34 @@ describe('ClassesPage', () => {
     });
   });
 
+  it('prevents MANAGER from reducing room capacity below booked count of upcoming sessions', async () => {
+    renderClassesPage(MANAGER_VIEWER);
+
+    fireEvent.click(screen.getByRole('tab', { name: /Phòng tập & Sân/i }));
+    expect(await screen.findByText('Studio A — Tầng 2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa phòng tập Studio A — Tầng 2/i }));
+    const dialog = await screen.findByRole('dialog');
+    // Studio A có buổi #9101 với 6 học viên đã đặt
+    expect(await within(dialog).findByRole('note')).toHaveTextContent(/6 học viên đã đặt chỗ/i);
+
+    fireEvent.change(within(dialog).getByLabelText(/Sức chứa tối đa/i), {
+      target: { value: '4' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu thay đổi/i }));
+
+    expect(
+      await within(dialog).findByText(/Sức chứa phòng không được thấp hơn 6/i),
+    ).toBeInTheDocument();
+
+    fireEvent.change(within(dialog).getByLabelText(/Sức chứa tối đa/i), {
+      target: { value: '20' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu thay đổi/i }));
+
+    expect(await screen.findByText(/Đã cập nhật phòng tập "Studio A — Tầng 2"/i)).toBeInTheDocument();
+  });
+
   it('renders a read-only active catalog for MEMBER with no CRUD actions', async () => {
     renderClassesPage(MEMBER_VIEWER);
 

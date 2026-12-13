@@ -127,7 +127,7 @@ export function SessionAttendance({ session, todayKey }: SessionAttendanceProps)
                 key={student.memberId}
                 className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line py-2.5 first:border-0"
               >
-                {/* FR-27: thông tin liên hệ. Mục tiêu và trình độ BE chưa trả trong danh sách này. */}
+                {/* FR-27: thông tin liên hệ và mục tiêu tập luyện học viên từ SessionStudentResponse. */}
                 <div className="min-w-0">
                   <p className="font-semibold break-words">{student.memberName}</p>
                   <p className="text-sm break-words text-muted tabular-nums">
@@ -135,6 +135,11 @@ export function SessionAttendance({ session, todayKey }: SessionAttendanceProps)
                     {student.memberPhone && ` · ${student.memberPhone}`}
                     {student.memberEmail && ` · ${student.memberEmail}`}
                   </p>
+                  {student.fitnessGoal && (
+                    <p className="mt-0.5 text-sm break-words text-content/85">
+                      Mục tiêu: {student.fitnessGoal}
+                    </p>
+                  )}
                 </div>
                 {student.attendanceStatus ? (
                   <ResultBadge student={student} />

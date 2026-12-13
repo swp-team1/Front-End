@@ -23,6 +23,7 @@ export const CLASSES_QUERY_KEYS = {
   sportClassDetail: (id: number) => [...SPORT_CLASSES_QUERY_ROOT, 'detail', id] as const,
   futureSessions: (sportClassId: number) =>
     [...SPORT_CLASSES_QUERY_ROOT, 'future-sessions', sportClassId] as const,
+  roomFutureSessions: (roomId: number) => [...ROOMS_QUERY_ROOT, 'future-sessions', roomId] as const,
 };
 
 /**

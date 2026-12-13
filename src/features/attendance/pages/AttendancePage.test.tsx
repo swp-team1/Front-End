@@ -67,8 +67,9 @@ describe('AttendancePage', () => {
     expect(await screen.findByRole('button', { name: /Functional Strength/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Yoga phục hồi/ })).not.toBeInTheDocument();
     expect(await screen.findByText('Nguyễn Thảo Linh')).toBeInTheDocument();
-    // FR-27 phần BE có: số điện thoại hiện cùng tên.
+    // FR-27: số điện thoại và mục tiêu tập luyện hiện cùng tên học viên.
     expect(screen.getByText(/0901000101/)).toBeInTheDocument();
+    expect(screen.getByText(/Mục tiêu: Cải thiện độ dẻo dai cột sống/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Ghi Nguyễn Thảo Linh vắng' }));
     // Chưa gọi API cho tới khi xác nhận; "Thôi" quay lại hai nút.

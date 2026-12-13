@@ -1,5 +1,29 @@
-import { SubscriptionStatus } from '@/shared/constants/enums';
+import { PackageType, SubscriptionStatus } from '@/shared/constants/enums';
+import { isPtPackage } from '@/shared/utils/packageType';
 import type { MemberSubscription } from '@/features/memberships/types';
+
+export const PT_SESSION_DURATION_OPTIONS = [30, 45, 60, 90] as const;
+export const DEFAULT_PT_SESSION_DURATION_MINUTES = 60;
+
+export const PACKAGE_TYPE_LABELS: Record<PackageType, string> = {
+  [PackageType.GROUP_CLASS]: 'Lớp nhóm',
+  [PackageType.PERSONAL_TRAINING]: 'PT 1-1',
+};
+
+export function resolvePackageType(packageType?: PackageType | null): PackageType {
+  return isPtPackage(packageType) ? PackageType.PERSONAL_TRAINING : PackageType.GROUP_CLASS;
+}
+
+export function formatPackageTypeSummary(
+  packageType?: PackageType | null,
+  sessionDurationMinutes?: number | null,
+): string {
+  if (isPtPackage(packageType)) {
+    const minutes = sessionDurationMinutes ?? DEFAULT_PT_SESSION_DURATION_MINUTES;
+    return `PT 1-1 · ${minutes} phút/buổi`;
+  }
+  return 'Lớp nhóm';
+}
 
 export const SUBSCRIPTION_STATUS_CONFIG: Record<
   SubscriptionStatus,

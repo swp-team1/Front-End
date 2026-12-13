@@ -11,12 +11,7 @@ import {
   UserRole,
 } from '@/shared/constants/enums';
 import { toDateKeyVN } from '@/shared/utils/format';
-import {
-  CANCEL_BOOKING_LOCKED,
-  CREATE_BOOKING_LOCKED,
-  mondayOf,
-  shiftDay,
-} from '@/features/booking/bookingRules';
+import { mondayOf, shiftDay } from '@/features/booking/bookingRules';
 import { mockBookingsForMember, mockBookingWeek, resetBookingMock } from '@/mocks/bookingMock';
 
 const { get, post, mode } = vi.hoisted(() => ({
@@ -118,23 +113,57 @@ afterEach(() => {
 });
 
 it.each([UserRole.MEMBER, UserRole.RECEPTIONIST])(
-  'khóa đặt và hủy chỗ thật ở vai trò %s',
+  'cho phép đặt và hủy chỗ thật ở vai trò %s sau khi BE hoàn thiện BR25/BR26',
   async (role) => {
+    const cancelled = {
+      ...booked,
+      status: BookingStatus.CANCELLED,
+      creditStatus: BookingCreditStatus.REFUNDED,
+      cancellationReason: 'Bận việc',
+    };
+    post
+      .mockResolvedValueOnce({ data: { data: booked } })
+      .mockResolvedValueOnce({ data: { data: cancelled } });
+
+    // Ban đầu chưa có booking để test luồng đặt mới, rồi hiện booking sau khi tạo xong
+    let activeBookings: (typeof booked)[] = [];
+    get.mockImplementation(async (url: string) => {
+      const data = url.endsWith('/weekly')
+        ? [session]
+        : url.includes('/class-sessions/')
+          ? session
+          : url.includes('/subscriptions')
+            ? subscriptions
+            : url.endsWith('/users')
+              ? { items: [member] }
+              : activeBookings;
+      return { data: { data } };
+    });
+
     renderPage(role);
     if (role === UserRole.RECEPTIONIST) {
       await userEvent.click(screen.getByRole('button', { name: 'Tìm hội viên' }));
       await userEvent.click(await screen.findByRole('button', { name: /Hội viên A/ }));
     }
     expect(await screen.findByText('Gói 12 buổi')).toBeInTheDocument();
-    expect(screen.getByText(CREATE_BOOKING_LOCKED)).toBeInTheDocument();
     const submit = screen.getByRole('button', { name: 'Xác nhận đặt chỗ' });
-    expect(submit).toBeDisabled();
+    await waitFor(() => expect(submit).toBeEnabled());
+
+    activeBookings = [booked];
     await userEvent.click(submit);
-    expect(await screen.findByText(CANCEL_BOOKING_LOCKED)).toBeInTheDocument();
-    const cancel = screen.getByRole('button', { name: /Hủy chỗ Yoga sáng/ });
-    expect(cancel).toBeDisabled();
+    expect(await screen.findByText(/Gói tập trừ 1 buổi/)).toBeInTheDocument();
+
+    const cancel = await screen.findByRole('button', { name: /Hủy chỗ Yoga sáng/ });
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { hidden: true });
+    dialog.showModal ??= () => dialog.setAttribute('open', '');
+    dialog.close ??= () => dialog.removeAttribute('open');
     await userEvent.click(cancel);
-    expect(post).not.toHaveBeenCalled();
+    const confirmation = within(screen.getByRole('dialog', { name: 'Xác nhận hủy chỗ' }));
+    await userEvent.type(confirmation.getByRole('textbox', { name: /Lý do hủy/ }), 'Bận việc');
+    await userEvent.click(confirmation.getByRole('button', { name: 'Xác nhận hủy' }));
+
+    expect(await screen.findByText('Đã hủy chỗ và hoàn 1 buổi tập.')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(2);
   },
 );
 

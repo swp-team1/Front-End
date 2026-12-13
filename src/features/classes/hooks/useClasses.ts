@@ -134,6 +134,16 @@ export function useFutureScheduledSessions(sportClassId: number | null) {
   });
 }
 
+export function useFutureScheduledSessionsByRoom(roomId: number | null) {
+  return useQuery({
+    queryKey: CLASSES_QUERY_KEYS.roomFutureSessions(roomId ?? -1),
+    queryFn: () => classesApi.listFutureScheduledSessionsByRoom(roomId!),
+    enabled: roomId !== null,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 export function useCreateSportClass() {
   const queryClient = useQueryClient();
   return useMutation({

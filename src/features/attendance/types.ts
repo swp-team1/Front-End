@@ -50,6 +50,7 @@ export interface SessionStudent {
   memberName: string;
   memberEmail: string | null;
   memberPhone: string | null;
+  fitnessGoal?: string | null;
   bookingStatus: BookingStatus;
   bookedAt: string;
   attendanceStatus: AttendanceStatus | null;

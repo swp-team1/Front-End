@@ -116,6 +116,9 @@ it('handoff chỉ giữ ID và từ chối gói không thuộc danh sách của 
   expect(
     readCounterHandoff({ from: 'memberships', memberId: 4, subscription: { id: '31' } }),
   ).toBeNull();
+  expect(readCounterHandoff(null, '?collectMemberId=4&collectSubscriptionId=31')).toEqual(handoff);
+  expect(readCounterHandoff(null, '?collectMemberId=0&collectSubscriptionId=31')).toBeNull();
+  expect(readCounterHandoff(null, '?collectMemberId=4&collectSubscriptionId=abc')).toBeNull();
   vi.spyOn(paymentsApi, 'listCounterSubscriptions').mockResolvedValue([
     { ...awaitingPayment, id: 32 },
   ]);

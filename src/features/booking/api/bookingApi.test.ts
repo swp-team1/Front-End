@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { BookingCreditStatus, BookingStatus, UserRole } from '@/shared/constants/enums';
-import { CANCEL_BOOKING_LOCKED, CREATE_BOOKING_LOCKED } from '@/features/booking/bookingRules';
 import type { BookingRecord } from '@/features/booking/types';
 
 const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -73,17 +72,36 @@ it('chặn hủy quá hạn 12 giờ (cả Lễ tân) và hủy chéo hội viê
   expect(post).not.toHaveBeenCalled();
 });
 
-it.each([memberViewer, staff])(
-  'khóa đặt và hủy chỗ trên API thật ở vai trò $role',
-  async (viewer) => {
-    await expect(bookingApi.create(viewer, member, input)).rejects.toMatchObject({
-      code: 503,
-      message: CREATE_BOOKING_LOCKED,
-    });
-    await expect(bookingApi.cancel(viewer, 4, booking, 'Bận')).rejects.toMatchObject({
-      code: 503,
-      message: CANCEL_BOOKING_LOCKED,
-    });
-    expect(post).not.toHaveBeenCalled();
+it.each([
+  {
+    viewer: memberViewer,
+    createPath: '/api/v1/bookings',
+    createBody: input,
+    cancelPath: '/api/v1/bookings/5/cancel',
+  },
+  {
+    viewer: staff,
+    createPath: '/api/v1/bookings/staff',
+    createBody: { ...input, memberId: 4 },
+    cancelPath: '/api/v1/bookings/5/staff-cancel',
+  },
+])(
+  'gửi POST đặt và hủy chỗ thật đúng endpoint ở vai trò $viewer.role',
+  async ({ viewer, createPath, createBody, cancelPath }) => {
+    const cancelled: BookingRecord = {
+      ...booking,
+      status: BookingStatus.CANCELLED,
+      creditStatus: BookingCreditStatus.REFUNDED,
+      cancellationReason: 'Bận',
+    };
+    post
+      .mockResolvedValueOnce({ data: { data: booking } })
+      .mockResolvedValueOnce({ data: { data: cancelled } });
+
+    await expect(bookingApi.create(viewer, member, input)).resolves.toEqual(booking);
+    await expect(bookingApi.cancel(viewer, 4, booking, 'Bận')).resolves.toEqual(cancelled);
+
+    expect(post).toHaveBeenNthCalledWith(1, createPath, createBody);
+    expect(post).toHaveBeenNthCalledWith(2, cancelPath, { cancellationReason: 'Bận' });
   },
 );

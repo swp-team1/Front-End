@@ -61,6 +61,10 @@ export function paymentResultPath(
   return `${route}?paymentId=${paymentId}`;
 }
 
+export function paymentCounterCollectPath(memberId: number, subscriptionId: number): string {
+  return `${ROUTES.PAYMENTS}?collectMemberId=${memberId}&collectSubscriptionId=${subscriptionId}`;
+}
+
 export function bookingSessionPath(weekStart: string, sessionId: number): string {
   const params = new URLSearchParams({
     week: weekStart,
