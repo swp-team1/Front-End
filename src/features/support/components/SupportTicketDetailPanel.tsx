@@ -57,8 +57,7 @@ function parseMemberLookup(value: string): { memberName: string; memberCode: str
   return { memberName: trimmed, memberCode: '' };
 }
 
-const inputBaseClass =
-  'w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500';
+const inputBaseClass = 'field w-full';
 
 export function SupportTicketDetailPanel({
   mode,
@@ -159,14 +158,14 @@ export function SupportTicketDetailPanel({
   return (
     <aside
       aria-label="Chi tiết yêu cầu hỗ trợ"
-      className="self-start rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+      className="self-start rounded-lg border border-line bg-surface p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-bold text-content">
             {isCreateMode ? 'Tạo yêu cầu hỗ trợ mới' : `Phiếu ${ticket.ticketCode}`}
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-muted">
             {isCreateMode
               ? 'Ghi nhận yêu cầu hỗ trợ của thành viên tại quầy lễ tân.'
               : isClosed
@@ -176,7 +175,7 @@ export function SupportTicketDetailPanel({
         </div>
         <span
           className={cn(
-            'shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold',
+            'shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold',
             statusMeta.badgeClass,
           )}
         >
@@ -188,12 +187,12 @@ export function SupportTicketDetailPanel({
         <div>
           <label
             htmlFor="support-member-lookup"
-            className="mb-1.5 block text-xs font-semibold text-slate-700"
+            className="mb-1.5 block text-xs font-semibold text-content"
           >
             Tra cứu thành viên
           </label>
           <div className="relative">
-            <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               id="support-member-lookup"
               type="text"
@@ -219,7 +218,7 @@ export function SupportTicketDetailPanel({
           <div>
             <label
               htmlFor="support-category"
-              className="mb-1.5 block text-xs font-semibold text-slate-700"
+              className="mb-1.5 block text-xs font-semibold text-content"
             >
               Phân loại sự cố
             </label>
@@ -241,7 +240,7 @@ export function SupportTicketDetailPanel({
           <div>
             <label
               htmlFor="support-assigned-staff"
-              className="mb-1.5 block text-xs font-semibold text-slate-700"
+              className="mb-1.5 block text-xs font-semibold text-content"
             >
               Nhân viên phụ trách
             </label>
@@ -263,9 +262,7 @@ export function SupportTicketDetailPanel({
 
         {isCreateMode && (
           <div>
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">
-              Mức độ ưu tiên
-            </span>
+            <span className="mb-1.5 block text-xs font-semibold text-content">Mức độ ưu tiên</span>
             <div className="grid grid-cols-3 gap-2">
               {(['HIGH', 'MEDIUM', 'LOW'] as const).map((level) => {
                 const active = priority === level;
@@ -275,10 +272,10 @@ export function SupportTicketDetailPanel({
                     type="button"
                     onClick={() => setPriority(level)}
                     className={cn(
-                      'rounded-xl border px-3 py-2 text-xs font-medium transition',
+                      'rounded-md border px-3 py-2 text-xs font-medium transition',
                       active
-                        ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-700'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+                        ? 'border-content bg-raised font-semibold text-content'
+                        : 'border-line bg-surface text-muted hover:bg-raised',
                     )}
                   >
                     {SUPPORT_PRIORITY_CONFIG[level].label}
@@ -292,7 +289,7 @@ export function SupportTicketDetailPanel({
         <div>
           <label
             htmlFor="support-description"
-            className="mb-1.5 block text-xs font-semibold text-slate-700"
+            className="mb-1.5 block text-xs font-semibold text-content"
           >
             Mô tả chi tiết
           </label>
@@ -312,16 +309,14 @@ export function SupportTicketDetailPanel({
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <label
                 htmlFor="support-resolution-note"
-                className="block text-xs font-semibold text-slate-700"
+                className="block text-xs font-semibold text-content"
               >
                 Kết quả xử lý
               </label>
               <span
                 className={cn(
-                  'text-[11px]',
-                  requiresResolutionNote(status)
-                    ? 'font-semibold text-emerald-700'
-                    : 'text-slate-400',
+                  'text-xs',
+                  requiresResolutionNote(status) ? 'font-semibold text-brand-ink' : 'text-muted',
                 )}
               >
                 Bắt buộc khi chuyển Đã giải quyết
@@ -343,7 +338,7 @@ export function SupportTicketDetailPanel({
         )}
 
         <div>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-700">Trạng thái</span>
+          <span className="mb-1.5 block text-xs font-semibold text-content">Trạng thái</span>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="Trạng thái phiếu hỗ trợ">
             {EDITABLE_SUPPORT_STATUSES.map((itemStatus) => {
               const active = status === itemStatus;
@@ -368,12 +363,12 @@ export function SupportTicketDetailPanel({
                     setErrorMessage(null);
                   }}
                   className={cn(
-                    'rounded-xl border px-2.5 py-2 text-xs font-medium transition',
+                    'rounded-md border px-2.5 py-2 text-xs font-medium transition',
                     active
-                      ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-700'
+                      ? 'border-content bg-raised font-semibold text-content'
                       : allowed
-                        ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        : 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 opacity-60',
+                        ? 'border-line bg-surface text-muted hover:bg-raised'
+                        : 'cursor-not-allowed border-line bg-raised text-muted opacity-60',
                   )}
                 >
                   {SUPPORT_STATUS_CONFIG[itemStatus].label}
@@ -381,7 +376,7 @@ export function SupportTicketDetailPanel({
               );
             })}
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500">
+          <p className="mt-1.5 text-xs text-muted">
             {isCreateMode
               ? 'Phiếu mới luôn khởi tạo ở trạng thái Mới (BR30).'
               : isClosed
@@ -393,7 +388,7 @@ export function SupportTicketDetailPanel({
         {displayedError && (
           <p
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600"
+            className="rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
           >
             {displayedError}
           </p>
@@ -402,7 +397,7 @@ export function SupportTicketDetailPanel({
         {feedbackMessage && !displayedError && (
           <p
             role="status"
-            className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+            className="flex items-center gap-1.5 rounded-md border border-ok/40 bg-ok-soft px-3 py-2 text-xs font-medium text-ok"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{feedbackMessage}</span>
@@ -411,18 +406,14 @@ export function SupportTicketDetailPanel({
 
         <div className="flex items-center gap-2 pt-1">
           {isCreateMode && ticket && (
-            <button
-              type="button"
-              onClick={onCancelCreate}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-            >
+            <button type="button" onClick={onCancelCreate} className="btn btn-secondary">
               Hủy
             </button>
           )}
           <button
             type="submit"
             disabled={isSubmitting || isClosed}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn btn-primary flex-1"
           >
             {isCreateMode ? (
               <>

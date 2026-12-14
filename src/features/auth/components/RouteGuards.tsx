@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
+import { Button } from '@/shared/components/Button';
 import { useAuthStore } from '@/features/auth/store/authStore';
 
 function SessionVerification({ failed }: { failed: boolean }) {
@@ -9,25 +10,15 @@ function SessionVerification({ failed }: { failed: boolean }) {
   const logout = useAuthStore((state) => state.logout);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center text-sm text-slate-600">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center text-muted">
       {failed ? (
         <>
           <p role="alert">Chưa xác minh được phiên đăng nhập. Vui lòng thử lại.</p>
           <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => void retry()}
-              className="rounded-lg bg-emerald-600 px-3 py-2 text-white"
-            >
-              Thử lại
-            </button>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="rounded-lg border border-slate-300 px-3 py-2"
-            >
+            <Button onClick={() => void retry()}>Thử lại</Button>
+            <Button variant="secondary" onClick={() => void logout()}>
               Đăng xuất
-            </button>
+            </Button>
           </div>
         </>
       ) : (

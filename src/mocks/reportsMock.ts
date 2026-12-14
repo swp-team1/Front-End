@@ -3,6 +3,7 @@
 import type { ApiResponse } from '@/shared/types/api';
 import type {
   ClassEnrollmentItem,
+  CustomReportDateRange,
   ManagerAnalyticsReport,
   ReportPeriod,
 } from '@/features/reports/types';
@@ -46,7 +47,7 @@ const CLASS_ENROLLMENTS_TODAY: ClassEnrollmentItem[] = [
   },
 ];
 
-const MOCK_REPORTS_BY_PERIOD: Record<ReportPeriod, ManagerAnalyticsReport> = {
+const MOCK_REPORTS_BY_PERIOD: Record<Exclude<ReportPeriod, 'custom'>, ManagerAnalyticsReport> = {
   this_month: {
     period: 'this_month',
     periodLabel: 'Tháng này',
@@ -84,9 +85,9 @@ const MOCK_REPORTS_BY_PERIOD: Record<ReportPeriod, ManagerAnalyticsReport> = {
     },
     revenueComparisonText: 'Doanh thu +8,4% so với tháng trước',
     membershipDistribution: [
-      { id: 'basic', name: 'Cơ bản (Basic)', membersCount: 624, percentage: 50, color: '#059669' },
-      { id: 'pro', name: 'Nâng cao (Pro)', membersCount: 436, percentage: 35, color: '#2563eb' },
-      { id: 'vip', name: 'VIP', membersCount: 188, percentage: 15, color: '#8b5cf6' },
+      { id: 'basic', name: 'Cơ bản (Basic)', membersCount: 624, percentage: 50 },
+      { id: 'pro', name: 'Nâng cao (Pro)', membersCount: 436, percentage: 35 },
+      { id: 'vip', name: 'VIP', membersCount: 188, percentage: 15 },
     ],
     totalMembersInDistribution: 1248,
     classEnrollments: CLASS_ENROLLMENTS_TODAY,
@@ -129,9 +130,9 @@ const MOCK_REPORTS_BY_PERIOD: Record<ReportPeriod, ManagerAnalyticsReport> = {
     },
     revenueComparisonText: 'Doanh thu +14,2% so với quý trước',
     membershipDistribution: [
-      { id: 'basic', name: 'Cơ bản (Basic)', membersCount: 600, percentage: 48, color: '#059669' },
-      { id: 'pro', name: 'Nâng cao (Pro)', membersCount: 449, percentage: 36, color: '#2563eb' },
-      { id: 'vip', name: 'VIP', membersCount: 199, percentage: 16, color: '#8b5cf6' },
+      { id: 'basic', name: 'Cơ bản (Basic)', membersCount: 600, percentage: 48 },
+      { id: 'pro', name: 'Nâng cao (Pro)', membersCount: 449, percentage: 36 },
+      { id: 'vip', name: 'VIP', membersCount: 199, percentage: 16 },
     ],
     totalMembersInDistribution: 1248,
     classEnrollments: CLASS_ENROLLMENTS_TODAY,
@@ -174,9 +175,9 @@ const MOCK_REPORTS_BY_PERIOD: Record<ReportPeriod, ManagerAnalyticsReport> = {
     },
     revenueComparisonText: 'Doanh thu +21,8% so với năm trước',
     membershipDistribution: [
-      { id: 'basic', name: 'Cơ bản (Basic)', membersCount: 649, percentage: 52, color: '#059669' },
-      { id: 'pro', name: 'Nâng cao (Pro)', membersCount: 412, percentage: 33, color: '#2563eb' },
-      { id: 'vip', name: 'VIP', membersCount: 187, percentage: 15, color: '#8b5cf6' },
+      { id: 'basic', name: 'Cơ bản (Basic)', membersCount: 649, percentage: 52 },
+      { id: 'pro', name: 'Nâng cao (Pro)', membersCount: 412, percentage: 33 },
+      { id: 'vip', name: 'VIP', membersCount: 187, percentage: 15 },
     ],
     totalMembersInDistribution: 1248,
     classEnrollments: CLASS_ENROLLMENTS_TODAY,
@@ -186,7 +187,25 @@ const MOCK_REPORTS_BY_PERIOD: Record<ReportPeriod, ManagerAnalyticsReport> = {
 
 export async function mockFetchManagerAnalyticsReport(
   period: ReportPeriod,
+  customRange?: CustomReportDateRange,
 ): Promise<ApiResponse<ManagerAnalyticsReport>> {
+  if (period === 'custom') {
+    const base = MOCK_REPORTS_BY_PERIOD.this_month;
+    const label =
+      customRange?.startDate && customRange?.endDate
+        ? `${customRange.startDate.split('-').reverse().join('/')} – ${customRange.endDate.split('-').reverse().join('/')}`
+        : base.dateRangeLabel;
+    return {
+      code: 200,
+      message: 'Success',
+      data: {
+        ...base,
+        period: 'custom',
+        periodLabel: 'Khoảng tùy chọn',
+        dateRangeLabel: label,
+      },
+    };
+  }
   return {
     code: 200,
     message: 'Success',

@@ -48,12 +48,15 @@ function isStillPending(payment: PaymentItem | undefined): boolean {
   return payment !== undefined && getPaymentDisplayState(payment) === PaymentStatus.PENDING;
 }
 
+// staleTime 0 ở các query bên dưới: webhook PayOS và quầy lễ tân đổi trạng thái từ bên ngoài, nên mở
+// lại màn hình là phải đọc lại, không dùng bản lưu 60 giây mặc định của App.
 // Lỗi "chưa hỗ trợ" / 403 / 404 không tự hết khi thử lại nên không retry
 const noRetry = { retry: false } as const;
 
 export function useStaffPayments(viewerId: number, filters: StaffPaymentFilters, page: number) {
   return useQuery({
     queryKey: PAYMENT_QUERY_KEYS.staffList(viewerId, filters, page),
+    staleTime: 0,
     queryFn: ({ signal }) => paymentsApi.listStaffPayments(filters, page, signal),
     ...noRetry,
   });
@@ -116,6 +119,7 @@ export function usePaymentCheckoutBySubscription(
 export function useMyRealPayments(memberId: number) {
   return useQuery({
     queryKey: PAYMENT_QUERY_KEYS.realMine(memberId),
+    staleTime: 0,
     queryFn: () => paymentsApi.listMyRealPayments(),
     ...noRetry,
   });
@@ -146,6 +150,7 @@ export function useRealPaymentDetail(
 export function useMySubscriptions(memberId: number) {
   return useQuery({
     queryKey: PAYMENT_QUERY_KEYS.realSubscriptions(memberId),
+    staleTime: 0,
     queryFn: () => paymentsApi.listMySubscriptions(),
     ...noRetry,
   });
@@ -154,6 +159,7 @@ export function useMySubscriptions(memberId: number) {
 export function useMyInvoices(memberId: number) {
   return useQuery({
     queryKey: PAYMENT_QUERY_KEYS.realInvoices(memberId),
+    staleTime: 0,
     queryFn: () => paymentsApi.listMyInvoices(),
     ...noRetry,
   });
@@ -194,7 +200,12 @@ export function useCancelPayment() {
   return useMutation({
     mutationFn: (params: { paymentId: number; memberId: number }) =>
       paymentsApi.cancel(params.paymentId, params.memberId),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+        queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_QUERY_KEYS.all }),
+      ]);
+    },
   });
 }
 
@@ -203,6 +214,11 @@ export function useSimulatePayment() {
   return useMutation({
     mutationFn: (params: { paymentId: number; memberId: number; outcome: 'PAID' | 'EXPIRED' }) =>
       paymentsApi.simulate(params.paymentId, params.memberId, params.outcome),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all }),
+        queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_QUERY_KEYS.all }),
+      ]);
+    },
   });
 }

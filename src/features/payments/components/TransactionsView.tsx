@@ -1,8 +1,9 @@
-import { type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet, Printer } from 'lucide-react';
 import { PaymentStatus, type PaymentMethod } from '@/shared/constants/enums';
 import { formatCurrencyVND, formatDateTimeVN, toDateKeyVN } from '@/shared/utils/format';
 import { cn } from '@/shared/utils/cn';
+import { PageHeader } from '@/shared/components/PageHeader';
 import { usePaymentsList } from '@/features/payments/hooks/usePayments';
 import {
   FILTERABLE_PAYMENT_STATES,
@@ -21,11 +22,10 @@ import {
 } from '@/features/payments/components/PaymentNotices';
 import type { PaymentItem } from '@/features/payments/types';
 
-const selectClass =
-  'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700';
+const selectClass = 'field';
 
 /** Màn "Thanh toán & Giao dịch" cho Manager và Lễ tân (theo bố cục Figma). */
-export function TransactionsView() {
+export function TransactionsView({ counterPanel }: { counterPanel?: ReactNode }) {
   const [date, setDate] = useState(() => toDateKeyVN()); // mặc định: hôm nay
   const [method, setMethod] = useState<PaymentMethod | ''>('');
   const [status, setStatus] = useState<PaymentDisplayState | ''>('');
@@ -57,17 +57,16 @@ export function TransactionsView() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Thanh toán & Giao dịch PayOS</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Theo dõi thanh toán tiền mặt tại quầy và thanh toán online qua PayOS.
-        </p>
-      </div>
+      <PageHeader
+        title="Thanh toán & Giao dịch PayOS"
+        description="Theo dõi thanh toán tiền mặt tại quầy và thanh toán online qua PayOS."
+      />
 
       <MockDataNotice />
+      {counterPanel}
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <label className="space-y-1 text-xs font-medium text-slate-600">
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface p-4">
+        <label className="space-y-1 text-xs font-medium text-muted">
           <span className="block">Ngày tạo</span>
           <input
             type="date"
@@ -76,7 +75,7 @@ export function TransactionsView() {
             className={selectClass}
           />
         </label>
-        <label className="space-y-1 text-xs font-medium text-slate-600">
+        <label className="space-y-1 text-xs font-medium text-muted">
           <span className="block">Trạng thái</span>
           <select
             value={status}
@@ -91,7 +90,7 @@ export function TransactionsView() {
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-xs font-medium text-slate-600">
+        <label className="space-y-1 text-xs font-medium text-muted">
           <span className="block">Phương thức</span>
           <select
             value={method}
@@ -110,7 +109,7 @@ export function TransactionsView() {
           type="button"
           disabled
           title="BE chưa có API xuất Excel"
-          className="ml-auto inline-flex cursor-not-allowed items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600"
+          className="btn btn-secondary ml-auto"
         >
           <FileSpreadsheet className="h-4 w-4" />
           Xuất Excel
@@ -123,7 +122,7 @@ export function TransactionsView() {
       ) : (
         <>
           <div className="space-y-2">
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-muted">
               Số liệu tổng hợp dưới đây được tính theo bộ lọc hiện tại.
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -136,14 +135,14 @@ export function TransactionsView() {
           <div
             className={cn('grid gap-4', selected && 'min-[1440px]:grid-cols-[minmax(0,1fr)_20rem]')}
           >
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <h2 className="font-semibold text-slate-900">Danh sách giao dịch</h2>
-                <span className="text-sm text-slate-600">{payments.length} giao dịch</span>
+            <section className="overflow-hidden rounded-lg border border-line bg-surface">
+              <div className="flex items-center justify-between border-b border-line px-4 py-3">
+                <h2 className="font-semibold text-content">Danh sách giao dịch</h2>
+                <span className="text-sm text-muted">{payments.length} giao dịch</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-600">
+                  <thead className="bg-raised text-xs text-muted">
                     <tr>
                       <th scope="col" className="whitespace-nowrap px-3 py-2 font-medium">
                         Mã
@@ -171,10 +170,10 @@ export function TransactionsView() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-line">
                     {paymentsQuery.isPending && (
                       <tr>
-                        <td colSpan={7} className="px-4 py-6 text-center text-slate-600">
+                        <td colSpan={7} className="px-4 py-6 text-center text-muted">
                           <span role="status" aria-live="polite">
                             Đang tải…
                           </span>
@@ -183,7 +182,7 @@ export function TransactionsView() {
                     )}
                     {!paymentsQuery.isPending && payments.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="px-4 py-6 text-center text-slate-600">
+                        <td colSpan={7} className="px-4 py-6 text-center text-muted">
                           Không có giao dịch phù hợp bộ lọc.
                         </td>
                       </tr>
@@ -192,8 +191,8 @@ export function TransactionsView() {
                       <tr
                         key={payment.id}
                         className={cn(
-                          'hover:bg-slate-50',
-                          selected?.id === payment.id && 'bg-emerald-50/60',
+                          'hover:bg-raised',
+                          selected?.id === payment.id && 'bg-brand/12',
                         )}
                       >
                         <td className="whitespace-nowrap px-3 py-3 font-medium tabular-nums">
@@ -202,23 +201,23 @@ export function TransactionsView() {
                             onClick={() => selectPayment(payment.id)}
                             aria-label={`Xem giao dịch #${payment.id}`}
                             aria-pressed={selected?.id === payment.id}
-                            className="rounded text-emerald-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                            className="rounded text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                           >
                             #{payment.id}
                           </button>
                         </td>
-                        <td className="px-3 py-3 text-slate-900">{payment.memberName}</td>
-                        <td className="px-3 py-3 text-slate-600">{payment.packageName}</td>
-                        <td className="whitespace-nowrap px-3 py-3 text-right text-slate-900 tabular-nums">
+                        <td className="px-3 py-3 text-content">{payment.memberName}</td>
+                        <td className="px-3 py-3 text-muted">{payment.packageName}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right text-content tabular-nums">
                           {formatCurrencyVND(payment.amount)}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-slate-700">
+                        <td className="whitespace-nowrap px-3 py-3 text-content">
                           {PAYMENT_METHOD_LABELS[payment.method]}
                         </td>
                         <td className="whitespace-nowrap px-3 py-3">
                           <PaymentStatusBadge payment={payment} />
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-slate-600 tabular-nums">
+                        <td className="whitespace-nowrap px-3 py-3 text-muted tabular-nums">
                           {formatDateTimeVN(payment.createdAt)}
                         </td>
                       </tr>
@@ -238,9 +237,9 @@ export function TransactionsView() {
 
 function SummaryCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-sm text-slate-600">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{value}</p>
+    <div className="rounded-lg border border-line bg-surface p-4">
+      <p className="text-sm text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-bold text-content tabular-nums">{value}</p>
     </div>
   );
 }
@@ -255,17 +254,15 @@ function TransactionDetail({
   return (
     <aside
       aria-label="Chi tiết giao dịch"
-      className="h-fit space-y-4 rounded-xl border border-slate-200 bg-white p-4"
+      className="h-fit space-y-4 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
-            Chi tiết giao dịch
-          </p>
+          <p className="text-xs font-semibold text-muted">Chi tiết giao dịch</p>
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className="mt-1 rounded text-lg font-semibold text-slate-900 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            className="mt-1 rounded text-lg font-semibold text-content tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             #{payment.id}
           </h2>
@@ -273,7 +270,7 @@ function TransactionDetail({
         <PaymentStatusBadge payment={payment} />
       </div>
 
-      <dl className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm tabular-nums">
+      <dl className="space-y-2 rounded-md bg-raised p-3 text-sm tabular-nums">
         <DetailRow label="Thành viên" value={`${payment.memberName} (#${payment.memberId})`} />
         <DetailRow label="Gói" value={payment.packageName} />
         <DetailRow label="Số tiền" value={formatCurrencyVND(payment.amount)} />
@@ -290,10 +287,8 @@ function TransactionDetail({
 
       {payment.orderCode && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
-            Thông tin PayOS
-          </h3>
-          <dl className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm tabular-nums">
+          <h3 className="text-xs font-semibold text-muted">Thông tin PayOS</h3>
+          <dl className="space-y-2 rounded-md border border-line p-3 text-sm tabular-nums">
             <DetailRow label="Mã đơn PayOS" value={payment.orderCode} />
             <DetailRow label="Mã giao dịch" value={payment.transactionReference ?? '—'} />
           </dl>
@@ -304,7 +299,7 @@ function TransactionDetail({
         <button
           type="button"
           disabled
-          className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-2.5 text-sm text-slate-600"
+          className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-md border border-line bg-raised py-2.5 text-sm text-muted"
         >
           <Printer className="h-4 w-4" />
           In / tải hóa đơn
@@ -318,8 +313,8 @@ function TransactionDetail({
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="shrink-0 text-slate-600">{label}</dt>
-      <dd className="text-right text-slate-900">{value}</dd>
+      <dt className="shrink-0 text-muted">{label}</dt>
+      <dd className="text-right text-content">{value}</dd>
     </div>
   );
 }

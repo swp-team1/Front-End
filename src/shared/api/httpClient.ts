@@ -1,6 +1,15 @@
 import axios, { CanceledError, type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { ApiClientError, type ApiResponse } from '@/shared/types/api';
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /**
+     * Các thông báo 403 cụ thể mà form có thể hiển thị để người dùng sửa dữ liệu nhập.
+     */
+    formForbiddenMessages?: readonly string[];
+  }
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 const apiOrigin = new URL(API_BASE_URL, window.location.origin).origin;
 const AUTH_PATH_PREFIX = '/api/v1/auth/';
@@ -107,7 +116,10 @@ httpClient.interceptors.response.use(
         onUnauthorized(session.id);
       } else if (status === 401) {
         onUnauthorized(session.id);
-      } else if (status === 403) {
+      } else if (
+        status === 403 &&
+        !original.formForbiddenMessages?.includes(payload?.message ?? '')
+      ) {
         onForbidden();
       }
     }

@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { UserRole } from '@/shared/constants/enums';
+import { PackageType, SubscriptionStatus, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { resetMembershipsMock } from '@/mocks/membershipsMock';
+import {
+  mockFetchCheckoutBySubscription,
+  mockSimulatePaid,
+  resetPaymentsMock,
+} from '@/mocks/paymentsMock';
 import { membershipsApi } from '@/features/memberships/api/membershipsApi';
 import { MembershipsPage } from '@/features/memberships/pages/MembershipsPage';
 
@@ -18,6 +23,7 @@ function LocationEcho() {
   return (
     <div data-testid="location-echo">
       <span data-testid="location-path">{location.pathname}</span>
+      <span data-testid="location-search">{location.search}</span>
       <span data-testid="location-state">{JSON.stringify(location.state)}</span>
     </div>
   );
@@ -44,6 +50,7 @@ function renderMemberships(viewer: { id: number; role: UserRole }) {
 describe('MembershipsPage', () => {
   beforeEach(() => {
     resetMembershipsMock();
+    resetPaymentsMock();
     vi.restoreAllMocks();
   });
 
@@ -100,6 +107,66 @@ describe('MembershipsPage', () => {
 
     expect(screen.getByText('Giá gói phải là số nguyên dương (VND)')).toBeInTheDocument();
     expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  it('Manager tạo gói PT 1-1 bắt buộc số buổi và thời lượng; sửa gói PT vẫn giữ đúng loại PERSONAL_TRAINING', async () => {
+    const user = userEvent.setup();
+    const updateSpy = vi.spyOn(membershipsApi, 'updatePackage');
+
+    renderMemberships({ id: 1, role: UserRole.MANAGER });
+
+    expect(await screen.findByText('Gói PT 1-1 Cơ bản (10 buổi)')).toBeInTheDocument();
+
+    // Tạo gói PT mới
+    await user.click(screen.getByRole('button', { name: /Tạo gói mới/i }));
+    const createDialog = screen.getByRole('dialog');
+    await user.selectOptions(
+      within(createDialog).getByLabelText(/Loại gói tập/i),
+      PackageType.PERSONAL_TRAINING,
+    );
+    await user.type(
+      within(createDialog).getByLabelText(/Tên gói thành viên/i),
+      'Gói PT 1-1 Tăng Tốc',
+    );
+    await user.type(within(createDialog).getByLabelText(/Giá gói \(VND\)/i), '2800000');
+    // Thiếu số buổi PT phải báo lỗi
+    await user.click(within(createDialog).getByRole('button', { name: 'Tạo gói tập' }));
+    expect(
+      await within(createDialog).findByText('Gói PT 1-1 bắt buộc nhập số buổi tập'),
+    ).toBeInTheDocument();
+
+    await user.type(within(createDialog).getByLabelText(/Số buổi PT/i), '8');
+    await user.selectOptions(within(createDialog).getByLabelText(/Thời lượng mỗi buổi PT/i), '45');
+    await user.click(within(createDialog).getByRole('button', { name: 'Tạo gói tập' }));
+
+    expect(await screen.findByText('Gói PT 1-1 Tăng Tốc')).toBeInTheDocument();
+    expect(screen.getByText('PT 1-1 · 45 phút/buổi')).toBeInTheDocument();
+
+    // Lọc riêng gói PT và sửa lại tên -> payload PUT phải giữ PERSONAL_TRAINING + 45 phút
+    await user.selectOptions(
+      screen.getByLabelText('Lọc loại gói tập'),
+      PackageType.PERSONAL_TRAINING,
+    );
+    expect(screen.queryByText('Gói Tháng Cơ bản (30 ngày)')).not.toBeInTheDocument();
+
+    const editButtons = screen.getAllByRole('button', { name: 'Sửa' });
+    await user.click(editButtons[1]); // Gói PT 1-1 Tăng Tốc
+    const nameInput = screen.getByLabelText(/Tên gói thành viên/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Gói PT 1-1 Tăng Tốc VIP');
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        expect.any(Number),
+        expect.objectContaining({
+          name: 'Gói PT 1-1 Tăng Tốc VIP',
+          packageType: PackageType.PERSONAL_TRAINING,
+          sessionDurationMinutes: 45,
+          sessionLimit: 8,
+        }),
+      );
+    });
   });
 
   it('Member đã có PENDING_PAYMENT (#501) → tái sử dụng ID chuyển thẳng sang checkout, không gọi POST tạo mới', async () => {
@@ -172,8 +239,83 @@ describe('MembershipsPage', () => {
     await user.click(screen.getByRole('button', { name: /Sang Thanh toán & Hóa đơn/i }));
 
     expect(await screen.findByTestId('location-path')).toHaveTextContent('/payments');
+    expect(screen.getByTestId('location-search')).toHaveTextContent(
+      '?collectMemberId=101&collectSubscriptionId=510',
+    );
     expect(screen.getByTestId('location-state')).toHaveTextContent('"memberId":101');
     expect(screen.getByTestId('location-state')).toHaveTextContent('"id":510');
+  });
+
+  it('Lễ tân đang tạo gói hộ Member A → khóa chuyển sang Member B và giữ đúng memberId khi bàn giao Payment', async () => {
+    const user = userEvent.setup();
+
+    let resolveCreate!: (
+      value: Awaited<ReturnType<typeof membershipsApi.createSubscriptionForMember>>,
+    ) => void;
+    const pendingPromise = new Promise<
+      Awaited<ReturnType<typeof membershipsApi.createSubscriptionForMember>>
+    >((resolve) => {
+      resolveCreate = resolve;
+    });
+    vi.spyOn(membershipsApi, 'createSubscriptionForMember').mockReturnValueOnce(pendingPromise);
+
+    renderMemberships({ id: 3, role: UserRole.RECEPTIONIST });
+
+    await user.click(await screen.findByRole('button', { name: /Nguyễn Thảo Linh/i }));
+    expect(await screen.findByText(/Danh sách gói của Nguyễn Thảo Linh/i)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/Chọn gói thành viên đang mở bán/i), '1');
+    await user.click(screen.getByRole('button', { name: /Đăng ký hộ học viên/i }));
+
+    // Trong lúc mutation đang chạy, nút chuyển sang Member B và ô tìm kiếm phải bị khóa
+    const memberBButton = screen.getByRole('button', { name: /Trần Minh Khang/i });
+    expect(memberBButton).toBeDisabled();
+    expect(screen.getByPlaceholderText('Tìm học viên...')).toBeDisabled();
+
+    resolveCreate({
+      id: 599,
+      membershipPackageId: 1,
+      membershipPackageName: 'Gói Tháng Cơ bản (30 ngày)',
+      status: SubscriptionStatus.PENDING_PAYMENT,
+      price: 650_000,
+      startDate: '2026-12-10',
+      endDate: '2027-01-08',
+      remainingSessions: 12,
+    });
+
+    expect(await screen.findByText(/Đã tạo gói .* \(#599\) chờ thanh toán/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Sang Thanh toán & Hóa đơn/i }));
+
+    expect(await screen.findByTestId('location-path')).toHaveTextContent('/payments');
+    expect(screen.getByTestId('location-search')).toHaveTextContent(
+      '?collectMemberId=101&collectSubscriptionId=599',
+    );
+    expect(screen.getByTestId('location-state')).toHaveTextContent('"memberId":101');
+  });
+
+  it('không cho tạo thêm gói PT khi đã có gói nhóm chờ thanh toán', async () => {
+    await expect(
+      membershipsApi.createMySubscription(4, { membershipPackageId: 6 }),
+    ).rejects.toMatchObject({ code: 409 });
+  });
+
+  it('Mock Payment thanh toán thành công → đồng bộ ngay trạng thái subscription sang SCHEDULED/ACTIVE', async () => {
+    // Trường hợp 1: Subscription #501 của Member #4 bắt đầu trong tương lai -> SCHEDULED
+    await mockSimulatePaid(9001, 4);
+    const member4Subs = await membershipsApi.listMySubscriptions(4);
+    const sub501 = member4Subs.find((s) => s.id === 501);
+    expect(sub501?.status).toBe(SubscriptionStatus.SCHEDULED);
+
+    // Trường hợp 2: Member #102 mua gói mới bắt đầu hôm nay -> checkout không cần snapshot -> PAID -> ACTIVE
+    const created = await membershipsApi.createMySubscription(102, { membershipPackageId: 1 });
+    expect(created.status).toBe(SubscriptionStatus.PENDING_PAYMENT);
+
+    const checkoutRes = await mockFetchCheckoutBySubscription(created.id, 102);
+    await mockSimulatePaid(checkoutRes.data.payment.id, 102);
+
+    const member102Subs = await membershipsApi.listMySubscriptions(102);
+    const updatedCreated = member102Subs.find((s) => s.id === created.id);
+    expect(updatedCreated?.status).toBe(SubscriptionStatus.ACTIVE);
   });
 
   it('Lễ tân chọn học viên đã có PENDING_PAYMENT (#504) → cảnh báo và khóa tạo gói trùng', async () => {

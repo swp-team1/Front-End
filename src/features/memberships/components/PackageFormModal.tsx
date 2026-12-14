@@ -2,14 +2,23 @@ import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X } from 'lucide-react';
+import { Modal } from '@/shared/components/Modal';
+import { PackageType } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
+import {
+  DEFAULT_PT_SESSION_DURATION_MINUTES,
+  PT_SESSION_DURATION_OPTIONS,
+  resolvePackageType,
+} from '@/features/memberships/constants';
 import { useCreatePackage, useUpdatePackage } from '@/features/memberships/hooks/useMemberships';
 import type { MembershipPackage, MembershipPackagePayload } from '@/features/memberships/types';
+
+const VALID_PT_DURATIONS = new Set<number>(PT_SESSION_DURATION_OPTIONS);
 
 // Khớp @Valid của MembershipPackageRequest bên BE
 const packageFormSchema = z
   .object({
+    packageType: z.enum([PackageType.GROUP_CLASS, PackageType.PERSONAL_TRAINING]),
     name: z
       .string()
       .trim()
@@ -32,10 +41,34 @@ const packageFormSchema = z
       ),
     unlimitedSessions: z.boolean(),
     sessionLimit: z.string().trim(),
+    sessionDurationMinutes: z.string().trim(),
     isActive: z.boolean(),
   })
   .superRefine((data, ctx) => {
-    if (!data.unlimitedSessions) {
+    const isPt = data.packageType === PackageType.PERSONAL_TRAINING;
+    if (isPt) {
+      if (!data.sessionLimit) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['sessionLimit'],
+          message: 'Gói PT 1-1 bắt buộc nhập số buổi tập',
+        });
+      } else if (!/^\d+$/.test(data.sessionLimit) || Number(data.sessionLimit) < 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['sessionLimit'],
+          message: 'Số buổi phải là số nguyên dương',
+        });
+      }
+      const parsedDuration = Number(data.sessionDurationMinutes);
+      if (!/^\d+$/.test(data.sessionDurationMinutes) || !VALID_PT_DURATIONS.has(parsedDuration)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['sessionDurationMinutes'],
+          message: 'Thời lượng mỗi buổi PT phải là 30, 45, 60 hoặc 90 phút',
+        });
+      }
+    } else if (!data.unlimitedSessions) {
       if (!data.sessionLimit) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -56,16 +89,17 @@ type PackageFormValues = z.infer<typeof packageFormSchema>;
 type FormFieldName = keyof PackageFormValues;
 
 const MAPPABLE_FIELDS: readonly FormFieldName[] = [
+  'packageType',
   'name',
   'description',
   'price',
   'durationDays',
   'sessionLimit',
+  'sessionDurationMinutes',
   'isActive',
 ];
 
-const inputClass =
-  'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15';
+const inputClass = 'field mt-1 w-full';
 
 interface PackageFormModalProps {
   open: boolean;
@@ -89,58 +123,62 @@ export function PackageFormModal({
     handleSubmit,
     reset,
     control,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<PackageFormValues>({
     resolver: zodResolver(packageFormSchema),
     defaultValues: {
+      packageType: PackageType.GROUP_CLASS,
       name: '',
       description: '',
       price: '',
       durationDays: '30',
       unlimitedSessions: true,
       sessionLimit: '',
+      sessionDurationMinutes: String(DEFAULT_PT_SESSION_DURATION_MINUTES),
       isActive: true,
     },
   });
 
+  const packageType = useWatch({ control, name: 'packageType' });
   const unlimitedSessions = useWatch({ control, name: 'unlimitedSessions' });
+  const isPt = packageType === PackageType.PERSONAL_TRAINING;
 
   useEffect(() => {
     if (!open) return;
     setServerError(null);
     if (editingPackage) {
+      const resolvedType = resolvePackageType(editingPackage.packageType);
+      const editingIsPt = resolvedType === PackageType.PERSONAL_TRAINING;
       reset({
+        packageType: resolvedType,
         name: editingPackage.name,
         description: editingPackage.description ?? '',
         price: String(editingPackage.price),
         durationDays: String(editingPackage.durationDays),
-        unlimitedSessions: editingPackage.sessionLimit === null,
+        unlimitedSessions: editingIsPt ? false : editingPackage.sessionLimit === null,
         sessionLimit:
           editingPackage.sessionLimit !== null ? String(editingPackage.sessionLimit) : '',
+        sessionDurationMinutes: String(
+          editingPackage.sessionDurationMinutes ?? DEFAULT_PT_SESSION_DURATION_MINUTES,
+        ),
         isActive: editingPackage.isActive,
       });
     } else {
       reset({
+        packageType: PackageType.GROUP_CLASS,
         name: '',
         description: '',
         price: '',
         durationDays: '30',
         unlimitedSessions: true,
         sessionLimit: '',
+        sessionDurationMinutes: String(DEFAULT_PT_SESSION_DURATION_MINUTES),
         isActive: true,
       });
     }
   }, [open, editingPackage, reset]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -149,12 +187,19 @@ export function PackageFormModal({
 
   const onSubmit = async (values: PackageFormValues) => {
     setServerError(null);
+    const submittingPt = values.packageType === PackageType.PERSONAL_TRAINING;
     const payload: MembershipPackagePayload = {
+      packageType: values.packageType,
       name: values.name.trim(),
       description: values.description.trim() || null,
       price: Number(values.price),
       durationDays: Number(values.durationDays),
-      sessionLimit: values.unlimitedSessions ? null : Number(values.sessionLimit),
+      sessionLimit: submittingPt
+        ? Number(values.sessionLimit)
+        : values.unlimitedSessions
+          ? null
+          : Number(values.sessionLimit),
+      sessionDurationMinutes: submittingPt ? Number(values.sessionDurationMinutes) : null,
       isActive: values.isActive,
     };
 
@@ -183,185 +228,222 @@ export function PackageFormModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="package-form-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isPending) onClose();
-      }}
+    <Modal
+      title={isEdit ? 'Chỉnh sửa gói thành viên' : 'Tạo gói thành viên mới'}
+      description={
+        isEdit
+          ? 'Thay đổi giá, thời hạn hoặc thời lượng buổi chỉ áp dụng cho lượt đăng ký mới.'
+          : 'Thiết lập loại gói (Lớp nhóm hoặc PT 1-1), thời hạn và giới hạn buổi sử dụng.'
+      }
+      onClose={onClose}
+      busy={isPending}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div>
-            <h2 id="package-form-modal-title" className="text-base font-semibold text-slate-900">
-              {isEdit ? 'Chỉnh sửa gói thành viên' : 'Tạo gói thành viên mới'}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {isEdit
-                ? 'Thay đổi giá hoặc thời hạn chỉ áp dụng cho lượt đăng ký mới.'
-                : 'Thiết lập thông tin gói tập, thời hạn và giới hạn buổi sử dụng.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isPending}
-            aria-label="Đóng hộp thoại"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        {serverError && (
+          <div
+            role="alert"
+            className="rounded-md border border-danger/40 bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
           >
-            <X className="h-4 w-4" />
-          </button>
+            {serverError}
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="pkg-type" className="block text-sm font-medium text-content">
+            Loại gói tập <span className="text-danger">*</span>
+          </label>
+          <select
+            id="pkg-type"
+            {...register('packageType', {
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                if (event.target.value === PackageType.PERSONAL_TRAINING) {
+                  setValue('unlimitedSessions', false, { shouldValidate: true });
+                }
+              },
+            })}
+            className={inputClass}
+          >
+            <option value={PackageType.GROUP_CLASS}>Gói lớp nhóm (Group Class)</option>
+            <option value={PackageType.PERSONAL_TRAINING}>Gói PT 1-1 (Personal Training)</option>
+          </select>
+          <p className="mt-1 text-xs text-muted">
+            {isPt
+              ? 'Gói PT 1-1 dùng riêng để đặt lịch 1-1 với huấn luyện viên, không dùng chung lượt với gói lớp nhóm.'
+              : 'Gói lớp nhóm dùng để đặt chỗ các buổi học theo lịch trung tâm.'}
+          </p>
+          {errors.packageType && (
+            <p className="mt-1 text-xs text-danger">{errors.packageType.message}</p>
+          )}
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 px-6 py-5" noValidate>
-          {serverError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-            >
-              {serverError}
-            </div>
-          )}
+        <div>
+          <label htmlFor="pkg-name" className="block text-sm font-medium text-content">
+            Tên gói thành viên <span className="text-danger">*</span>
+          </label>
+          <input
+            id="pkg-name"
+            type="text"
+            placeholder="Ví dụ: Gói Quý Pro (90 ngày)"
+            {...register('name')}
+            className={inputClass}
+          />
+          {errors.name && <p className="mt-1 text-xs text-danger">{errors.name.message}</p>}
+        </div>
 
+        <div>
+          <label htmlFor="pkg-description" className="block text-sm font-medium text-content">
+            Mô tả quyền lợi
+          </label>
+          <textarea
+            id="pkg-description"
+            rows={3}
+            placeholder="Mô tả ngắn quyền lợi đi kèm của gói tập..."
+            {...register('description')}
+            className={inputClass}
+          />
+          {errors.description && (
+            <p className="mt-1 text-xs text-danger">{errors.description.message}</p>
+          )}
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="pkg-name" className="block text-sm font-medium text-slate-700">
-              Tên gói thành viên <span className="text-rose-500">*</span>
+            <label htmlFor="pkg-price" className="block text-sm font-medium text-content">
+              Giá gói (VND) <span className="text-danger">*</span>
             </label>
             <input
-              id="pkg-name"
-              type="text"
-              placeholder="Ví dụ: Gói Quý Pro (90 ngày)"
-              {...register('name')}
+              id="pkg-price"
+              type="number"
+              inputMode="numeric"
+              min="1"
+              step="1"
+              placeholder="650000"
+              {...register('price')}
               className={inputClass}
             />
-            {errors.name && <p className="mt-1 text-xs text-rose-600">{errors.name.message}</p>}
+            {errors.price && <p className="mt-1 text-xs text-danger">{errors.price.message}</p>}
           </div>
 
           <div>
-            <label htmlFor="pkg-description" className="block text-sm font-medium text-slate-700">
-              Mô tả quyền lợi
+            <label htmlFor="pkg-duration" className="block text-sm font-medium text-content">
+              Thời hạn (ngày) <span className="text-danger">*</span>
             </label>
-            <textarea
-              id="pkg-description"
-              rows={3}
-              placeholder="Mô tả ngắn quyền lợi đi kèm của gói tập..."
-              {...register('description')}
+            <input
+              id="pkg-duration"
+              type="number"
+              min="1"
+              step="1"
+              placeholder="30"
+              {...register('durationDays')}
               className={inputClass}
             />
-            {errors.description && (
-              <p className="mt-1 text-xs text-rose-600">{errors.description.message}</p>
+            {errors.durationDays && (
+              <p className="mt-1 text-xs text-danger">{errors.durationDays.message}</p>
             )}
           </div>
+        </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="pkg-price" className="block text-sm font-medium text-slate-700">
-                Giá gói (VND) <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="pkg-price"
-                type="number"
-                inputMode="numeric"
-                min="1"
-                step="1"
-                placeholder="650000"
-                {...register('price')}
-                className={inputClass}
-              />
-              {errors.price && <p className="mt-1 text-xs text-rose-600">{errors.price.message}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="pkg-duration" className="block text-sm font-medium text-slate-700">
-                Thời hạn (ngày) <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="pkg-duration"
-                type="number"
-                min="1"
-                step="1"
-                placeholder="30"
-                {...register('durationDays')}
-                className={inputClass}
-              />
-              {errors.durationDays && (
-                <p className="mt-1 text-xs text-rose-600">{errors.durationDays.message}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700 select-none">
+        <div className="space-y-3 rounded-lg border border-line bg-raised p-3.5">
+          {!isPt && (
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-content select-none">
               <input
                 type="checkbox"
                 {...register('unlimitedSessions')}
-                className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                className="h-5 w-5 shrink-0 accent-brand"
               />
               <span>Không giới hạn số buổi tập</span>
             </label>
+          )}
 
-            {!unlimitedSessions && (
-              <div className="mt-3">
-                <label
-                  htmlFor="pkg-session-limit"
-                  className="block text-xs font-medium text-slate-600"
-                >
-                  Số buổi tập tối đa <span className="text-rose-500">*</span>
+          {(isPt || !unlimitedSessions) && (
+            <div className={isPt ? 'grid gap-4 sm:grid-cols-2' : ''}>
+              <div>
+                <label htmlFor="pkg-session-limit" className="block text-xs font-medium text-muted">
+                  {isPt ? 'Số buổi PT' : 'Số buổi tập tối đa'}{' '}
+                  <span className="text-danger">*</span>
                 </label>
                 <input
                   id="pkg-session-limit"
                   type="number"
                   min="1"
                   step="1"
-                  placeholder="Ví dụ: 12"
+                  placeholder={isPt ? 'Ví dụ: 10' : 'Ví dụ: 12'}
                   {...register('sessionLimit')}
                   className={inputClass}
                 />
                 {errors.sessionLimit && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.sessionLimit.message}</p>
+                  <p className="mt-1 text-xs text-danger">{errors.sessionLimit.message}</p>
                 )}
               </div>
-            )}
-          </div>
 
-          <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
-            <div>
-              <p className="text-sm font-medium text-slate-800">Trạng thái mở bán</p>
-              <p className="text-xs text-slate-500">
-                Tắt để tạm ẩn gói khỏi danh sách mua mới của học viên.
-              </p>
+              {isPt && (
+                <div>
+                  <label
+                    htmlFor="pkg-session-duration"
+                    className="block text-xs font-medium text-muted"
+                  >
+                    Thời lượng mỗi buổi PT <span className="text-danger">*</span>
+                  </label>
+                  <select
+                    id="pkg-session-duration"
+                    {...register('sessionDurationMinutes')}
+                    className={inputClass}
+                  >
+                    {PT_SESSION_DURATION_OPTIONS.map((minutes) => (
+                      <option key={minutes} value={String(minutes)}>
+                        {minutes} phút
+                      </option>
+                    ))}
+                  </select>
+                  {errors.sessionDurationMinutes && (
+                    <p className="mt-1 text-xs text-danger">
+                      {errors.sessionDurationMinutes.message}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 select-none">
-              <input
-                type="checkbox"
-                {...register('isActive')}
-                className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
-              />
-              <span>Đang mở bán</span>
-            </label>
-          </div>
+          )}
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isPending}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
-            >
-              {isPending ? 'Đang lưu...' : isEdit ? 'Lưu thay đổi' : 'Tạo gói tập'}
-            </button>
+          {isPt && (
+            <p className="text-xs text-muted">
+              Thời lượng mỗi buổi được lưu cố định vào gói đăng ký tại thời điểm mua, không ảnh
+              hưởng quyền lợi học viên đã mua trước đó.
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between rounded-md border border-line px-3.5 py-2.5">
+          <div>
+            <p className="text-sm font-medium text-content">Trạng thái mở bán</p>
+            <p className="text-xs text-muted">
+              Tắt để tạm ẩn gói khỏi danh sách mua mới của học viên.
+            </p>
           </div>
-        </form>
-      </div>
-    </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-content select-none">
+            <input
+              type="checkbox"
+              {...register('isActive')}
+              className="h-5 w-5 shrink-0 accent-brand"
+            />
+            <span>Đang mở bán</span>
+          </label>
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-line pt-4">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isPending}
+            className="btn btn-secondary"
+          >
+            Hủy
+          </button>
+          <button type="submit" disabled={isPending} className="btn btn-primary">
+            {isPending ? 'Đang lưu...' : isEdit ? 'Lưu thay đổi' : 'Tạo gói tập'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

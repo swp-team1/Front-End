@@ -1,5 +1,10 @@
 import { USE_MOCK_API } from '@/shared/api/httpClient';
-import { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import {
+  PaymentMethod,
+  PaymentStatus,
+  SubscriptionStatus,
+  UserRole,
+} from '@/shared/constants/enums';
 import {
   MockPaymentUiState,
   type PaymentItem,
@@ -27,6 +32,11 @@ export const PAYMENT_STATE_META: Record<
   { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger'; mockOnly: boolean }
 > = {
   [PaymentStatus.PENDING]: { label: 'Chờ thanh toán', tone: 'warning', mockOnly: false },
+  [PaymentStatus.RECONCILIATION_REQUIRED]: {
+    label: 'Cần đối soát',
+    tone: 'warning',
+    mockOnly: false,
+  },
   [PaymentStatus.PAID]: { label: 'Đã thanh toán', tone: 'success', mockOnly: false },
   [PaymentStatus.FAILED]: { label: 'Thất bại', tone: 'danger', mockOnly: false },
   [PaymentStatus.REFUNDED]: { label: 'Đã hoàn tiền', tone: 'neutral', mockOnly: false },
@@ -60,11 +70,31 @@ export const SUPPORTED_PAYMENT_METHODS: PaymentMethod[] = [
 // Lựa chọn trong ô lọc trạng thái: trạng thái BE, cộng thêm trạng thái mô phỏng khi chạy mock.
 export const FILTERABLE_PAYMENT_STATES: PaymentDisplayState[] = [
   PaymentStatus.PENDING,
+  PaymentStatus.RECONCILIATION_REQUIRED,
   PaymentStatus.PAID,
   PaymentStatus.FAILED,
   PaymentStatus.REFUNDED,
   ...(USE_MOCK_API ? [MockPaymentUiState.CANCELLED, MockPaymentUiState.EXPIRED] : []),
 ];
+
+export function getReconciliationGuidance(role: UserRole): { title: string; body: string } {
+  if (role === UserRole.MANAGER) {
+    return {
+      title: 'Giao dịch cần Quản lý đối soát với cổng thanh toán',
+      body: 'Cổng thanh toán báo có phát sinh hoặc webhook đến muộn chưa khớp trạng thái nội bộ. Kiểm tra đối soát trên PayOS/VNPAY và xử lý hoàn tiền (nếu cần) trước khi cho phép thanh toán lại.',
+    };
+  }
+  if (role === UserRole.RECEPTIONIST) {
+    return {
+      title: 'Không thu tiền tại quầy — cần chuyển Quản lý đối soát',
+      body: 'Giao dịch trực tuyến của gói đăng ký này đang ở trạng thái Cần đối soát. Tuyệt đối không thu thêm tiền mặt/chuyển khoản; báo Quản lý trung tâm kiểm tra với cổng thanh toán.',
+    };
+  }
+  return {
+    title: 'Giao dịch đang chờ đối soát — không thanh toán lại',
+    body: 'Hệ thống đang xác minh trạng thái thực tế với cổng thanh toán. Vui lòng không chuyển khoản lại hoặc nộp tiền tại quầy; kiểm tra lại trạng thái sau ít phút hoặc liên hệ quầy lễ tân kèm mã giao dịch.',
+  };
+}
 
 /** Tính 3 thẻ số liệu từ danh sách đang hiển thị (không gọi thêm API). */
 export function summarizePayments(payments: PaymentItem[]): PaymentSummary {

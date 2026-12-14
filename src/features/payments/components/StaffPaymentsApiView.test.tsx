@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
 import { StaffPaymentsApiView } from '@/features/payments/components/StaffPaymentsApiView';
 import type { MemberPaymentRecord } from '@/features/payments/types';
-import { PaymentMethod, PaymentStatus } from '@/shared/constants/enums';
+import { PaymentMethod, PaymentStatus, UserRole } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 
 vi.hoisted(() => vi.stubEnv('VITE_USE_MOCK', 'false'));
@@ -37,11 +37,11 @@ const pending: MemberPaymentRecord = {
   paidAt: null,
 };
 
-function openStaffView() {
+function openStaffView(viewerRole: UserRole = UserRole.MANAGER) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <StaffPaymentsApiView viewerId={3} />
+      <StaffPaymentsApiView viewerId={3} viewerRole={viewerRole} />
     </QueryClientProvider>,
   );
 }
@@ -188,3 +188,80 @@ it('hiển thị lý do lỗi, hạn/hủy cho giao dịch FAILED để đối s
   expect(detail).toHaveBeenCalledTimes(2);
   expect(invoice).not.toHaveBeenCalled();
 });
+
+it('hỗ trợ lọc khoảng ngày Từ ngày / Đến ngày và chặn khoảng ngày đảo ngược', async () => {
+  const user = userEvent.setup();
+  const list = vi.spyOn(paymentsApi, 'listStaffPayments').mockResolvedValue({
+    items: [paid],
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+    last: true,
+  });
+
+  openStaffView();
+  await screen.findByRole('button', { name: 'Xem giao dịch #4' });
+
+  await user.type(screen.getByLabelText('Từ ngày'), '2026-12-10');
+  await user.type(screen.getByLabelText('Đến ngày'), '2026-12-08');
+  await user.click(screen.getByRole('button', { name: 'Lọc' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
+  );
+  expect(list).toHaveBeenCalledTimes(1);
+
+  await user.clear(screen.getByLabelText('Từ ngày'));
+  await user.clear(screen.getByLabelText('Đến ngày'));
+  await user.type(screen.getByLabelText('Từ ngày'), '2026-12-08');
+  await user.type(screen.getByLabelText('Đến ngày'), '2026-12-10');
+  await user.click(screen.getByRole('button', { name: 'Lọc' }));
+  expect(list).toHaveBeenLastCalledWith(
+    { fromDate: '2026-12-08', toDate: '2026-12-10' },
+    0,
+    expect.any(AbortSignal),
+  );
+});
+
+it.each([
+  [UserRole.MANAGER, 'Giao dịch cần Quản lý đối soát với cổng thanh toán', 'PayOS/VNPAY'],
+  [
+    UserRole.RECEPTIONIST,
+    'Không thu tiền tại quầy — cần chuyển Quản lý đối soát',
+    'Tuyệt đối không thu thêm tiền mặt/chuyển khoản',
+  ],
+])(
+  'hiển thị hướng dẫn đối soát đúng vai trò %s cho giao dịch RECONCILIATION_REQUIRED',
+  async (role, headingSnippet, bodySnippet) => {
+    const user = userEvent.setup();
+    const reconPayment: MemberPaymentRecord = {
+      ...paid,
+      id: 12,
+      status: PaymentStatus.RECONCILIATION_REQUIRED,
+      provider: 'PAYOS',
+      paidAt: null,
+      failureReason: 'Late PayOS confirmation received after cancellation',
+      canRetryOnline: false,
+      canPayOffline: false,
+    };
+    vi.spyOn(paymentsApi, 'listStaffPayments').mockResolvedValue({
+      items: [reconPayment],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+      last: true,
+    });
+    vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue(reconPayment);
+
+    openStaffView(role);
+    await user.click(await screen.findByRole('button', { name: 'Xem giao dịch #12' }));
+
+    const panel = screen.getByRole('complementary', { name: 'Chi tiết giao dịch #12' });
+    expect(await within(panel).findByText(headingSnippet)).toBeInTheDocument();
+    expect(within(panel).getByText(new RegExp(bodySnippet))).toBeInTheDocument();
+    expect(within(panel).getByText('Thử lại trực tuyến')).toBeInTheDocument();
+    expect(within(panel).getByText('Thu tại quầy thay thế')).toBeInTheDocument();
+    expect(within(panel).getAllByText('Đang khóa')).toHaveLength(2);
+  },
+);

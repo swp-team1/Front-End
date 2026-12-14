@@ -120,6 +120,10 @@ describe('Màn giao dịch (Manager, Lễ tân)', () => {
     fireEvent.change(screen.getByLabelText('Ngày tạo'), { target: { value: '' } });
     const receipt = await screen.findByRole('button', { name: 'Xem giao dịch #9003' });
     await user.tab();
+    expect(screen.getByLabelText('Tên hoặc email hội viên')).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Tìm hội viên' })).toHaveFocus();
+    await user.tab();
     expect(screen.getByLabelText('Ngày tạo')).toHaveFocus();
     await user.tab();
     expect(screen.getByLabelText('Trạng thái')).toHaveFocus();

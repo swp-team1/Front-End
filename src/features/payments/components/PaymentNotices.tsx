@@ -5,7 +5,7 @@ import { USE_MOCK_API } from '@/shared/api/httpClient';
 export function MockDataNotice() {
   if (!USE_MOCK_API) return null;
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+    <div className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
       <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
       <span>
         Đang dùng <strong>dữ liệu mock</strong>. Trạng thái “Đã hủy (mock)” và “Hết hạn (mock)” chỉ
@@ -20,7 +20,7 @@ export function PaymentErrorState({ error }: { error: Error }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+      className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger-soft p-4 text-sm text-danger"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{error.message}</span>
@@ -31,7 +31,7 @@ export function PaymentErrorState({ error }: { error: Error }) {
 /** Nhãn nhỏ gắn cạnh nút chưa có API (xuất Excel, hóa đơn PDF). */
 export function NotSupportedTag() {
   return (
-    <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+    <span className="whitespace-nowrap rounded-md bg-raised px-2 py-0.5 text-xs font-medium text-muted">
       Chưa hỗ trợ
     </span>
   );

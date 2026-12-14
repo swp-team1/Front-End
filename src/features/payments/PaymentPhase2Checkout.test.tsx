@@ -13,6 +13,7 @@ import { PaymentResultPage } from '@/features/payments/pages/PaymentResultPage';
 import {
   buildPayosIdempotencyKey,
   detectOnlineGateway,
+  evaluateOfflinePaymentEligibility,
   findBlockingFailedOnlinePayment,
   formatCountdownSeconds,
   getRealPaymentMethodLabel,
@@ -94,6 +95,20 @@ function renderRealPaymentApp(
 }
 
 describe('payosCheckout pure helpers (security, gateway, idempotency, callback)', () => {
+  it('chặn thu tại quầy với giao dịch PAID hoặc FAILED chưa được BE cho phép thay thế', () => {
+    expect(
+      evaluateOfflinePaymentEligibility([makeRecord({ status: PaymentStatus.PAID })]),
+    ).toMatchObject({
+      allowed: false,
+      reason: 'ALREADY_PAID',
+    });
+    expect(
+      evaluateOfflinePaymentEligibility([makeRecord({ status: PaymentStatus.FAILED })]),
+    ).toMatchObject({
+      allowed: false,
+      reason: 'ONLINE_RETRY_BLOCKED',
+    });
+  });
   it('chỉ mở liên kết HTTPS của đúng cổng hoặc stub PayOS cục bộ trong dev/test', () => {
     expect(isSafeCheckoutUrl('https://pay.payos.vn/web/abc123')).toBe(true);
     expect(isSafeCheckoutUrl('http://127.0.0.1:18080/payos-checkout/1')).toBe(true);
@@ -256,6 +271,22 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     });
   });
 
+  it('không tạo liên kết khi giao dịch đổi sang cần đối soát sau lượt đọc đầu', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([PENDING_SUB]);
+    vi.spyOn(paymentsApi, 'listMyRealPayments')
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([makeRecord({ status: PaymentStatus.RECONCILIATION_REQUIRED })]);
+    const create = vi.spyOn(paymentsApi, 'createPayosCheckout');
+
+    renderRealPaymentApp('/payments/subscriptions/301/checkout');
+    const start = await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' });
+    await waitFor(() => expect(start).toBeEnabled());
+    await user.click(start);
+    expect(await screen.findByText(/Trạng thái thanh toán đã thay đổi/)).toBeVisible();
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('tái sử dụng ngay giao dịch PENDING đã tồn tại (F5 / nhiều tab) mà không gọi POST trùng', async () => {
     const existingPending = makeRecord({
       id: 802,
@@ -333,16 +364,20 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([PENDING_SUB]);
     vi.spyOn(paymentsApi, 'listMyRealPayments')
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([createdByOtherTab]);
-    vi.spyOn(paymentsApi, 'createPayosCheckout').mockRejectedValueOnce(
-      new ApiClientError(409, 'A pending payment already exists for this subscription'),
-    );
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([createdByOtherTab]);
+    const create = vi
+      .spyOn(paymentsApi, 'createPayosCheckout')
+      .mockRejectedValueOnce(
+        new ApiClientError(409, 'A pending payment already exists for this subscription'),
+      );
 
     renderRealPaymentApp('/payments/subscriptions/301/checkout');
     await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
 
     const payLink = await screen.findByRole('link', { name: /Mở trang thanh toán PayOS/ });
     expect(payLink).toHaveAttribute('href', 'https://pay.payos.vn/web/payos-link-803');
+    expect(create).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -473,7 +508,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     expect(screen.getByRole('button', { name: /Kiểm tra lại trạng thái/ })).toBeInTheDocument();
   });
 
-  it('giữ FAILED khi PayOS gửi callback thành công đến muộn cho giao dịch đã hết hạn', async () => {
+  it('bỏ qua callback PAID và khóa trả lại khi BE báo webhook trễ cần đối soát', async () => {
     const user = userEvent.setup();
     const expired = makeRecord({
       id: 808,
@@ -482,19 +517,30 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
       cancelledAt: '2026-12-08T05:32:00Z',
       failureReason: 'Payment expired',
     });
-    const getDetail = vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue(expired);
+    const getDetail = vi
+      .spyOn(paymentsApi, 'getRealPaymentById')
+      .mockResolvedValueOnce(expired)
+      .mockResolvedValue({
+        ...expired,
+        status: PaymentStatus.RECONCILIATION_REQUIRED,
+        failureReason: 'Late PayOS confirmation received; refund required',
+      });
     const getInvoice = vi.spyOn(paymentsApi, 'getInvoiceByPaymentId');
     const createCheckout = vi.spyOn(paymentsApi, 'createPayosCheckout');
     vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([PENDING_SUB]);
 
     renderRealPaymentApp('/payments/return?orderCode=808&status=PAID');
-    const title = await screen.findByRole('heading', {
+    await screen.findByRole('heading', {
       name: 'Thanh toán chưa hoàn tất — Thất bại',
     });
     expect(screen.getByText('Payment expired')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Kiểm tra lại trạng thái/ }));
     expect(getDetail).toHaveBeenCalledTimes(2);
-    expect(title).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Giao dịch đang chờ đối soát — không thanh toán lại',
+      }),
+    ).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Thử thanh toán lại' })).toBeNull();
     expect(getInvoice).not.toHaveBeenCalled();
     expect(createCheckout).not.toHaveBeenCalled();
@@ -774,5 +820,175 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
         name: /Mở lại trang thanh toán PayOS|Quay lại phiên thanh toán/,
       }),
     ).toBeNull();
+  });
+
+  it('xử lý HTTP 202 Accepted khi BE trả PENDING nhưng checkoutUrl=null và hiển thị PaymentFlowStepper', async () => {
+    const user = userEvent.setup();
+    const acceptedPending = makeRecord({
+      id: 830,
+      provider: 'PAYOS',
+      status: PaymentStatus.PENDING,
+      checkoutUrl: null,
+      transactionReference: null,
+      canRetryOnline: true,
+      canPayOffline: false,
+    });
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([PENDING_SUB]);
+    vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue([]);
+    vi.spyOn(paymentsApi, 'createPayosCheckout').mockResolvedValueOnce(acceptedPending);
+
+    renderRealPaymentApp('/payments/subscriptions/301/checkout');
+    expect(
+      await screen.findByRole('navigation', { name: 'Tiến trình thanh toán gói tập' }),
+    ).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+    expect(
+      await screen.findByText(/chưa nhận được liên kết từ cổng \(202 Accepted\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/không thanh toán lại hoặc nộp tiền tại quầy/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Mở trang thanh toán PayOS/ })).toBeNull();
+  });
+
+  it('hiển thị hướng dẫn đối soát cho Member và khóa tạo link mới khi giao dịch ở RECONCILIATION_REQUIRED', async () => {
+    const reconRecord = makeRecord({
+      id: 831,
+      provider: 'PAYOS',
+      status: PaymentStatus.RECONCILIATION_REQUIRED,
+      checkoutUrl: null,
+      failureReason: 'Late PayOS confirmation received after cancellation',
+      canRetryOnline: false,
+      canPayOffline: false,
+    });
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([PENDING_SUB]);
+    vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue([reconRecord]);
+
+    renderRealPaymentApp('/payments/subscriptions/301/checkout');
+    expect(
+      await screen.findByText(/Giao dịch đang chờ đối soát — không thanh toán lại/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Vui lòng không chuyển khoản lại hoặc nộp tiền tại quầy/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tạo link thanh toán PayOS/ })).toBeNull();
+  });
+
+  it('PaymentResultPage hiển thị trạng thái RECONCILIATION_REQUIRED cùng PaymentFlowStepper và chặn retry', async () => {
+    const reconRecord = makeRecord({
+      id: 832,
+      provider: 'PAYOS',
+      status: PaymentStatus.RECONCILIATION_REQUIRED,
+      checkoutUrl: null,
+      failureReason: 'Already paid on PayOS during cancellation',
+      canRetryOnline: false,
+      canPayOffline: false,
+    });
+    vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue(reconRecord);
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([PENDING_SUB]);
+
+    renderRealPaymentApp('/payments/return?orderCode=832');
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Giao dịch đang chờ đối soát — không thanh toán lại',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('navigation', { name: 'Tiến trình thanh toán gói tập' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Vui lòng không chuyển khoản lại hoặc nộp tiền tại quầy/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Tạo link thanh toán PayOS mới/ })).toBeNull();
+  });
+
+  it('hủy phiên PayOS trả FAILED với canRetryOnline=true thì mở nút tạo link mới với attempt-2', async () => {
+    const user = userEvent.setup();
+    const initialPending = makeRecord({
+      id: 833,
+      provider: 'PAYOS',
+      status: PaymentStatus.PENDING,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      canRetryOnline: true,
+      canPayOffline: false,
+    });
+    const cancelledFailed = makeRecord({
+      id: 833,
+      provider: 'PAYOS',
+      status: PaymentStatus.FAILED,
+      checkoutUrl: null,
+      cancelledAt: new Date().toISOString(),
+      failureReason: 'Cancelled on PayOS',
+      canRetryOnline: true,
+      canPayOffline: true,
+    });
+    const retryPayment = makeRecord({
+      id: 834,
+      provider: 'PAYOS',
+      status: PaymentStatus.PENDING,
+      checkoutUrl: 'https://pay.payos.vn/web/payos-link-834',
+      transactionReference: 'PAYOS-LINK-834',
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      canRetryOnline: true,
+      canPayOffline: false,
+    });
+
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([PENDING_SUB]);
+    let serverPayments: MemberPaymentRecord[] = [initialPending];
+    vi.spyOn(paymentsApi, 'listMyRealPayments').mockImplementation(async () => serverPayments);
+    const cancelSpy = vi.spyOn(paymentsApi, 'cancelRealPayment').mockImplementation(async () => {
+      serverPayments = [cancelledFailed];
+      return cancelledFailed;
+    });
+    const createSpy = vi.spyOn(paymentsApi, 'createPayosCheckout').mockImplementation(async () => {
+      serverPayments = [retryPayment, cancelledFailed];
+      return retryPayment;
+    });
+
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute('open');
+    };
+
+    renderRealPaymentApp('/payments/subscriptions/301/checkout');
+    await user.click(await screen.findByRole('button', { name: 'Hủy phiên PayOS' }));
+    await user.click(await screen.findByRole('button', { name: 'Xác nhận hủy' }));
+
+    expect(cancelSpy).toHaveBeenCalledWith(833, { reason: undefined });
+    const retryBtn = await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS mới' });
+    await user.click(retryBtn);
+
+    expect(createSpy).toHaveBeenCalledWith({
+      subscriptionId: 301,
+      idempotencyKey: 'payos-sub-301-attempt-2',
+    });
+    expect(await screen.findByRole('link', { name: /Mở trang thanh toán PayOS/ })).toHaveAttribute(
+      'href',
+      'https://pay.payos.vn/web/payos-link-834',
+    );
+  });
+
+  it('PaymentResultPage hiển thị nút Tạo link thanh toán PayOS mới khi FAILED có canRetryOnline=true', async () => {
+    const failedRetryable = makeRecord({
+      id: 835,
+      provider: 'PAYOS',
+      status: PaymentStatus.FAILED,
+      checkoutUrl: null,
+      failureReason: 'Expired on PayOS',
+      canRetryOnline: true,
+      canPayOffline: true,
+    });
+    vi.spyOn(paymentsApi, 'getRealPaymentById').mockResolvedValue(failedRetryable);
+    vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([PENDING_SUB]);
+
+    renderRealPaymentApp('/payments/cancel?orderCode=835');
+    expect(
+      await screen.findByRole('heading', { name: 'Thanh toán chưa hoàn tất — Thất bại' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tạo link thanh toán PayOS mới' })).toHaveAttribute(
+      'href',
+      '/payments/subscriptions/301/checkout',
+    );
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { X } from 'lucide-react';
+import { Modal } from '@/shared/components/Modal';
 import { AccountStatus, USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { useCreateUser, useUpdateUserRole } from '@/features/users/hooks/useUsers';
@@ -34,13 +34,20 @@ interface UserFormModalProps {
   // null = tạo mới; có giá trị = chỉ đổi vai trò (BE không có API sửa hồ sơ người khác)
   editingUser: UserItem | null;
   defaultRole: UserRole;
+  // FR-07: Lễ tân chỉ được tạo tài khoản MEMBER với trạng thái ACTIVE
+  memberOnly?: boolean;
   onClose: () => void;
 }
 
-const inputClass =
-  'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15';
+const inputClass = 'field mt-1 w-full';
 
-export function UserFormModal({ open, editingUser, defaultRole, onClose }: UserFormModalProps) {
+export function UserFormModal({
+  open,
+  editingUser,
+  defaultRole,
+  memberOnly = false,
+  onClose,
+}: UserFormModalProps) {
   const createUser = useCreateUser();
   const updateRole = useUpdateUserRole();
 
@@ -68,27 +75,34 @@ export function UserFormModal({ open, editingUser, defaultRole, onClose }: UserF
         email: '',
         phone: '',
         password: '',
-        role: defaultRole,
+        role: memberOnly ? UserRole.MEMBER : defaultRole,
         accountStatus: AccountStatus.ACTIVE,
       });
     }
-  }, [open, editingUser, defaultRole, reset, resetRoleForm]);
+  }, [open, editingUser, defaultRole, memberOnly, reset, resetRoleForm]);
 
   if (!open) return null;
 
-  // Nút "Tạo người dùng" → POST /api/v1/users
+  // Nút "Tạo người dùng" / "Tạo thành viên" → POST /api/v1/users
   const onCreate = async (values: CreateUserValues) => {
     try {
-      await createUser.mutateAsync({ ...values, phone: values.phone || undefined });
+      await createUser.mutateAsync({
+        ...values,
+        phone: values.phone || undefined,
+        role: memberOnly ? UserRole.MEMBER : values.role,
+        accountStatus: memberOnly ? AccountStatus.ACTIVE : values.accountStatus,
+      });
       onClose();
     } catch (error) {
       if (error instanceof ApiClientError && error.errors?.length) {
+        let mappedFieldError = false;
         for (const fieldError of error.errors) {
           if (FORM_FIELDS.includes(fieldError.field as FormField)) {
             setError(fieldError.field as FormField, { message: fieldError.message });
+            mappedFieldError = true;
           }
         }
-        return;
+        if (mappedFieldError) return;
       }
       setError('root', {
         message: error instanceof Error ? error.message : 'Không thể tạo người dùng',
@@ -110,108 +124,97 @@ export function UserFormModal({ open, editingUser, defaultRole, onClose }: UserF
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="user-modal-title"
+    <Modal
+      title={
+        editingUser ? 'Đổi vai trò' : memberOnly ? 'Thêm thành viên mới' : 'Thêm người dùng mới'
+      }
+      description={
+        <>
+          {editingUser
+            ? `${editingUser.fullName} · ${editingUser.email}`
+            : memberOnly
+              ? 'Tạo tài khoản hội viên mới tại quầy lễ tân.'
+              : 'Tạo tài khoản cho thành viên, huấn luyện viên hoặc nhân viên.'}
+        </>
+      }
+      onClose={onClose}
+      busy={editingUser ? roleForm.formState.isSubmitting : isSubmitting}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+      {editingUser ? (
+        <form onSubmit={roleForm.handleSubmit(onChangeRole)} className="space-y-4">
+          {roleForm.formState.errors.root?.message && (
+            <div className="rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs text-danger">
+              {roleForm.formState.errors.root.message}
+            </div>
+          )}
           <div>
-            <h2 id="user-modal-title" className="text-lg font-semibold text-slate-900">
-              {editingUser ? 'Đổi vai trò' : 'Thêm người dùng mới'}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {editingUser
-                ? `${editingUser.fullName} · ${editingUser.email}`
-                : 'Tạo tài khoản cho thành viên, huấn luyện viên hoặc nhân viên.'}
-            </p>
+            <label htmlFor="user-new-role" className="block text-xs font-medium text-content">
+              Vai trò mới
+            </label>
+            <select id="user-new-role" {...roleForm.register('role')} className={inputClass}>
+              {Object.values(UserRole).map((role) => (
+                <option key={role} value={role}>
+                  {USER_ROLE_LABELS[role]}
+                </option>
+              ))}
+            </select>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Đóng hộp thoại"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {editingUser ? (
-          <form onSubmit={roleForm.handleSubmit(onChangeRole)} className="mt-4 space-y-4">
-            {roleForm.formState.errors.root?.message && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {roleForm.formState.errors.root.message}
-              </div>
-            )}
-            <div>
-              <label htmlFor="user-new-role" className="block text-xs font-medium text-slate-700">
-                Vai trò mới
-              </label>
-              <select id="user-new-role" {...roleForm.register('role')} className={inputClass}>
-                {Object.values(UserRole).map((role) => (
-                  <option key={role} value={role}>
-                    {USER_ROLE_LABELS[role]}
-                  </option>
-                ))}
-              </select>
+          <ModalActions
+            onClose={onClose}
+            submitting={roleForm.formState.isSubmitting}
+            label="Lưu vai trò"
+          />
+        </form>
+      ) : (
+        <form onSubmit={handleSubmit(onCreate)} className="mt-4 space-y-4">
+          {errors.root?.message && (
+            <div className="rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs text-danger">
+              {errors.root.message}
             </div>
-            <ModalActions
-              onClose={onClose}
-              submitting={roleForm.formState.isSubmitting}
-              label="Lưu vai trò"
+          )}
+
+          <Field id="user-fullName" label="Họ và tên" error={errors.fullName?.message}>
+            <input
+              id="user-fullName"
+              type="text"
+              placeholder="Nguyễn Văn A"
+              {...register('fullName')}
+              className={inputClass}
             />
-          </form>
-        ) : (
-          <form onSubmit={handleSubmit(onCreate)} className="mt-4 space-y-4">
-            {errors.root?.message && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {errors.root.message}
-              </div>
-            )}
+          </Field>
 
-            <Field id="user-fullName" label="Họ và tên" error={errors.fullName?.message}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="user-email" label="Email" error={errors.email?.message}>
               <input
-                id="user-fullName"
+                id="user-email"
+                type="email"
+                placeholder="email@sportcore.vn"
+                {...register('email')}
+                className={inputClass}
+              />
+            </Field>
+            <Field id="user-phone" label="Số điện thoại" error={errors.phone?.message}>
+              <input
+                id="user-phone"
                 type="text"
-                placeholder="Nguyễn Văn A"
-                {...register('fullName')}
+                placeholder="0912345678"
+                {...register('phone')}
                 className={inputClass}
               />
             </Field>
+          </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="user-email" label="Email" error={errors.email?.message}>
-                <input
-                  id="user-email"
-                  type="email"
-                  placeholder="email@sportcore.vn"
-                  {...register('email')}
-                  className={inputClass}
-                />
-              </Field>
-              <Field id="user-phone" label="Số điện thoại" error={errors.phone?.message}>
-                <input
-                  id="user-phone"
-                  type="text"
-                  placeholder="0912345678"
-                  {...register('phone')}
-                  className={inputClass}
-                />
-              </Field>
-            </div>
+          <Field id="user-password" label="Mật khẩu ban đầu" error={errors.password?.message}>
+            <input
+              id="user-password"
+              type="password"
+              autoComplete="new-password"
+              {...register('password')}
+              className={inputClass}
+            />
+          </Field>
 
-            <Field id="user-password" label="Mật khẩu ban đầu" error={errors.password?.message}>
-              <input
-                id="user-password"
-                type="password"
-                autoComplete="new-password"
-                {...register('password')}
-                className={inputClass}
-              />
-            </Field>
-
+          {!memberOnly && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="user-role" label="Vai trò" error={errors.role?.message}>
                 <select id="user-role" {...register('role')} className={inputClass}>
@@ -238,12 +241,16 @@ export function UserFormModal({ open, editingUser, defaultRole, onClose }: UserF
                 </select>
               </Field>
             </div>
+          )}
 
-            <ModalActions onClose={onClose} submitting={isSubmitting} label="Tạo người dùng" />
-          </form>
-        )}
-      </div>
-    </div>
+          <ModalActions
+            onClose={onClose}
+            submitting={isSubmitting}
+            label={memberOnly ? 'Tạo thành viên' : 'Tạo người dùng'}
+          />
+        </form>
+      )}
+    </Modal>
   );
 }
 
@@ -260,11 +267,11 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-xs font-medium text-slate-700">
+      <label htmlFor={id} className="block text-xs font-medium text-content">
         {label}
       </label>
       {children}
-      {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
     </div>
   );
 }
@@ -279,19 +286,11 @@ function ModalActions({
   label: string;
 }) {
   return (
-    <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-      <button
-        type="button"
-        onClick={onClose}
-        className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-      >
+    <div className="flex items-center justify-end gap-2.5 border-t border-line pt-4">
+      <button type="button" onClick={onClose} className="btn btn-secondary">
         Hủy
       </button>
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
-      >
+      <button type="submit" disabled={submitting} className="btn btn-primary">
         {submitting ? 'Đang lưu...' : label}
       </button>
     </div>

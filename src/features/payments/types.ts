@@ -1,8 +1,14 @@
-import type { PaymentMethod, PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import type {
+  AccountStatus,
+  PaymentMethod,
+  PaymentStatus,
+  SubscriptionStatus,
+  UserRole,
+} from '@/shared/constants/enums';
 
 export type PaymentProvider = 'PAYOS' | 'VNPAY';
 
-// === BE API DTOs (dev 379f548) ===
+// === BE API DTOs (dev 9dbbe9a / 2885b04) ===
 
 export interface PaymentResponseDto {
   id: number;
@@ -20,10 +26,39 @@ export interface PaymentResponseDto {
   expiresAt: string | null; // Instant (UTC ISO-8601)
   cancelledAt: string | null; // Instant (UTC ISO-8601)
   failureReason: string | null;
+  canRetryOnline?: boolean;
+  canPayOffline?: boolean;
 }
 
 export interface CancelPaymentRequestDto {
   reason?: string;
+}
+
+export type OfflinePaymentMethod = typeof PaymentMethod.CASH | typeof PaymentMethod.BANK_TRANSFER;
+
+export interface OfflinePaymentRequestDto {
+  subscriptionId: number;
+  paymentMethod: OfflinePaymentMethod;
+  idempotencyKey: string;
+}
+
+export interface CounterMember {
+  id: number;
+  fullName: string;
+  email: string;
+  accountStatus: AccountStatus;
+}
+
+export interface CounterUserDto extends CounterMember {
+  role: UserRole;
+}
+
+export interface CounterPaymentInput {
+  viewerId: number;
+  member: CounterMember;
+  subscription: SubscriptionResponseDto;
+  paymentMethod: OfflinePaymentMethod;
+  confirmedAmount: number;
 }
 
 export interface DownloadedInvoicePdf {
@@ -36,6 +71,8 @@ export interface StaffPaymentFilters {
   status?: PaymentStatus;
   method?: PaymentMethod;
   date?: string;
+  fromDate?: string;
+  toDate?: string;
 }
 
 export interface SubscriptionResponseDto {
@@ -90,10 +127,12 @@ export interface MemberPaymentRecord {
   expiresAt: string | null;
   cancelledAt: string | null;
   failureReason: string | null;
+  canRetryOnline?: boolean;
+  canPayOffline?: boolean;
 }
 
 export function mapPaymentResponseDto(dto: PaymentResponseDto): MemberPaymentRecord {
-  return {
+  const mapped: MemberPaymentRecord = {
     id: dto.id,
     subscriptionId: dto.subscriptionId,
     memberId: dto.memberId ?? null,
@@ -110,6 +149,9 @@ export function mapPaymentResponseDto(dto: PaymentResponseDto): MemberPaymentRec
     cancelledAt: dto.cancelledAt ?? null,
     failureReason: dto.failureReason ?? null,
   };
+  if (typeof dto.canRetryOnline === 'boolean') mapped.canRetryOnline = dto.canRetryOnline;
+  if (typeof dto.canPayOffline === 'boolean') mapped.canPayOffline = dto.canPayOffline;
+  return mapped;
 }
 
 // === Mock View Models (chỉ dùng khi VITE_USE_MOCK=true) ===

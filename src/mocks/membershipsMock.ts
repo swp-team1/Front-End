@@ -1,8 +1,12 @@
 // Mock cho module memberships khi VITE_USE_MOCK=true.
 // Dữ liệu khớp với ID/tên gói trong paymentsMock.ts và usersMock.ts để chạy liền mạch luồng demo.
-import { AccountStatus, SubscriptionStatus } from '@/shared/constants/enums';
+import { AccountStatus, PackageType, SubscriptionStatus } from '@/shared/constants/enums';
 import { ApiClientError, type ApiResponse } from '@/shared/types/api';
 import { toDateKeyVN } from '@/shared/utils/format';
+import {
+  DEFAULT_PT_SESSION_DURATION_MINUTES,
+  PT_SESSION_DURATION_OPTIONS,
+} from '@/features/memberships/constants';
 import type {
   CreateSubscriptionPayload,
   MemberLookupOption,
@@ -10,6 +14,8 @@ import type {
   MembershipPackagePayload,
   MemberSubscription,
 } from '@/features/memberships/types';
+
+const VALID_PT_DURATIONS = new Set<number>(PT_SESSION_DURATION_OPTIONS);
 
 interface StoredMockPackage extends MembershipPackage {
   deletedAt: string | null;
@@ -82,31 +88,40 @@ function seed() {
     {
       id: 1,
       name: 'Gói Tháng Cơ bản (30 ngày)',
-      description: 'Phù hợp người mới bắt đầu, sử dụng toàn bộ khu tập cơ bản và tối đa 12 buổi lớp nhóm.',
+      description:
+        'Phù hợp người mới bắt đầu, sử dụng toàn bộ khu tập cơ bản và tối đa 12 buổi lớp nhóm.',
       price: 650_000,
       durationDays: 30,
       sessionLimit: 12,
       isActive: true,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
       deletedAt: null,
     },
     {
       id: 2,
       name: 'Gói Quý Pro (90 ngày)',
-      description: 'Không giới hạn số buổi tập trong 90 ngày, ưu tiên đặt lịch các lớp Yoga, Boxing & HIIT.',
+      description:
+        'Không giới hạn số buổi tập trong 90 ngày, ưu tiên đặt lịch các lớp Yoga, Boxing & HIIT.',
       price: 1_950_000,
       durationDays: 90,
       sessionLimit: null,
       isActive: true,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
       deletedAt: null,
     },
     {
       id: 3,
       name: 'Gói Năm VIP (365 ngày)',
-      description: 'Trọn gói 365 ngày không giới hạn buổi tập, kèm tư vấn kế hoạch tập luyện định kỳ.',
+      description:
+        'Trọn gói 365 ngày không giới hạn buổi tập, kèm tư vấn kế hoạch tập luyện định kỳ.',
       price: 7_580_000,
       durationDays: 365,
       sessionLimit: null,
       isActive: true,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
       deletedAt: null,
     },
     {
@@ -117,6 +132,8 @@ function seed() {
       durationDays: 60,
       sessionLimit: 10,
       isActive: true,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
       deletedAt: null,
     },
     {
@@ -127,6 +144,21 @@ function seed() {
       durationDays: 30,
       sessionLimit: 8,
       isActive: false,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
+      deletedAt: null,
+    },
+    {
+      id: 6,
+      name: 'Gói PT 1-1 Cơ bản (10 buổi)',
+      description:
+        '10 buổi tập 1-1 kèm riêng với HLV, linh hoạt chọn khung giờ rảnh và hoạt động song song với gói lớp nhóm.',
+      price: 3_500_000,
+      durationDays: 60,
+      sessionLimit: 10,
+      isActive: true,
+      packageType: PackageType.PERSONAL_TRAINING,
+      sessionDurationMinutes: 60,
       deletedAt: null,
     },
   ];
@@ -143,6 +175,8 @@ function seed() {
       startDate: addDays(today, 11),
       endDate: addDays(today, 100),
       remainingSessions: null,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
     },
     {
       id: 499,
@@ -154,6 +188,8 @@ function seed() {
       startDate: addDays(today, -19),
       endDate: addDays(today, 10),
       remainingSessions: 5,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
     },
     {
       id: 502,
@@ -165,6 +201,8 @@ function seed() {
       startDate: addDays(today, -30),
       endDate: addDays(today, 334),
       remainingSessions: null,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
     },
     {
       id: 503,
@@ -176,6 +214,8 @@ function seed() {
       startDate: addDays(today, -45),
       endDate: addDays(today, -16),
       remainingSessions: 0,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
     },
     {
       id: 504,
@@ -187,6 +227,8 @@ function seed() {
       startDate: today,
       endDate: addDays(today, 89),
       remainingSessions: null,
+      packageType: PackageType.GROUP_CLASS,
+      sessionDurationMinutes: null,
     },
   ];
 
@@ -200,6 +242,45 @@ export function resetMembershipsMock(): void {
   seed();
 }
 
+/**
+ * Tra cứu subscription trong kho mock theo subscriptionId và memberId (dùng cho paymentsMock khi
+ * mở lại trang checkout mà không có snapshot trong location.state).
+ */
+export function findMockSubscriptionById(
+  subscriptionId: number,
+  memberId: number,
+): MemberSubscription | null {
+  const found = mockSubscriptions.find(
+    (sub) => sub.id === subscriptionId && sub.memberId === memberId,
+  );
+  return found ? toSubscriptionDto(found) : null;
+}
+
+/**
+ * Đồng bộ trạng thái subscription trong mock khi thanh toán thành công (khớp nghiệp vụ BE:
+ * PENDING_PAYMENT -> SCHEDULED nếu startDate > hôm nay theo giờ VN, ngược lại -> ACTIVE).
+ */
+export function syncMockSubscriptionOnPaymentPaid(
+  subscriptionId: number,
+): MemberSubscription | null {
+  const today = toDateKeyVN();
+  let updated: StoredMockSubscription | null = null;
+
+  mockSubscriptions = mockSubscriptions.map((sub) => {
+    if (sub.id !== subscriptionId) return sub;
+    if (sub.status !== SubscriptionStatus.PENDING_PAYMENT) {
+      updated = sub;
+      return sub;
+    }
+    const nextStatus =
+      sub.startDate > today ? SubscriptionStatus.SCHEDULED : SubscriptionStatus.ACTIVE;
+    updated = { ...sub, status: nextStatus };
+    return updated;
+  });
+
+  return updated ? toSubscriptionDto(updated) : null;
+}
+
 function toPackageDto(pkg: StoredMockPackage): MembershipPackage {
   return {
     id: pkg.id,
@@ -209,6 +290,8 @@ function toPackageDto(pkg: StoredMockPackage): MembershipPackage {
     durationDays: pkg.durationDays,
     sessionLimit: pkg.sessionLimit,
     isActive: pkg.isActive,
+    packageType: pkg.packageType ?? PackageType.GROUP_CLASS,
+    sessionDurationMinutes: pkg.sessionDurationMinutes ?? null,
   };
 }
 
@@ -222,20 +305,75 @@ function toSubscriptionDto(sub: StoredMockSubscription): MemberSubscription {
     startDate: sub.startDate,
     endDate: sub.endDate,
     remainingSessions: sub.remainingSessions,
+    packageType: sub.packageType ?? PackageType.GROUP_CLASS,
+    sessionDurationMinutes: sub.sessionDurationMinutes ?? null,
   };
 }
 
-function computeNextStartDate(memberId: number, today: string): string {
+function computeNextStartDate(memberId: number, today: string, packageType: PackageType): string {
+  // Khớp BE MemberSubscriptionService.nextStartDate: gói PT kích hoạt ngay hôm nay và chạy song song.
+  if (packageType === PackageType.PERSONAL_TRAINING) {
+    return today;
+  }
   const latestEnd = mockSubscriptions
     .filter(
       (sub) =>
-        sub.memberId === memberId && PERIOD_STATUSES.has(sub.status) && sub.endDate >= today,
+        sub.memberId === memberId &&
+        (sub.packageType ?? PackageType.GROUP_CLASS) === PackageType.GROUP_CLASS &&
+        PERIOD_STATUSES.has(sub.status) &&
+        sub.endDate >= today,
     )
     .map((sub) => sub.endDate)
     .sort()
     .at(-1);
 
   return latestEnd ? addDays(latestEnd, 1) : today;
+}
+
+function resolvePackageConfig(
+  payload: MembershipPackagePayload,
+  existing?: StoredMockPackage,
+): {
+  packageType: PackageType;
+  sessionLimit: number | null;
+  sessionDurationMinutes: number | null;
+} {
+  const packageType =
+    payload.packageType ?? existing?.packageType ?? PackageType.GROUP_CLASS;
+  const sessionLimit =
+    payload.sessionLimit !== undefined
+      ? payload.sessionLimit
+      : existing && packageType === PackageType.PERSONAL_TRAINING
+        ? existing.sessionLimit
+        : null;
+
+  if (packageType === PackageType.PERSONAL_TRAINING) {
+    if (sessionLimit === null || sessionLimit < 1) {
+      throw new ApiClientError(400, 'Gói PT 1-1 bắt buộc có số buổi lớn hơn 0', [
+        { field: 'sessionLimit', message: 'Gói PT 1-1 bắt buộc nhập số buổi tập' },
+      ]);
+    }
+    const duration =
+      payload.sessionDurationMinutes ??
+      existing?.sessionDurationMinutes ??
+      DEFAULT_PT_SESSION_DURATION_MINUTES;
+    if (!VALID_PT_DURATIONS.has(duration)) {
+      throw new ApiClientError(400, 'Thời lượng mỗi buổi PT phải là 30, 45, 60 hoặc 90 phút', [
+        {
+          field: 'sessionDurationMinutes',
+          message: 'Thời lượng mỗi buổi PT phải là 30, 45, 60 hoặc 90 phút',
+        },
+      ]);
+    }
+    return { packageType, sessionLimit, sessionDurationMinutes: duration };
+  }
+
+  if (payload.sessionDurationMinutes != null) {
+    throw new ApiClientError(400, 'Thời lượng buổi chỉ áp dụng cho gói PT 1-1', [
+      { field: 'sessionDurationMinutes', message: 'Thời lượng buổi chỉ áp dụng cho gói PT 1-1' },
+    ]);
+  }
+  return { packageType, sessionLimit, sessionDurationMinutes: null };
 }
 
 function createPendingMockSubscription(
@@ -252,8 +390,9 @@ function createPendingMockSubscription(
     throw new ApiClientError(400, 'Giá gói tập phải lớn hơn 0');
   }
 
+  const packageType = pkg.packageType ?? PackageType.GROUP_CLASS;
   const today = toDateKeyVN();
-  const startDate = computeNextStartDate(memberId, today);
+  const startDate = computeNextStartDate(memberId, today, packageType);
   const endDate = addDays(startDate, pkg.durationDays - 1);
 
   const created: StoredMockSubscription = {
@@ -266,6 +405,11 @@ function createPendingMockSubscription(
     startDate,
     endDate,
     remainingSessions: pkg.sessionLimit,
+    packageType,
+    sessionDurationMinutes:
+      packageType === PackageType.PERSONAL_TRAINING
+        ? (pkg.sessionDurationMinutes ?? DEFAULT_PT_SESSION_DURATION_MINUTES)
+        : null,
   };
 
   mockSubscriptions = [created, ...mockSubscriptions];
@@ -304,14 +448,17 @@ export async function mockCreatePackage(
     ]);
   }
 
+  const config = resolvePackageConfig(payload);
   const created: StoredMockPackage = {
     id: nextPackageId++,
     name: normalizedName,
     description: payload.description?.trim() || null,
     price: payload.price,
     durationDays: payload.durationDays,
-    sessionLimit: payload.sessionLimit,
+    sessionLimit: config.sessionLimit,
     isActive: payload.isActive,
+    packageType: config.packageType,
+    sessionDurationMinutes: config.sessionDurationMinutes,
     deletedAt: null,
   };
   mockPackages = [created, ...mockPackages];
@@ -341,14 +488,17 @@ export async function mockUpdatePackage(
     ]);
   }
 
+  const config = resolvePackageConfig(payload, target);
   const updated: StoredMockPackage = {
     ...target,
     name: normalizedName,
     description: payload.description?.trim() || null,
     price: payload.price,
     durationDays: payload.durationDays,
-    sessionLimit: payload.sessionLimit,
+    sessionLimit: config.sessionLimit,
     isActive: payload.isActive,
+    packageType: config.packageType,
+    sessionDurationMinutes: config.sessionDurationMinutes,
   };
   mockPackages = mockPackages.map((pkg) => (pkg.id === id ? updated : pkg));
   return { code: 200, message: 'Cập nhật gói thành viên thành công', data: toPackageDto(updated) };
@@ -376,6 +526,29 @@ export async function mockListSubscriptionsForMember(
     .sort((a, b) => b.id - a.id)
     .map(toSubscriptionDto);
   return { code: 200, message: 'Success', data };
+}
+
+/** Đồng bộ fixture Membership khi Payment ghi nhận thu tại quầy trong chế độ mô phỏng. */
+export function settleCounterSubscriptionMock(
+  memberId: number,
+  subscriptionId: number,
+  amount: number,
+) {
+  const subscription = mockSubscriptions.find(
+    (item) => item.memberId === memberId && item.id === subscriptionId,
+  );
+  if (
+    !subscription ||
+    subscription.status !== SubscriptionStatus.PENDING_PAYMENT ||
+    subscription.price !== amount
+  ) {
+    throw new ApiClientError(409, 'Gói đăng ký không còn chờ khoản thanh toán này.');
+  }
+  subscription.status =
+    subscription.startDate > toDateKeyVN()
+      ? SubscriptionStatus.SCHEDULED
+      : SubscriptionStatus.ACTIVE;
+  return toSubscriptionDto(subscription);
 }
 
 export async function mockCreateSubscription(
