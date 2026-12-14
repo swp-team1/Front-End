@@ -1,6 +1,8 @@
 # FE Traceability – phục vụ vấn đáp
 
-Cập nhật ngày 11/12/2026 theo nhánh **`feat/ui-redesign`** (nền `286882d` = `main 5433d3b` + PR #15, #18–#23 ghép cục bộ) và BE `dev 9dbbe9a`. Số dòng ở §1–3 theo mã nguồn hiện tại. §4 ghi theo tên file và tên hàm. Link GitHub ở §7–8 trỏ vào commit lúc viết. **Trạng thái mới nhất của từng module nằm ở §10** (nhánh `feat/core-modules`, nền `25da0bb`), bản đồ cơ và thư viện bài tập ở §11 (`feat/training-body-map`); §9 là mốc redesign.
+**Nghiệm thu 14/12/2026 · demo 16/12.** [Mã FE đã kiểm thử](https://github.com/swp-team1/Front-End/tree/b025a39b9f77585b06de1fd476ce553b3a4f7ae2) · [BE dev](https://github.com/swp-team1/Back-End/tree/b4f15d58e383b1b4c496e9a9a3e7d8b5ecae9a76) · [Bàn giao và rollback](FE_Redesign_Handover.md).
+
+**Đọc [§13](#nghiem-thu) trước khi demo.** Booking đã mở cho Member và Receptionist. Mỗi hội viên chỉ có tối đa một đăng ký chờ thanh toán trên mọi loại gói. Các mục trước §13 lưu lịch sử theo từng đợt phát triển. Số dòng và kết luận cũ áp dụng tại mốc ghi trong từng mục.
 
 - **§1–2 (Auth)** từ PR #2 (`0284bc4`), redesign split-screen từ PR #9 (`3355f11`) và sửa luồng UC-01 + Auth mock từ PR #12 (`8a1539c`).
 - **§3 (Users)** từ [PR #1](https://github.com/swp-team1/Front-End/pull/1) (`f887d5a`).
@@ -8,7 +10,7 @@ Cập nhật ngày 11/12/2026 theo nhánh **`feat/ui-redesign`** (nền `286882d
 - **§4 (Payments / PayOS)** từ PR #8 (Phase 1 Member read-only), PR #13 (`ed94618`, Phase 2 PayOS Checkout + Invoice PDF + `expiresAt` countdown + guard chống duplicate payment), PR #16 (`ca7db71`, Phase 0 hardening: map `provider`, khóa host checkout, khôi phục PayOS 502 từ tab mới, sửa regression test late webhook theo BE `379f548`), và PR #17 (`5433d3b`, Phase 3 Staff read-only & exports: danh sách giao dịch toàn trung tâm phân trang/lọc ngày VN, chi tiết đối soát kèm `expiresAt`/`cancelledAt`/`failureReason`, tải hóa đơn PDF thật, xuất Excel `.xlsx`). Các trạng thái triển khai ở mốc lịch sử này được cập nhật theo snapshot redesign tại §9.
 - **Báo cáo (`/reports`)** và **Hỗ trợ (`/support`)**: có từ PR #10, #11 ở dạng mock; đã nối API thật ở nhánh `feat/reports-ui` và `feat/support-api` trong nền `286882d`.
 - **Dependencies** theo PR #4 (head `ffeacd9`, merge vào `main` tại `35eed66`). Zod `4.6.6` và Vitest `4.1.12`.
-- **BE** theo `dev` tại `9dbbe9a`. Các đoạn ghi `602099c`, `f51b1a3`, `379f548` là mốc của lần kiểm tra đó. Mã FR/BR/UC lấy từ PRD v0.2 tại `Back-End/docs/PRD.md`.
+- **BE của bản redesign ngày 11/12** là `dev` tại `9dbbe9a`. Các đoạn ghi `602099c`, `f51b1a3`, `379f548` là mốc của lần kiểm tra đó. Mã FR/BR/UC lấy từ PRD v0.2 tại `Back-End/docs/PRD.md`.
 
 ## 0. Cách đọc nhanh khi bị hỏi
 
@@ -16,7 +18,7 @@ Cập nhật ngày 11/12/2026 theo nhánh **`feat/ui-redesign`** (nền `286882d
 |---|---|
 | Nút này gọi endpoint nào? | Cột **Handler** và **API client** ở §2–4 |
 | Business rule được kiểm tra ở đâu? | Cột **Ở FE** và **Do BE đảm bảo** |
-| Chức năng nào đã chạy với BE thật? | §9, lịch sử kiểm thử ở §5 |
+| Chức năng nào đã chạy với BE thật? | [§13](#nghiem-thu), lịch sử kiểm thử ở §5 và §9–12 |
 
 ```text
 Component (onClick / onSubmit)
@@ -213,19 +215,19 @@ $env:VITE_USE_MOCK = 'false'
 npm run dev
 ```
 
-## 6. Việc còn tồn đọng
+## 6. Theo dõi công việc qua các đợt tích hợp
 
 - [x] Thanh toán (Phase 2 — PR #13 `ed94618` & Phase 0 Hardening — PR #16 `ca7db71`): tích hợp checkout PayOS (`POST /payments/online/checkout` với `idempotencyKey`), route chuyển giao Membership (`/payments/subscriptions/:subscriptionId/checkout`, query key `['subscriptions']`), callback `/payments/return` & `/payments/cancel` theo BR14, đồng bộ `provider` + 5 trường DTO BE `379f548`, khóa host checkout, khôi phục 502 từ tab mới, countdown theo `expiresAt` thật, tải hóa đơn PDF thật, chuẩn bị API cancel và guard chống late webhook / duplicate payment.
 - [x] Thanh toán (Phase 3 Read-Only & Exports — PR #17 `5433d3b`): màn danh sách giao dịch cho `MANAGER`/`RECEPTIONIST` (`GET /payments`, phân trang/lọc ngày VN), chi tiết đối soát (`expiresAt`/`cancelledAt`/`failureReason` + retry), tải hóa đơn PDF thật và xuất Excel `.xlsx` (`GET /payments/export`).
 - [x] Thanh toán (Phase 3 Completion, `151ad34`): hoàn thiện form thu tại quầy, nhận handoff, xác nhận số tiền, đồng bộ dữ liệu, xác nhận hủy và thử lại PayOS trong mock. Xem §7.
 - [x] Thu tại quầy và hủy PayOS trong chế độ API thật: đã mở (`realPaymentWrites`, `335eeab`) sau khi BE `9dbbe9a` xác minh đóng link và chặn thu trùng. Chỉ `RECEPTIONIST` thu tại quầy (BR29). VNPAY ngoài phạm vi.
-- [ ] Đặt và hủy chỗ qua API thật đang khóa cho Hội viên và Lễ tân. Xem kết quả kiểm thử đồng thời và BR26 ở §10.
+- [x] Đặt và hủy lớp nhóm cho Member và Receptionist đã mở sau khi xác minh BR25 và BR26 ở §13.
 - [x] Layout & component dùng chung: xem §9.1.
 
 - [ ] [#5 — Đặt lại tab khi Manager chuyển thành Receptionist](https://github.com/swp-team1/Front-End/issues/5).
 - [ ] [#6 — Phân biệt lỗi tải API với danh sách rỗng](https://github.com/swp-team1/Front-End/issues/6).
-- [ ] Nối `GET /audit-logs` và giao diện xem chi tiết user (FR-06/FR-15).
-- [ ] PRD AC-10: thêm nút tạo Member cho Lễ tân. BE đã cho phép, FE chưa làm.
+- [x] Manager xem nhật ký qua `GET /audit-logs` (#27). Tách việc này khỏi yêu cầu chi tiết hồ sơ FR-06.
+- [x] AC-10, Receptionist tạo Member trong Users (#27).
 - [ ] Trang danh sách rỗng vẫn hiển thị “Trang 1 / 0”.
 - [ ] Giới hạn đã chấp nhận ở giai đoạn này: nhân bản tab có thể sao chép refresh token. BE có thể phát hiện hai tab dùng lại token đã xoay và thu hồi các refresh token đang hoạt động.
 - [ ] HttpOnly cookie là thay đổi FE–BE có thể đánh giá ở giai đoạn sau. Token trong `sessionStorage` hiện có thể bị đọc nếu trang bị XSS.
@@ -305,6 +307,8 @@ Nền FE `25da0bb`, BE `dev 9dbbe9a`. Đường dẫn HTTP bên dưới có ti�
 
 ### 10.1 Booking và Payment
 
+> Mốc lịch sử. Trạng thái Booking hiện hành nằm ở [§13](#nghiem-thu).
+
 | Chức năng | FE → hook hoặc API client | HTTP, request → response | Trách nhiệm FE và BE |
 | --- | --- | --- | --- |
 | FR-21/25 · Lịch và chỗ đã đặt | [useBookingData](../src/features/booking/hooks/useBooking.ts#L13) → [bookingApi](../src/features/booking/api/bookingApi.ts#L21) | **GET** `/class-sessions/weekly?weekStart=YYYY-MM-DD`, `/class-sessions/{id}`, `/bookings/me` hoặc `/bookings?memberId=`; `/subscriptions/me`, `/subscriptions/members/{memberId}`; Lễ tân tìm qua `/users?role=MEMBER&status=ACTIVE&keyword=&page=0&size=20`. → Mảng buổi, `BookingResponse[]`, gói hoặc trang `items` hội viên. Từ khóa tìm trên tên, email và số điện thoại. | FE dùng query theo actor và ID hội viên, mô tả số chỗ/lượt đọc được. BE lấy danh tính từ phiên, phân quyền truy vấn theo endpoint. |
@@ -326,6 +330,8 @@ Nền FE `25da0bb`, BE `dev 9dbbe9a`. Đường dẫn HTTP bên dưới có ti�
 | FR-44/45 · AI | [AiWorkspace.submit](../src/features/ai/components/AiWorkspace.tsx#L130) → [aiApi.send](../src/features/ai/api/aiApi.ts#L12) | **POST** `/ai/chat`, `{conversationId,message}` hoặc `/ai/recommendations/workout`, `{preferences}` → `{conversationId,reply,createdAt}`. **GET** `/ai/conversations`, `/ai/conversations/{id}/messages` → lịch sử của chủ phiên. | FE giới hạn 4.000 ký tự chat/1.000 ký tự gợi ý, chỉ gửi một request đang chờ và giữ bản nháp khi lỗi; không có khóa provider trong FE. BE cấp quyền Member/Coach, gắn hội thoại với actor; gợi ý dùng hồ sơ người gọi. Chưa có gợi ý trực tiếp theo ID học viên hoặc dữ liệu lịch/dịch vụ sống cho trợ lý. [AIService](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/ai/service/AIService.java#L76) |
 
 ### 10.3 Trạng thái và điều kiện mở lại
+
+> Mốc lịch sử. Trạng thái Booking hiện hành nằm ở [§13](#nghiem-thu).
 
 - **Booking, Must-have FR-22–25.** Đọc lịch và chỗ đã đặt hoạt động với BE. Mở tạo sau khi BE chọn gói đúng BR26 trong cùng transaction, thống nhất `SCHEDULED` theo BR04. Mở hủy sau khi BE đọc lại trạng thái dưới khóa và test Member/Lễ tân đồng thời chỉ hoàn một lượt đúng BR25.
 - **Thanh toán, Must-have FR-29–32.** Kiểm tra trạng thái theo BE thật. Đối soát vẫn cần quy trình xử lý của Manager, chưa có thao tác hoàn tiền mới trong nhánh này. Đồng bộ lại khi giao dịch lỗi mạng/409; `FAILED` thiếu cờ thì giữ khóa.
@@ -451,7 +457,9 @@ Chạy bộ có nguồn về cơ (Hamner 2010), bước chân (Heiderscheit 2011
 | Câu lỗi BE                           |                       | [PT_ERRORS](../src/features/pt/ptRules.ts#L108)                                                                                                                                                                                                               | Dịch đúng câu trong `PtBookingService`, `PtAvailabilityService`.                                                                                                                                                                                                                                                  |
 | Mock                                 |                       | [ptMock](../src/mocks/ptMock.ts)                                                                                                                                                                                                                              | Cùng điều kiện, câu lỗi với BE. Không xét lịch dạy lớp nhóm của HLV khi tính giờ trống.                                                                                                                                                                                                                           |
 
-### 12.3 Gói theo loại và nhiều gói chờ
+### 12.3 Gói theo loại ở bản PT trước tích hợp
+
+> Quy tắc nhiều gói chờ đã được thay thế. Xem [§13](#nghiem-thu).
 
 | Luồng                | File, function                                                                                                                                                                                                                                                          | Thay đổi                                                                                                                              |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -477,4 +485,39 @@ Sau mỗi lần ghi, [usePtMutation](../src/features/pt/hooks/usePt.ts#L81) làm
 - Trình duyệt chế độ mock: 4 vai trò × 2 kích thước × 2 theme × 8 trang (dashboard, pt, attendance, payments, memberships, bookings, schedule, training), 128 lượt, không lỗi. Body Map chọn cơ mông ra Deadlift, giáo án Coach mở Back Squat.
 
 - PostgreSQL 17 cô lập, hai yêu cầu đặt PT trùng trả 201 và 409. Hai yêu cầu hủy PT trả 200 và 409. Số lượt lần lượt là 7, 6 và 7. PT và lớp nhóm trùng giờ của cùng hội viên chỉ có một yêu cầu thành công. Hai trạng thái điểm danh cạnh tranh chỉ lưu một hàng.
-- Guard đặt và hủy lớp nhóm vẫn khóa. BR25 còn hoàn hai lượt khi hai actor cùng hủy. BR26 còn dùng ID do client gửi khi fixture có hai gói nhóm cùng hiệu lực. Không thay đổi guard Payment. Không gọi cổng thanh toán hay gửi mail thật.
+- Ở mốc cũ ngày 12/12, guard đặt và hủy lớp nhóm vẫn khóa. BR25 còn hoàn hai lượt khi hai actor cùng hủy. BR26 còn dùng ID do client gửi khi fixture có hai gói nhóm cùng hiệu lực. Không thay đổi guard Payment. Không gọi cổng thanh toán hay gửi mail thật.
+
+<a id="nghiem-thu"></a>
+
+## 13. Nghiệm thu tích hợp ngày 14/12/2026
+
+Các đường dẫn API dưới đây có tiền tố `/api/v1`. Dòng FE theo `b025a39`, dòng BE theo `b4f15d5`. Chế độ API thật cần `VITE_USE_MOCK=false`. Mở trang ở chế độ mock chỉ chứng minh UI và dữ liệu mô phỏng.
+
+### Từ hội viên đến hóa đơn
+
+| Thao tác và mã FE | Request và kết quả | Ai kiểm tra |
+| --- | --- | --- |
+| Tạo Member và xem log · [usersApi.create](../src/features/users/api/usersApi.ts#L33), [getAuditLogs](../src/features/users/api/usersApi.ts#L65) | `POST /users` gửi CreateUserRequest, nhận UserItem. `GET /audit-logs` trả danh sách phân trang. | Lễ tân chỉ tạo Member. Manager đọc nhật ký. BE kiểm tra vai trò. |
+| Mua hoặc gia hạn · [membershipsApi](../src/features/memberships/api/membershipsApi.ts#L98), [pendingForMember](../src/shared/utils/pendingSubscription.ts#L7) | `POST /subscriptions` hoặc `/subscriptions/members/{memberId}` với `membershipPackageId`. Gia hạn bằng cách thêm `/{subscriptionId}/renew`. Nhận đăng ký `PENDING_PAYMENT`. | FE dùng lại mã đang chờ. Nếu phát hiện nhiều bản ghi chờ, khóa thanh toán để đối soát. [BE kiểm tra theo Member](https://github.com/swp-team1/Back-End/blob/b4f15d58e383b1b4c496e9a9a3e7d8b5ecae9a76/src/main/java/fpt/sportcentermanagement/modules/subscription/service/MemberSubscriptionService.java#L227) và trả 409 kể cả khi đổi loại gói. |
+| Bàn giao tại quầy · [goToCounterPayments](../src/features/memberships/components/StaffCounterSubscriptionsPanel.tsx#L77), [readCounterHandoff](../src/features/payments/counterHandoff.ts#L33), [submit](../src/features/payments/components/CounterPaymentPanel.tsx#L75) | `/payments?collectMemberId=…&collectSubscriptionId=…` cùng `location.state`. Đọc lại `GET /users/{id}`, `/subscriptions/members/{id}`, `/payments?memberId=…`. | Chỉ dùng ID để tra cứu. Từ chối tham số lặp hoặc mâu thuẫn với state hợp lệ. Trước khi thu, xác minh lại tài khoản, đúng đăng ký, giá và lịch sử giao dịch. |
+| Ghi nhận tiền · [recordCounterPayment](../src/features/payments/api/paymentsApi.ts#L165) | `POST /payments/offline` gửi `subscriptionId`, `paymentMethod`, `idempotencyKey`. So khớp `PAID`, Member, gói, phương thức và số tiền trả về. | BR29 chỉ Receptionist thao tác tại quầy. FE chống gửi lặp và đối chiếu số tiền nguyên VND với giá API. BE ghi giao dịch, hóa đơn và trạng thái gói. |
+| PayOS · [kiểm tra trước khi tạo link](../src/features/payments/components/RealPayosCheckout.tsx#L491), [điều kiện thu tiền](../src/features/payments/payosCheckout.ts#L144) | Đọc trạng thái giao dịch và đăng ký từ API. Callback chỉ là điểm quay lại. | Giữ điều kiện tạo lại, hủy và đối soát. HTTP 202 hoặc `RECONCILIATION_REQUIRED` chưa xác nhận thành công. Không dùng URL làm bằng chứng đã trả tiền. |
+
+### Đặt lớp và hoàn lượt
+
+- [bookingRealWrites](../src/features/booking/bookingRules.ts#L14) bật cả tạo và hủy. [pickSubscription](../src/features/booking/bookingRules.ts#L82) dự kiến gói lớp nhóm còn hạn và còn lượt hoặc không giới hạn.
+- [reserve](../src/features/booking/pages/BookingPage.tsx#L116) gọi [bookingApi.create](../src/features/booking/api/bookingApi.ts#L103). Member gửi `POST /bookings` với `classSessionId`. Receptionist gửi `POST /bookings/staff` thêm `memberId`. FE không gửi gói dự kiến trong chế độ thật. UI kiểm tra `CONFIRMED`, hội viên, buổi học và hiển thị `subscriptionId` do BE trả về.
+- BR26 do [BookingService.doCreateBooking](https://github.com/swp-team1/Back-End/blob/b4f15d58e383b1b4c496e9a9a3e7d8b5ecae9a76/src/main/java/fpt/sportcentermanagement/modules/booking/service/BookingService.java#L130) và [truy vấn gói](https://github.com/swp-team1/Back-End/blob/b4f15d58e383b1b4c496e9a9a3e7d8b5ecae9a76/src/main/java/fpt/sportcentermanagement/modules/subscription/repository/MemberSubscriptionRepository.java#L46) thực thi. BE chọn ngày hết hạn sớm nhất rồi ID nhỏ nhất, kiểm tra trùng lịch PT/lớp nhóm, sức chứa và trừ lượt.
+- [cancelBooking](../src/features/booking/pages/BookingPage.tsx#L176) gọi [bookingApi.cancel](../src/features/booking/api/bookingApi.ts#L114) với `POST /bookings/{id}/cancel` hoặc `/staff-cancel` thay cho `/cancel`, có thể gửi `cancellationReason`. FE cho hủy khi còn ít nhất 12 giờ. [BE khóa buổi và booking](https://github.com/swp-team1/Back-End/blob/b4f15d58e383b1b4c496e9a9a3e7d8b5ecae9a76/src/main/java/fpt/sportcentermanagement/modules/booking/service/BookingService.java#L234), kiểm tra hạn hủy và hoàn lượt một lần theo BR25.
+
+### Lịch, điểm danh và dữ liệu liên vai trò
+
+| Khu vực | Mã nguồn và cách kiểm chứng |
+| --- | --- |
+| Phòng tập | [RoomFormModal](../src/features/classes/components/RoomFormModal.tsx#L115) đọc lại [GET /class-sessions](../src/features/classes/api/classesApi.ts#L257) theo phòng, ngày và trạng thái SCHEDULED trước khi giảm sức chứa. Chặn khi truy vấn lỗi hoặc nhỏ hơn sức chứa hay số chỗ đã đặt của buổi sắp tới. BE chưa đảm bảo điều này khi gọi trực tiếp. |
+| Attendance | [SessionAttendance](../src/features/attendance/components/SessionAttendance.tsx#L138) hiển thị `fitnessGoal` nếu có trong `GET /class-sessions/{id}/students`. BE cho Manager, lễ tân, HLV chính hoặc dạy thay. HLV khác và Member nhận 403. Member xem lịch sử riêng. |
+| PT | [withinDates](../src/features/pt/api/ptApi.ts#L38) lọc ngày ở FE. `GET /pt/availabilities`, `/pt/bookings`, `/pt/bookings/coach/me` không gửi bộ lọc ngày. `/pt/bookings/me` lấy danh sách cá nhân. Bốn API lỗi 500 khi thử truyền ngày trên BE hiện tại. |
+| Reports | [validateCustomReportRange](../src/features/reports/api/reportsApi.ts#L65) kiểm tra ngày theo thứ tự, tối đa 366 ngày. [useManagerAnalyticsReport](../src/features/reports/hooks/useReports.ts#L13) đưa khoảng ngày vào khóa cache, giữ `staleTime: 0`. [getOverview](../src/features/reports/api/reportsApi.ts#L370) tổng hợp doanh thu, chuỗi thời gian, đăng ký, gói, phương thức và tỷ lệ lấp đầy. |
+| Support | [supportApi](../src/features/support/api/supportApi.ts#L80) tạo phiếu bằng `POST /support-requests`, nhận xử lý bằng `PATCH /support-requests/{id}/assign`, chuyển bước bằng `PATCH /support-requests/{id}/status`. BR30 đi từ OPEN qua IN_PROGRESS, RESOLVED tới CLOSED. [Ba truy vấn](../src/features/support/hooks/useSupportTickets.ts#L57) danh sách nhân viên, cá nhân và chi tiết đọc lại khi mở lại màn hình. |
+
+**Bằng chứng ngày 13/12.** PostgreSQL 17 cô lập, hai lần hủy cùng lúc trả 200 và 409, số lượt từ 9 lên 10. Hai gói hợp lệ cho kết quả gói #2 hết hạn trước dù request kiểm thử chỉ định #1. Nhấp đúp tạo một khoản thu tại quầy, mỗi giao dịch đã trả có đúng một hóa đơn. Manager thấy doanh thu tăng 123.456 đồng khi mở lại Reports. Member thấy phiếu đã đóng sau khi lễ tân xử lý. Xem [phạm vi nghiệm thu và các giới hạn](FE_Redesign_Handover.md).

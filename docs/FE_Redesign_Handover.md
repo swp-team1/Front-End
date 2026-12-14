@@ -1,20 +1,77 @@
-# SportCore · Bàn giao FE redesign
+# SportCore FE · Bàn giao nghiệm thu demo 16/12/2026
 
-## Trạng thái nhánh
+Mốc kiểm tra ngày 14/12 là [FE b025a39](https://github.com/swp-team1/Front-End/tree/b025a39b9f77585b06de1fd476ce553b3a4f7ae2) với [BE dev b4f15d5](https://github.com/swp-team1/Back-End/tree/b4f15d58e383b1b4c496e9a9a3e7d8b5ecae9a76). PR tổng hợp giữ nguyên mã chạy ở mốc này và bổ sung hai tài liệu. Sau khi merge, cả nhóm dùng `origin/main` để nghiệm thu. Tạm dừng phát triển tính năng. Tra cứu [file, hàm, endpoint và quy tắc nghiệp vụ](FE_Traceability.md#nghiem-thu).
 
-Nhánh `feat/ui-redesign` dựa trên baseline `286882d`. Baseline là cây local ghép `origin/main 5433d3b` với bảy head dưới đây. Claude bàn giao 85 file tracked sửa/xóa và 44 file mới. Commit redesign chứa phần UI của Claude, các sửa sau review và hai tài liệu bàn giao. BE kiểm tra tại `origin/dev 9dbbe9a`.
+## Đồng bộ và chạy FE
 
-| PR | Head trong baseline | Phạm vi và đầu mối |
+Dùng Node 24 LTS và npm. Chạy từ thư mục repository. Kiểm tra `git status --short --branch` trước. Nếu còn thay đổi cục bộ hoặc `main` đang mở ở worktree khác, giữ nguyên chỗ làm việc đó và dùng một checkout sạch. Nếu `--ff-only` báo phân kỳ, dừng để đối chiếu lịch sử.
+
+```bash
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+node -v
+npm ci
+```
+
+Ở Windows CMD, dùng `cd /d D:\hochanh\SWP\Front-End` để chuyển cả ổ đĩa và thư mục. Khởi động BE thử nghiệm ở cổng 8080 trước khi chạy FE thật.
+
+```bat
+set "VITE_API_BASE_URL=http://localhost:8080"
+set "VITE_USE_MOCK=false"
+npm run dev
+```
+
+Trong PowerShell dùng các lệnh sau thay cho khối CMD.
+
+```powershell
+$env:VITE_API_BASE_URL = 'http://localhost:8080'
+$env:VITE_USE_MOCK = 'false'
+npm run dev
+```
+
+Mở địa chỉ Vite in ra, thường là http://localhost:5173. Để diễn tập UI bằng dữ liệu mẫu, đổi `false` thành `true` và khởi động lại Vite. Không dùng kết quả mock để xác nhận dữ liệu liên vai trò.
+
+## Phạm vi và người kiểm tra
+
+| Người kiểm tra | Phần đã tích hợp | Điều kiện nghiệm thu |
 | --- | --- | --- |
-| [#15](https://github.com/swp-team1/Front-End/pull/15) | `7edc4dd` | Discipline, Room, SportClass · Minh (@TenHoiNgan) |
-| [#18](https://github.com/swp-team1/Front-End/pull/18) | `689baee` | Reports API · Tường |
-| [#19](https://github.com/swp-team1/Front-End/pull/19) | `c4892ed` | Support API · Tường |
-| [#20](https://github.com/swp-team1/Front-End/pull/20) | `39ebc2e` | Schedule/ClassSession · Tường |
-| [#21](https://github.com/swp-team1/Front-End/pull/21) | `335eeab` | Payment/reconciliation · Quý |
-| [#22](https://github.com/swp-team1/Front-End/pull/22) | `6a88595` | Homepage/stepper · Quý |
-| [#23](https://github.com/swp-team1/Front-End/pull/23) | `5cec00b` | Booking · Quý |
+| Minh | #15, #30 · môn, phòng, lớp, gói nhóm và PT, đăng ký và gia hạn, bàn giao quầy, hiển thị mục tiêu tập | Mỗi Member có tối đa một đăng ký chờ. Không cho giảm sức chứa dưới buổi sắp tới. Kiểm tra hai loại gói và giao diện của bốn vai trò. |
+| Tường | #18–20, #27–28 và `bcc32ee` · Reports, Support, Schedule, Users, Audit Log, danh sách học viên | Lễ tân tạo được Member. Manager mở lại báo cáo và log thấy dữ liệu mới. HLV chỉ xem danh sách thuộc buổi được phép. Member thấy phiếu đã đóng. |
+| Quý | #21–26, #29 và tích hợp · thanh toán, hóa đơn, Booking, trang chủ, giao diện chung, hồ sơ, thông báo, điểm danh, giáo án, bản đồ cơ, AI và PT | Kiểm tra ID gói thực trừ lượt, hoàn đúng một lần, chống thu trùng, phân quyền và dữ liệu liên vai trò. Không chuyển tiền thật khi demo. |
 
-`origin/fix/memberships-review-sync` ở `4232374`, gồm `c07c2cc` và `4232374`. Hai commit chưa nằm trong baseline. `git merge-tree --write-tree 286882d origin/fix/memberships-review-sync` xác nhận conflict ở `src/mocks/paymentsMock.ts` và `src/shared/constants/routes.ts`. Redesign còn đụng trực tiếp `StaffCounterSubscriptionsPanel.tsx` mà Minh sửa. Đọc riêng hai hành vi mới của Minh, khóa đổi Member khi mutation đang chạy và đồng bộ subscription mock sau thanh toán. Bảo toàn đọc handoff bằng URL/route contract của Minh và khả năng xử lý state hợp lệ từ #21. Không lấy toàn bộ phiên bản một phía trong file có conflict.
+Nhánh cũ `fix/memberships-review-sync` có hai SHA riêng `c07c2cc` và `4232374`. Các hành vi khóa đổi hội viên, bàn giao URL/state và đồng bộ gói mock đã có ở #30. Không ghép lại hai commit cũ. Một số PR xếp chồng có thể vẫn mở vì đích là nhánh trung gian. Dùng `git merge-base --is-ancestor <head-sha> origin/main` để kiểm tra từng đầu nhánh. Mã thoát 0 xác nhận commit có trong lịch sử.
+
+## Kịch bản nghiệm thu liên vai trò
+
+1. Dùng dữ liệu thử nghiệm. Lễ tân tạo hội viên và đăng ký một gói nhóm. Kiểm tra Member thấy đúng mã đăng ký trên Dashboard, Membership và Payment.
+2. Lễ tân đi từ Membership sang Payment. Xác nhận đúng người, gói và giá từ API. Chỉ thử thu tiền mặt mô phỏng nghiệp vụ trên cơ sở dữ liệu thử. Kiểm tra gói kích hoạt đúng ngày, có một hóa đơn, doanh thu và nhật ký đổi tương ứng.
+3. Chọn lớp có chỗ, còn đủ thời gian hủy. Member đặt rồi lễ tân hủy hộ. Đổi chiều và so số lượt trước/sau. Booking thật đã mở cho cả hai vai trò sau xác minh BR25/BR26.
+4. HLV xem danh sách và mục tiêu tập ở buổi được phân công. Thử lịch PT riêng. Học viên xem lịch sử cá nhân.
+5. Member gửi yêu cầu hỗ trợ. Lễ tân nhận, xử lý, ghi kết quả rồi đóng. Mở lại Support bằng phiên Member và đối chiếu kết quả.
+6. Khi có lỗi, ghi SHA FE/BE, vai trò, bước tái hiện, mã HTTP và mã bản ghi thử. Không đưa token, mật khẩu hoặc thông tin hội viên thật vào biên bản.
+
+## Kết quả và giới hạn
+
+- Ngày 14/12 trên Node 24.23.0, typecheck, ESLint, `git diff --check`, Vitest 376/376 trong mỗi chế độ và hai bản build đều đạt. Chrome mở trang chủ, đăng nhập và chuyển khách chưa xác thực từ Dashboard về đăng nhập ở cả hai bản build.
+- E2E ngày 13/12 trên PostgreSQL 17 biệt lập đã kiểm tra các luồng trọng tâm ở cùng source. Vitest chế độ API dùng test double. Lượt chốt không chạy lại toàn bộ E2E, không kiểm chứng giao dịch PayOS production, email thật hoặc AI provider thật.
+- **P1 BE** · Phòng 18 chỗ có buổi 10 chỗ vẫn có thể giảm còn 5 qua API. Giữ kiểm tra lịch trước khi lưu ở FE. BE cần bảo đảm ràng buộc cả khi có cập nhật đồng thời.
+- **P2 BE** · Lọc ngày ở bốn API PT có thể trả 500 với SQLState `42P18`. Giữ lọc ngày phía client đến khi kiểm thử lại trên PostgreSQL. P1 và P2 đã được chấp nhận cho đợt nghiệm thu FE.
+- **Theo dõi FE** · Một số test router phát sinh log XHR khi truy vấn số thông báo chưa đọc chưa được mock. Vite cảnh báo chunk JS trên 500 kB. Giữ nguyên chốt đối soát PayOS, không dựa vào callback để xác nhận đã trả tiền.
+
+## Phục hồi nếu nghiệm thu phát hiện lỗi nghiêm trọng
+
+Mốc trước tích hợp là `5433d3b65a741d469f790fe81194508a97c5e6c8`. Kiểm tra merge commit có cha thứ nhất đúng mốc này và cha thứ hai là đầu PR tổng hợp. Nếu phải lùi, tạo PR revert từ `origin/main` mới nhất sau khi được phê duyệt. Thay `MERGE_SHA` bên dưới bằng SHA merge thực tế.
+
+```bash
+git fetch origin
+git show -s --format="%H %P" MERGE_SHA
+git switch -c revert/sportcore-demo origin/main
+git revert -m 1 MERGE_SHA
+```
+
+Kiểm tra lại thay đổi và chạy test, build cả hai chế độ trước khi gửi PR revert. Revert FE không khôi phục dữ liệu đã ghi trên BE. Không reset hoặc force push nhánh chung.
 
 ## Trước và sau
 
@@ -37,6 +94,30 @@ Nhánh `feat/ui-redesign` dựa trên baseline `286882d`. Baseline là cây loca
 - Giữ link trực tiếp, Back/Forward và F5 của checkout. Đóng overlay là điều hướng. Hủy PayOS là hành động nghiệp vụ riêng. Tôn trọng 202, `RECONCILIATION_REQUIRED`, `canRetryOnline`, `canPayOffline`. Không dùng query callback làm xác nhận trả tiền.
 
 `DESIGN.md` · `Kiến trúc Phase 0` · [index.css](../src/index.css) · [shared/theme/themeStore.ts](../src/shared/theme/themeStore.ts) · [app/AppLayers.tsx](../src/app/AppLayers.tsx)
+
+
+## Hồ sơ redesign ngày 11/12
+
+Các ghi nhận dưới đây thuộc mốc redesign trước tích hợp. Dùng bảng nghiệm thu ở đầu tài liệu cho quyết định hiện tại.
+
+<details>
+<summary>Tra cứu bằng chứng review, phân công và quy trình Git cũ</summary>
+
+## Trạng thái nhánh
+
+Nhánh `feat/ui-redesign` dựa trên baseline `286882d`. Baseline là cây local ghép `origin/main 5433d3b` với bảy head dưới đây. Claude bàn giao 85 file tracked sửa/xóa và 44 file mới. Commit redesign chứa phần UI của Claude, các sửa sau review và hai tài liệu bàn giao. BE kiểm tra tại `origin/dev 9dbbe9a`.
+
+| PR | Head trong baseline | Phạm vi và đầu mối |
+| --- | --- | --- |
+| [#15](https://github.com/swp-team1/Front-End/pull/15) | `7edc4dd` | Discipline, Room, SportClass · Minh (@TenHoiNgan) |
+| [#18](https://github.com/swp-team1/Front-End/pull/18) | `689baee` | Reports API · Tường |
+| [#19](https://github.com/swp-team1/Front-End/pull/19) | `c4892ed` | Support API · Tường |
+| [#20](https://github.com/swp-team1/Front-End/pull/20) | `39ebc2e` | Schedule/ClassSession · Tường |
+| [#21](https://github.com/swp-team1/Front-End/pull/21) | `335eeab` | Payment/reconciliation · Quý |
+| [#22](https://github.com/swp-team1/Front-End/pull/22) | `6a88595` | Homepage/stepper · Quý |
+| [#23](https://github.com/swp-team1/Front-End/pull/23) | `5cec00b` | Booking · Quý |
+
+`origin/fix/memberships-review-sync` ở `4232374`, gồm `c07c2cc` và `4232374`. Hai commit chưa nằm trong baseline. `git merge-tree --write-tree 286882d origin/fix/memberships-review-sync` xác nhận conflict ở `src/mocks/paymentsMock.ts` và `src/shared/constants/routes.ts`. Redesign còn đụng trực tiếp `StaffCounterSubscriptionsPanel.tsx` mà Minh sửa. Đọc riêng hai hành vi mới của Minh, khóa đổi Member khi mutation đang chạy và đồng bộ subscription mock sau thanh toán. Bảo toàn đọc handoff bằng URL/route contract của Minh và khả năng xử lý state hợp lệ từ #21. Không lấy toàn bộ phiên bản một phía trong file có conflict.
 
 ## Module đã có UI và API nối
 
@@ -107,3 +188,6 @@ Chưa thấy bằng chứng bypass phân quyền, xác nhận PAID từ callback
 - **API thật trên Chromium.** BE Spring đúng 9dbbe9a và PostgreSQL 17 tạo mới. Đăng nhập bốn role. Kiểm Users, Classes, Schedule, Membership, Booking, Payment, Reports và Support theo vai trò. Guard Reports chặn ba role ngoài Manager. Member hủy chỗ được hoàn một lượt. Kiểm overlay Esc, focus, F5, Forward và không POST khi mở/đóng. Seed tiền mặt giả trong DB riêng để có invoice/payment fixture. Không yêu cầu gateway PayOS hoặc email thật.
 - **Các giới hạn.** Chưa kiểm giao dịch PayOS, timeout/late webhook với gateway, OTP/SMTP và chưa chạy E2E toàn bộ màn hình. Vite vẫn cảnh báo kích thước chunk. Impeccable có một cảnh báo viền trạng thái ở SessionDetailPanel, giữ nguyên nhấn thị giác của thiết kế đã duyệt.
 - **Log.** Log và ảnh kiểm thử được lưu ngoài repository. Kết quả được ghi ở trên và trong Draft PR.
+
+
+</details>
