@@ -53,14 +53,14 @@ Component (onClick / onSubmit)
 
 | Chức năng | Component hoặc handler | API client và endpoint | Request | BE `data` |
 |---|---|---|---|---|
-| Đăng nhập (FR-02 / UC-02) | `LoginPage.tsx:82` → `authenticate` `authStore.ts:120` → Dashboard; nhận `location.state` (`registeredEmail`, `successMessage`) để điền sẵn email và hiện banner `role="status"` | `authApi.ts:32` **POST** `/api/v1/auth/login` | `{ email, password }` | `AuthResponse { accessToken, refreshToken, tokenType, expiresInSeconds, user }` |
-| Đăng nhập nhanh trong mock | `LoginPage.tsx:114` → `switchDemoRole` `authStore.ts:159` | – | Chọn một vai trò demo (4 actor) | `DEMO_USERS` trong `src/mocks/authMock.ts` |
-| Đăng ký Member (FR-01 / UC-01) | `RegisterPage.tsx:46` → `authApi.register` → thu hồi refresh token vừa cấp (`authApi.logout`, best-effort) → `navigate('/login', { replace: true, state })` | `authApi.ts:44` **POST** `/api/v1/auth/register`, sau đó `authApi.ts:67` **POST** `/api/v1/auth/logout` | `{ fullName, email, phone, password }` | 201 với `AuthResponse`, vai trò `MEMBER`; FE không tự lưu phiên mà chuyển về `/login` đăng nhập thủ công |
-| Làm mới phiên (FR-46, BR27) | `httpClient.ts:103` → `authStore.ts:204` | `authApi.ts:56` **POST** `/api/v1/auth/refresh` | `{ refreshToken }` | `AuthResponse` mới |
-| Đăng xuất (FR-46) | `DashboardLayout.tsx:49` → `authStore.ts:148` | `authApi.ts:67` **POST** `/api/v1/auth/logout` | `{ refreshToken }` | `null`. FE xóa phiên ngay và gửi token đã xoay nếu refresh của phiên đó đang chờ. |
-| Khôi phục phiên khi tải lại trang (F5) | `main.tsx:8` → `restoreSession` `authStore.ts:97` | `authApi.getCurrentUser` `authApi.ts:24` **GET** `/api/v1/users/me` | Bearer access token đã lưu | `UserDetailResponse`; FE lấy `id, email, fullName, phone, role, accountStatus, lastLoginAt` |
-| Quên mật khẩu (FR-47) | `ForgotPasswordPage.tsx:35` | `authApi.ts:76` **POST** `/api/v1/auth/forgot-password` | `{ email }` | `null`. BE trả cùng thông báo cho email có và không có tài khoản. FE xác nhận bằng email đã nhập. |
-| Đặt lại mật khẩu (FR-47) | `ResetPasswordPage.tsx:47` đọc `?token=`, `:51` gửi form | `authApi.ts:85` **POST** `/api/v1/auth/reset-password` | `{ token, newPassword }` | `null` |
+| Đăng nhập (FR-02 / UC-02) | `LoginPage.tsx:83` → `authenticate` `authStore.ts:120` → Dashboard; nhận `location.state` (`registeredEmail`, `successMessage`) để điền sẵn email và hiện banner `role="status"` | `authApi.ts:35` **POST** `/api/v1/auth/login` | `{ email, password }` | `AuthResponse { accessToken, refreshToken, tokenType, expiresInSeconds, user }` |
+| Đăng nhập nhanh trong mock | `LoginPage.tsx:124` → `switchDemoRole` `authStore.ts:159` | – | Chọn một vai trò demo (4 actor) | `DEMO_USERS` trong `src/mocks/authMock.ts` |
+| Đăng ký Member (FR-01 / UC-01) | `RegisterPage.onSubmit:47` → thu hồi refresh token và yêu cầu OTP → `/verify-otp` | `authApi.ts:47` **POST** `/api/v1/auth/register`, sau đó `authApi.ts:91` **POST** `/api/v1/auth/logout` và gửi OTP theo §2.4 | `{ fullName, email, phone, password }` | 201 với `AuthResponse`, vai trò `MEMBER`. FE không tạo phiên. |
+| Làm mới phiên (FR-46, BR27) | `httpClient.ts:103` → `authStore.ts:204` | `authApi.ts:80` **POST** `/api/v1/auth/refresh` | `{ refreshToken }` | `AuthResponse` mới |
+| Đăng xuất (FR-46) | `DashboardLayout.tsx:49` → `authStore.ts:148` | `authApi.ts:91` **POST** `/api/v1/auth/logout` | `{ refreshToken }` | `null`. FE xóa phiên ngay và gửi token đã xoay nếu refresh của phiên đó đang chờ. |
+| Khôi phục phiên khi tải lại trang (F5) | `main.tsx:8` → `restoreSession` `authStore.ts:97` | `authApi.getCurrentUser` `authApi.ts:27` **GET** `/api/v1/users/me` | Bearer access token đã lưu | `UserDetailResponse`; FE lấy `id, email, fullName, phone, role, accountStatus, lastLoginAt` |
+| Quên mật khẩu (FR-47) | `ForgotPasswordPage.tsx:35` | `authApi.ts:100` **POST** `/api/v1/auth/forgot-password` | `{ email }` | `null`. BE trả cùng thông báo cho email có và không có tài khoản. FE xác nhận bằng email đã nhập. |
+| Đặt lại mật khẩu (FR-47) | `ResetPasswordPage.tsx:47` đọc `?token=`, `:51` gửi form | `authApi.ts:109` **POST** `/api/v1/auth/reset-password` | `{ token, newPassword }` | `null` |
 | Chặn trang khi chưa đăng nhập | `RouteGuards.tsx:31` `ProtectedRoute` | – | – | Chuyển đến `/login` |
 | Chặn trang khách khi đã đăng nhập | `RouteGuards.tsx:43` `GuestOnlyRoute` | – | – | Chuyển đến `/dashboard` |
 | Chặn trang sai vai trò và lọc menu | `RouteGuards.tsx:58`, `DashboardLayout.tsx:45` | – | – | Chuyển đến `/403` khi vai trò nằm ngoài danh sách của route |
@@ -72,9 +72,9 @@ Profile BE `dev` in mã đặt lại mật khẩu ra log khi `app.auth.log-reset
 | Rule | Ở FE | Do BE đảm bảo tại `602099c` |
 |---|---|---|
 | Email và mật khẩu đăng nhập | Email đúng định dạng, mật khẩu khác chuỗi trắng tại `LoginPage.tsx:19`. | `LoginRequest` dùng `@Email` và `@NotBlank`. `AuthService.login` kiểm tra mật khẩu và trạng thái tài khoản. |
-| Mật khẩu mới 8–72 ký tự | `RegisterPage.tsx:15`, `ResetPasswordPage.tsx` (`resetSchema`). Xác nhận mật khẩu trùng chỉ kiểm tra ở FE. | `RegisterRequest`, `ResetPasswordRequest` và `CreateUserRequest` dùng `@Size(min = 8, max = 72)`. |
-| Họ tên, email và số điện thoại khi đăng ký | `RegisterPage.tsx:15`: họ tên tối đa 150, email tối đa 255, SĐT 9–30 ký tự. | `RegisterRequest` giới hạn SĐT tối đa 30 và cho phép bỏ trống. |
-| BR01 email duy nhất | `RegisterPage.tsx:50` gắn lỗi 409 vào trường email. | `AuthService.register` kiểm tra email không phân biệt hoa thường. BE trả 409, trong khi AC-02 ghi 400 tại trường email. |
+| Mật khẩu mới 8–72 ký tự | `RegisterPage.tsx:16`, `ResetPasswordPage.tsx` (`resetSchema`). Xác nhận mật khẩu trùng chỉ kiểm tra ở FE. | `RegisterRequest`, `ResetPasswordRequest` và `CreateUserRequest` dùng `@Size(min = 8, max = 72)`. |
+| Họ tên, email và số điện thoại khi đăng ký | `RegisterPage.tsx:16`: họ tên tối đa 150, email tối đa 255, SĐT 9–30 ký tự. | `RegisterRequest` giới hạn SĐT tối đa 30 và cho phép bỏ trống. |
+| BR01 email duy nhất | `RegisterPage.tsx:67` gắn lỗi 409 vào trường email. | `AuthService.register` kiểm tra email không phân biệt hoa thường. BE trả 409, trong khi AC-02 ghi 400 tại trường email. |
 | BR18 tài khoản khóa hoặc ngừng hoạt động | Hiện lỗi của BE tại form. | `AuthService.assertActiveAccount` trả 403. `JwtAuthenticationFilter` kiểm tra tài khoản đang hoạt động. |
 | BR27 vòng đời token | Chia sẻ refresh trong phiên, giới hạn retry một lần và thu hồi refresh token qua logout. | Access JWT mặc định 15 phút, refresh token 7 ngày. `AuthService.refresh` xoay token và thu hồi các refresh token đang hoạt động khi phát hiện token đã bị thu hồi được dùng lại. `logout` thu hồi token được gửi. Access JWT đã cấp giữ hạn riêng. |
 | BR27 mã đặt lại mật khẩu | Gửi mã và mật khẩu mới. | `AuthService.forgotPassword`/ `resetPassword` dùng mã băm, mặc định 15 phút và dùng một lần. Khi đổi mật khẩu thành công, BE thu hồi refresh token đang hoạt động của tài khoản. |
@@ -84,7 +84,7 @@ Profile BE `dev` in mã đặt lại mật khẩu ra log khi `app.auth.log-reset
 
 | Mục | Thay đổi |
 |---|---|
-| A1 | Login và register đọc `AuthResponse` phẳng và lưu theo phiên. |
+| A1 | Login và register đọc `AuthResponse` phẳng. Chỉ đăng nhập mới lưu phiên. |
 | A2 | Logout xóa phiên FE ngay, đồng thời thu hồi refresh token mới nhất của phiên đó qua BE. |
 | A3 | Refresh được dùng chung cho nhiều 401, tránh xoay lần nữa khi 401 đến muộn và chặn retry xuyên tài khoản. |
 | A4 | Form quên mật khẩu chấp nhận `data: null` và giữ thông báo chung. |
@@ -92,7 +92,35 @@ Profile BE `dev` in mã đặt lại mật khẩu ra log khi `app.auth.log-reset
 | A6 | Enum, route, menu, dashboard và mock dùng `MANAGER`. |
 | A7 | Phiên trong `sessionStorage` được xác minh bằng `GET /users/me` trước khi mở trang. Lỗi xác minh hiện lựa chọn thử lại hoặc đăng xuất. |
 | A8 | Sửa `src/mocks/authMock.ts` & `authApi.ts`: lưu tài khoản vừa đăng ký trong bộ nhớ mock (không ghi mật khẩu plaintext vào `localStorage`/`sessionStorage`), chuẩn hóa email, trả `409` khi trùng email và `401` khi sai mật khẩu, xoay refresh token theo đúng `userId` và thu hồi token khi `logout`, giữ nguyên 4 tài khoản `DEMO_USERS`. |
-| A9 | Chuẩn hóa luồng đăng ký theo PRD UC-01/AC-01 trên `RegisterPage.tsx` & `LoginPage.tsx` (giữ nguyên giao diện split-screen PR #9): đăng ký xong thu hồi best-effort refresh token vừa cấp (BR27), không tự động tạo phiên, chuyển về `/login` kèm thông báo thành công (`role="status"`) và điền sẵn email để người dùng đăng nhập thủ công. |
+| A9 | UC-01 xác thực email trước khi chuyển tới Login. Xem §2.4 về giới hạn của BE và trường hợp gửi mã thất bại. |
+
+### 2.4 UC-01 · Xác thực email sau đăng ký
+
+**Giới hạn bảo mật.** BE `606dabc` vẫn cấp cả hai token lúc đăng ký và chưa kiểm tra `emailVerifiedAt` khi đăng nhập. FE không lưu cặp token đó. Nếu thu hồi refresh token thất bại, token có thể còn hiệu lực trên BE. Tab chỉ lưu email và mốc cho phép gửi lại để khôi phục giao diện. Muốn bắt buộc xác thực cần đổi chính sách ở BE, kể cả cách xử lý tài khoản cũ, demo và tài khoản do lễ tân tạo. Không dùng OTP này cho quên hoặc đặt lại mật khẩu.
+
+| Thao tác | Handler và API FE | Đường đi trên BE và quy tắc |
+|---|---|---|
+| Tạo tài khoản | [RegisterPage.onSubmit L47](../src/features/auth/pages/RegisterPage.tsx#L47) gọi register, sau đó chạy song song logout và yêu cầu gửi OTP. Dù gửi thất bại vẫn sang [route /verify-otp L45](../src/app/router.tsx#L45). | [AuthController L44–66](https://github.com/swp-team1/Back-End/blob/606dabc1d9600b26eda76fd9fd0d9231123182a1/src/main/java/fpt/sportcentermanagement/modules/auth/controller/AuthController.java#L44) → [AuthService.register L73, login L94, logout L147](https://github.com/swp-team1/Back-End/blob/606dabc1d9600b26eda76fd9fd0d9231123182a1/src/main/java/fpt/sportcentermanagement/modules/auth/service/AuthService.java#L73). Email trùng trả 409. |
+| Gửi hoặc gửi lại | [VerificationForm.send L76](../src/features/auth/pages/VerifyOtpPage.tsx#L76) hoặc Register → [requestEmailOtp L48](../src/features/auth/pendingOtp.ts#L48) → [authApi.sendOtp L58](../src/features/auth/api/authApi.ts#L58) → **POST** `/api/v1/auth/otp/send`. Gửi lại chỉ gọi API OTP. | [AuthController.sendOtp L88](https://github.com/swp-team1/Back-End/blob/606dabc1d9600b26eda76fd9fd0d9231123182a1/src/main/java/fpt/sportcentermanagement/modules/auth/controller/AuthController.java#L88) → [EmailOtpService.sendOtp L81](https://github.com/swp-team1/Back-End/blob/606dabc1d9600b26eda76fd9fd0d9231123182a1/src/main/java/fpt/sportcentermanagement/modules/auth/service/EmailOtpService.java#L81) → khóa tài khoản, [kiểm tra theo email và purpose, vô hiệu mã cũ L20–35](https://github.com/swp-team1/Back-End/blob/606dabc1d9600b26eda76fd9fd0d9231123182a1/src/main/java/fpt/sportcentermanagement/modules/auth/repository/EmailOtpTokenRepository.java#L20). BE trả 200 chung kể cả khi không có tài khoản ACTIVE, trong 60 giây chờ hoặc đã cấp 5 mã trong một giờ. Không đảm bảo thư đã tới. |
+| Nhập và xác minh | [OtpDigitsInput.insert L15](../src/features/auth/components/OtpDigitsInput.tsx#L15) giữ số 0 đầu. [VerificationForm.verify L99](../src/features/auth/pages/VerifyOtpPage.tsx#L99) → [authApi.verifyOtp L67](../src/features/auth/api/authApi.ts#L67) → **POST** `/api/v1/auth/otp/verify`. Kiểm tra verified, email và purpose trước khi xóa trạng thái chờ. | [AuthController.verifyOtp L98](https://github.com/swp-team1/Back-End/blob/606dabc1d9600b26eda76fd9fd0d9231123182a1/src/main/java/fpt/sportcentermanagement/modules/auth/controller/AuthController.java#L98) → [EmailOtpService.verifyOtp L124](https://github.com/swp-team1/Back-End/blob/606dabc1d9600b26eda76fd9fd0d9231123182a1/src/main/java/fpt/sportcentermanagement/modules/auth/service/EmailOtpService.java#L124) → [mã mới nhất chưa dùng L15](https://github.com/swp-team1/Back-End/blob/606dabc1d9600b26eda76fd9fd0d9231123182a1/src/main/java/fpt/sportcentermanagement/modules/auth/repository/EmailOtpTokenRepository.java#L15). Mặc định hết hạn sau 5 phút. Sai hoặc hết hạn trả 400. Lần sai thứ 5 đánh dấu đã dùng và vẫn trả 400. FE cũng xử lý 429 và lỗi mạng. Đúng mã thì đánh dấu đã dùng và đặt emailVerifiedAt ở L167. |
+| Vào lại | [Login L143](../src/features/auth/pages/LoginPage.tsx#L143) cho khách yêu cầu mã. [Profile L364](../src/features/profile/pages/ProfilePage.tsx#L364) dùng email phiên hiện tại. | Khách xác thực xong về Login với email điền sẵn, đăng nhập thủ công. Người đã đăng nhập giữ nguyên phiên. DTO hồ sơ chưa cung cấp trạng thái xác thực nên liên kết không kết luận email đã xác thực hay chưa. |
+
+[DTO L49–59](../src/features/auth/types.ts#L49) và [OtpPurpose L3](../src/shared/constants/enums.ts#L3). Ví dụ JSON theo thứ tự request gửi, response gửi, request xác minh, response xác minh. Mã minh họa là chuỗi. Nội dung message do BE cung cấp.
+
+```json
+{"email":"member@example.test","purpose":"EMAIL_VERIFICATION"}
+```
+```json
+{"code":200,"message":"If an active account exists for that email, an OTP code has been sent","data":null}
+```
+```json
+{"email":"member@example.test","purpose":"EMAIL_VERIFICATION","otp":"045678"}
+```
+```json
+{"code":200,"message":"OTP verified successfully","data":{"email":"member@example.test","purpose":"EMAIL_VERIFICATION","verified":true,"verifiedAt":"2026-12-16T16:00:00Z"}}
+```
+
+[Mock L15–34](../src/mocks/otpMock.ts#L15) chỉ nạp khi bật mock. Mã và tài khoản mock nằm trong bộ nhớ, tải lại toàn bộ ứng dụng sẽ mất dữ liệu mock. [pendingOtp L14–24](../src/features/auth/pendingOtp.ts#L14) không lưu mã, mật khẩu hoặc token.
 
 ## 3. Quản lý người dùng (`/users`) – FR-04, FR-05, FR-06, FR-15
 
@@ -275,7 +303,7 @@ Phần này thay cho mô tả hiện trạng của các mục lịch sử trên.
 
 | Thao tác và FR/BR | Component, event và API | Request → response | FE thực thi | BE đảm bảo |
 | --- | --- | --- | --- | --- |
-| UC01 đăng ký; UC02 đăng nhập | `RegisterPage.onSubmit`, `LoginPage.onSubmit` → `authApi` · **POST** `/auth/register`, `/auth/login` | `fullName,email,phone,password` hoặc `email,password` → `accessToken,refreshToken,tokenType,expiresInSeconds,user` | Validation, gắn 409 vào email, chuyển Register → Login. Quick login chỉ mock. | Email duy nhất, BCrypt, tài khoản ACTIVE, cấp JWT. [RegisterPage.tsx](../src/features/auth/pages/RegisterPage.tsx#L46) · [LoginPage.tsx](../src/features/auth/pages/LoginPage.tsx#L82) · [AuthService.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/auth/service/AuthService.java#L72) |
+| UC01 đăng ký; UC02 đăng nhập | `RegisterPage.onSubmit`, `LoginPage.onSubmit` → `authApi` · **POST** `/auth/register`, `/auth/login` | `fullName,email,phone,password` hoặc `email,password` → `accessToken,refreshToken,tokenType,expiresInSeconds,user` | Validation, gắn 409 vào email, chuyển Register → Verify OTP → Login (§2.4). Quick login chỉ mock. | Email duy nhất, BCrypt, tài khoản ACTIVE, cấp JWT. [RegisterPage.tsx](../src/features/auth/pages/RegisterPage.tsx#L47) · [LoginPage.tsx](../src/features/auth/pages/LoginPage.tsx#L83) · [AuthService.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/auth/service/AuthService.java#L72) |
 | FR46/47 · BR27 | `httpClient` response interceptor và Auth store → **POST** `/auth/refresh`, `/auth/logout`, **GET** `/users/me`; Forgot/Reset `onSubmit` → **POST** `/auth/forgot-password`, `/auth/reset-password` | `refreshToken` → token mới hoặc void. `email` → data null. `token,newPassword` → void. | Một refresh đang chạy, retry request sau refresh, xác minh phiên trước ProtectedRoute, clear cache khi đổi phiên/role. | Xoay/thu hồi refresh token, kiểm mã đã dùng/quá hạn. SMTP cần cấu hình. [httpClient.ts](../src/shared/api/httpClient.ts#L82) · [ForgotPasswordPage.tsx](../src/features/auth/pages/ForgotPasswordPage.tsx#L35) · [ResetPasswordPage.tsx](../src/features/auth/pages/ResetPasswordPage.tsx#L51) · [AuthService.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/auth/service/AuthService.java#L111) |
 | FR04–07 · Users | `UserManagementPage`, `UserFormModal`, `handleToggleStatus` → **GET, POST** `/users`, **PATCH** `/users/{id}/role`, `/status` | `role,status,keyword,page,size` → page. Create `fullName,email,phone,password,role` → user. Patch `role` hoặc `accountStatus` → user. | Form tạo/role/status chỉ Manager. Lễ tân hiện tìm danh sách Member, chưa có tạo/chi tiết. | GET detail `/users/{id}` cho Manager/Receptionist hoặc chính chủ. Receptionist POST chỉ MEMBER. DELETE chỉ Manager và xóa mềm. [UserManagementPage.tsx](../src/features/users/pages/UserManagementPage.tsx#L46) · [usersApi.ts](../src/features/users/api/usersApi.ts#L18) · [UserController.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/user/controller/UserController.java#L66) |
 | FR08–12 · Gói, mua/gia hạn | `ManagerPackagesPanel`, `MemberMembershipsPanel.handlePurchase/handleRenew`, `StaffCounterSubscriptionsPanel.handleCreateForMember/handleRenewForMember` → **GET/POST/PUT/DELETE** `/membership-packages[/manage hoặc /{id}]`, **POST** `/subscriptions[/members/{memberId}]` và `/{subscriptionId}/renew`, **GET** `/subscriptions/me`, `/subscriptions/members/{memberId}` | Package `name,description,price,durationDays,sessionLimit,isActive` → package. Create `membershipPackageId` → subscription với `status,price,startDate,endDate,remainingSessions`. Renew staff dùng `/members/{memberId}/{subId}/renew`. | Đọc package thực, validate VND, chuyển checkout/thu tại quầy theo source. Handoff A→B cần nhánh Minh. | Manager ghi catalog, giá VND nguyên, chốt giá/thời hạn/số buổi, mỗi Member tối đa một pending, ownership. Chưa có hủy subscription pending. [membershipsApi.ts](../src/features/memberships/api/membershipsApi.ts#L32) · [MemberMembershipsPanel.tsx](../src/features/memberships/components/MemberMembershipsPanel.tsx#L62) · [StaffCounterSubscriptionsPanel.tsx](../src/features/memberships/components/StaffCounterSubscriptionsPanel.tsx#L88) · [MemberSubscriptionService.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/subscription/service/MemberSubscriptionService.java#L62) |
@@ -291,9 +319,9 @@ Phần này thay cho mô tả hiện trạng của các mục lịch sử trên.
 
 ### 9.1 Endpoint chưa nối trong redesign
 
-> Mốc `25da0bb`. Profile, Attendance, Training, Notifications và AI đã nối ở §10. Còn lại OTP và Audit.
+> Mốc `25da0bb`. Profile, Attendance, Training, Notifications và AI đã nối ở §10. OTP được cập nhật ở §2.4.
 
-- **OTP** · `POST /auth/otp/send` với email và `POST /auth/otp/verify` với email/mã. Đây là endpoint riêng. Register hiện chưa gắn xác minh email. Chốt scope trước khi đưa OTP vào UC01. [AuthController.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/auth/controller/AuthController.java#L86)
+- **OTP** · Đã tích hợp xác thực email sau đăng ký. Xem §2.4.
 - **Profile, Audit** · `GET/PATCH /users/me` cho hồ sơ. FE GET hiện phục vụ Auth, không có form PATCH. `GET /audit-logs` có filter actor/action/entity/time, chỉ Manager. FE audit mock hoặc placeholder. [UserController.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/user/controller/UserController.java#L49) · [AuditLogController.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/audit/controller/AuditLogController.java#L33)
 - **Attendance/Training** · `POST /attendance/check-in`, `GET /attendance/sessions/{id}`, `GET /attendance/me`, `/training/plans/*`, `/assignments/*`, `/records/*`. Attendance chỉ ghi PRESENT qua check-in. Training BE có plan/record/assignment, cần hoàn thiện scope ghi record theo buổi và thông báo homework. [AttendanceController.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/attendance/controller/AttendanceController.java#L34) · [TrainingController.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/training/controller/TrainingController.java#L43)
 - **Notifications** · `GET /notifications/me`, `/me/unread-count`, `PATCH /{id}/read` và `/me/read-all`. FE chưa gọi. [NotificationController.java](https://github.com/swp-team1/Back-End/blob/9dbbe9a/src/main/java/fpt/sportcentermanagement/modules/notification/controller/NotificationController.java#L33)
@@ -335,7 +363,7 @@ Nền FE `25da0bb`, BE `dev 9dbbe9a`. Đường dẫn HTTP bên dưới có ti�
 
 - **Booking, Must-have FR-22–25.** Đọc lịch và chỗ đã đặt hoạt động với BE. Mở tạo sau khi BE chọn gói đúng BR26 trong cùng transaction, thống nhất `SCHEDULED` theo BR04. Mở hủy sau khi BE đọc lại trạng thái dưới khóa và test Member/Lễ tân đồng thời chỉ hoàn một lượt đúng BR25.
 - **Thanh toán, Must-have FR-29–32.** Kiểm tra trạng thái theo BE thật. Đối soát vẫn cần quy trình xử lý của Manager, chưa có thao tác hoàn tiền mới trong nhánh này. Đồng bộ lại khi giao dịch lỗi mạng/409; `FAILED` thiếu cờ thì giữ khóa.
-- **Profile, Must-have FR-03.** Còn yêu cầu mật khẩu cũ. OTP đăng ký/xác minh email và PT 1-1 chưa có scope được duyệt.
+- **Profile, Must-have FR-03.** Còn yêu cầu mật khẩu cũ. Tại mốc này OTP và PT 1-1 chưa được duyệt. Xác thực email hiện theo §2.4.
 - **Thông báo, điểm danh, luyện tập, AI (optional).** Hiện có API thật như bảng trên. Roster Coach, lưu bài tập có cấu trúc, chi tiết đích thông báo và các khả năng AI nêu trên vẫn là phần thiếu. Chưa coi các endpoint có sẵn là hoàn thành mọi acceptance criteria.
 
 ### 10.4 Bằng chứng review

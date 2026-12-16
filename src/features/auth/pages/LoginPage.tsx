@@ -7,6 +7,7 @@ import { USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { authFormError } from '@/features/auth/formErrors';
+import { ApiClientError } from '@/shared/types/api';
 import { authApi } from '@/features/auth/api/authApi';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { Button } from '@/shared/components/Button';
@@ -99,12 +100,22 @@ export function LoginPage() {
         navigate(ROUTES.DASHBOARD, { replace: true });
       }
     } catch (error) {
+      const code = error instanceof ApiClientError ? error.code : 0;
       setServerError(
         authFormError(
           error,
           ['email', 'password'],
           setError,
-          'Không thể đăng nhập. Vui lòng thử lại.',
+          code === 400
+            ? 'Thông tin đăng nhập không hợp lệ.'
+            : code === 401
+              ? 'Email hoặc mật khẩu không đúng.'
+              : code === 403
+                ? 'Tài khoản không được phép đăng nhập.'
+                : code === 429
+                  ? 'Bạn đã thử quá nhiều lần. Vui lòng chờ rồi thử lại.'
+                  : 'Không thể đăng nhập. Kiểm tra kết nối rồi thử lại.',
+          { email: 'Email không hợp lệ.', password: 'Mật khẩu không hợp lệ.' },
         ),
       );
     }
@@ -127,6 +138,12 @@ export function LoginPage() {
             className="inline-flex min-h-11 items-center font-semibold text-brand-ink underline-offset-4 hover:underline"
           >
             Đăng ký học viên
+          </Link>
+          <Link
+            to={ROUTES.VERIFY_OTP}
+            className="flex min-h-11 w-fit items-center font-semibold text-brand-ink hover:underline"
+          >
+            Xác thực email
           </Link>
         </p>
       }
