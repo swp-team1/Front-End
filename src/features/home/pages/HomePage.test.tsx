@@ -74,6 +74,32 @@ describe('Public Homepage & Guest Routing', () => {
     useThemeStore.setState({ mode: 'system', christmas: false });
   });
 
+  it('hiển thị doanh nghiệp và liên kết độc lập đến cùng ghim với bản đồ nhúng', () => {
+    vi.spyOn(publicHomeApi, 'listActivePackages').mockResolvedValue([]);
+    renderAt(ROUTES.HOME);
+
+    expect(screen.getByText('Công ty TNHH SWP')).toBeVisible();
+    expect(screen.queryByText('Đồ án SWP391')).not.toBeInTheDocument();
+    const pin = '10.8411276,106.809883';
+    const map = screen.getByTitle(/Bản đồ vị trí SportCore/);
+    expect(map).toHaveAttribute('loading', 'lazy');
+    const embed = new URL(map.getAttribute('src')!);
+    expect(embed.origin + embed.pathname).toBe('https://www.google.com/maps');
+    expect(embed.searchParams.get('q')).toBe(pin);
+    expect(embed.searchParams.get('output')).toBe('embed');
+
+    const address = 'Lô E2a-7, Đường D1, Khu Công nghệ cao, Phường Tăng Nhơn Phú, TP. Hồ Chí Minh.';
+    for (const name of [address, 'Xem trên Google Maps']) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute(
+        'href',
+        'https://www.google.com/maps/search/?api=1&query=' + pin,
+      );
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+  });
+
   it('cho phép Guest truy cập trang chủ / không cần đăng nhập, hiển thị gói tập và điều hướng đăng ký/đăng nhập', async () => {
     const user = userEvent.setup();
     vi.spyOn(publicHomeApi, 'listActivePackages').mockResolvedValue([
