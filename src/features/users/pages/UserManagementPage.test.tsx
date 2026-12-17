@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserRole } from '@/shared/constants/enums';
+import { ApiClientError } from '@/shared/types/api';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { usersApi } from '@/features/users/api/usersApi';
 import { UserManagementPage } from '@/features/users/pages/UserManagementPage';
@@ -162,6 +163,46 @@ describe('UserManagementPage', () => {
       expect(screen.getByRole('button', { name: /Thử lại/i })).toBeInTheDocument();
     } finally {
       listSpy.mockRestore();
+    }
+  });
+
+  it('Việt hóa lỗi trùng email, trùng số điện thoại và validation tiếng Anh khi tạo người dùng', async () => {
+    const user = userEvent.setup();
+    const createSpy = vi
+      .spyOn(usersApi, 'create')
+      .mockRejectedValueOnce(new ApiClientError(409, 'Email is already registered'))
+      .mockRejectedValueOnce(new ApiClientError(409, 'Phone number is already registered'))
+      .mockRejectedValueOnce(
+        new ApiClientError(400, 'Validation failed', [
+          { field: 'phone', message: 'Phone must not exceed 30 characters' },
+        ]),
+      );
+
+    try {
+      renderPage();
+      await user.click(screen.getByRole('button', { name: /Thêm người dùng/i }));
+      await user.type(screen.getByLabelText('Họ và tên'), 'Hội Viên Test');
+      await user.type(screen.getByLabelText('Email'), 'dup@sportcore.vn');
+      await user.type(screen.getByLabelText('Số điện thoại'), '0912345678');
+      await user.type(screen.getByLabelText('Mật khẩu ban đầu'), 'Member1234!');
+
+      await user.click(screen.getByRole('button', { name: 'Tạo người dùng' }));
+      expect(
+        (await screen.findAllByText('Email đã được đăng ký. Vui lòng dùng email khác.')).length,
+      ).toBeGreaterThan(0);
+
+      await user.click(screen.getByRole('button', { name: 'Tạo người dùng' }));
+      expect(
+        (await screen.findAllByText('Số điện thoại đã được đăng ký. Vui lòng dùng số điện thoại khác.'))
+          .length,
+      ).toBeGreaterThan(0);
+
+      await user.click(screen.getByRole('button', { name: 'Tạo người dùng' }));
+      expect(
+        await screen.findByText('Số điện thoại không được vượt quá 30 ký tự.'),
+      ).toBeInTheDocument();
+    } finally {
+      createSpy.mockRestore();
     }
   });
 });

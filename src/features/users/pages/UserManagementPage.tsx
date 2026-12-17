@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { AccountStatus, UserRole } from '@/shared/constants/enums';
 import { formatDateTimeVN } from '@/shared/utils/format';
+import { serverMessage } from '@/shared/utils/serverMessage';
 import { cn } from '@/shared/utils/cn';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { Tabs } from '@/shared/components/Tabs';
@@ -129,9 +130,7 @@ export function UserManagementPage() {
       { userId: user.id, accountStatus: nextStatus },
       {
         onError: (err) => {
-          setActionError(
-            err instanceof Error ? err.message : 'Không thể cập nhật trạng thái tài khoản.',
-          );
+          setActionError(serverMessage(err, {}, 'Không thể cập nhật trạng thái tài khoản.'));
         },
       },
     );
@@ -259,9 +258,16 @@ export function UserManagementPage() {
                   <tr>
                     <td colSpan={columnCount} className="px-5 py-10 text-center">
                       <p className="text-sm text-danger">
-                        {error instanceof Error
-                          ? error.message
-                          : 'Không thể tải danh sách người dùng.'}
+                        {serverMessage(
+                          error,
+                          {},
+                          error instanceof Error &&
+                            /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i.test(
+                              error.message,
+                            )
+                            ? error.message
+                            : 'Không thể tải danh sách người dùng.',
+                        )}
                       </p>
                       <button
                         type="button"

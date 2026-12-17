@@ -10,6 +10,7 @@ import { paymentSubscriptionCheckoutPath, ROUTES } from '@/shared/constants/rout
 import { ApiClientError } from '@/shared/types/api';
 import { cn } from '@/shared/utils/cn';
 import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
+import { serverMessage } from '@/shared/utils/serverMessage';
 import { isPtPackage } from '@/shared/utils/packageType';
 import {
   canRenewSubscription,
@@ -92,9 +93,7 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
         await subscriptionsQuery.refetch();
       }
       setActionError(
-        error instanceof ApiClientError
-          ? error.message
-          : 'Không thể tạo gói đăng ký. Vui lòng thử lại.',
+        serverMessage(error, {}, 'Không thể tạo gói đăng ký. Vui lòng thử lại.'),
       );
     } finally {
       setBusyPackageId(null);
@@ -119,9 +118,7 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
         await subscriptionsQuery.refetch();
       }
       setActionError(
-        error instanceof ApiClientError
-          ? error.message
-          : 'Không thể gia hạn gói thành viên. Vui lòng thử lại.',
+        serverMessage(error, {}, 'Không thể gia hạn gói thành viên. Vui lòng thử lại.'),
       );
     } finally {
       setBusyRenewSubId(null);

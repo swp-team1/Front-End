@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Modal } from '@/shared/components/Modal';
 import { AccountStatus, USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
+import { localizeValidationMessage, serverMessage } from '@/shared/utils/serverMessage';
 import { useCreateUser, useUpdateUserRole } from '@/features/users/hooks/useUsers';
 import type { UserItem } from '@/features/users/types';
 
@@ -98,14 +99,30 @@ export function UserFormModal({
         let mappedFieldError = false;
         for (const fieldError of error.errors) {
           if (FORM_FIELDS.includes(fieldError.field as FormField)) {
-            setError(fieldError.field as FormField, { message: fieldError.message });
+            setError(fieldError.field as FormField, {
+              message: localizeValidationMessage(fieldError.message, fieldError.field),
+            });
             mappedFieldError = true;
           }
         }
         if (mappedFieldError) return;
       }
+      if (error instanceof ApiClientError && error.code === 409) {
+        if (/phone|số điện thoại/i.test(error.message)) {
+          const message = 'Số điện thoại đã được đăng ký. Vui lòng dùng số điện thoại khác.';
+          setError('phone', { message });
+          setError('root', { message });
+          return;
+        }
+        if (/email/i.test(error.message)) {
+          const message = 'Email đã được đăng ký. Vui lòng dùng email khác.';
+          setError('email', { message });
+          setError('root', { message });
+          return;
+        }
+      }
       setError('root', {
-        message: error instanceof Error ? error.message : 'Không thể tạo người dùng',
+        message: serverMessage(error, {}, 'Không thể tạo người dùng. Vui lòng thử lại.'),
       });
     }
   };
@@ -118,7 +135,7 @@ export function UserFormModal({
       onClose();
     } catch (error) {
       roleForm.setError('root', {
-        message: error instanceof Error ? error.message : 'Không thể đổi vai trò',
+        message: serverMessage(error, {}, 'Không thể đổi vai trò. Vui lòng thử lại.'),
       });
     }
   };

@@ -15,6 +15,7 @@ import {
 import { paymentCounterCollectPath } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
+import { serverMessage } from '@/shared/utils/serverMessage';
 import {
   canRenewSubscription,
   formatPackageTypeSummary,
@@ -133,10 +134,7 @@ export function StaffCounterSubscriptionsPanel() {
       }
       setActionFeedback({
         tone: 'error',
-        message:
-          error instanceof ApiClientError
-            ? error.message
-            : 'Không thể tạo gói hộ học viên. Vui lòng thử lại.',
+        message: serverMessage(error, {}, 'Không thể tạo gói hộ học viên. Vui lòng thử lại.'),
       });
     }
   };
@@ -180,10 +178,7 @@ export function StaffCounterSubscriptionsPanel() {
       }
       setActionFeedback({
         tone: 'error',
-        message:
-          error instanceof ApiClientError
-            ? error.message
-            : 'Không thể gia hạn gói hộ học viên. Vui lòng thử lại.',
+        message: serverMessage(error, {}, 'Không thể gia hạn gói hộ học viên. Vui lòng thử lại.'),
       });
     } finally {
       setBusyRenewSubId(null);
@@ -222,9 +217,7 @@ export function StaffCounterSubscriptionsPanel() {
           ) : membersQuery.isError ? (
             <div className="p-6 text-center">
               <p className="text-xs text-danger">
-                {membersQuery.error instanceof ApiClientError
-                  ? membersQuery.error.message
-                  : 'Không thể tải danh sách học viên.'}
+                {serverMessage(membersQuery.error, {}, 'Không thể tải danh sách học viên.')}
               </p>
               <button
                 type="button"
@@ -490,9 +483,11 @@ export function StaffCounterSubscriptionsPanel() {
               ) : memberSubsQuery.isError ? (
                 <div className="p-8 text-center">
                   <p className="text-sm text-danger">
-                    {memberSubsQuery.error instanceof ApiClientError
-                      ? memberSubsQuery.error.message
-                      : 'Không thể tải danh sách gói của học viên.'}
+                    {serverMessage(
+                      memberSubsQuery.error,
+                      {},
+                      'Không thể tải danh sách gói của học viên.',
+                    )}
                   </p>
                 </div>
               ) : memberSubscriptions.length === 0 ? (

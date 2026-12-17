@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { Modal } from '@/shared/components/Modal';
 import { PackageType } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
+import { localizeValidationMessage, serverMessage } from '@/shared/utils/serverMessage';
 import {
   DEFAULT_PT_SESSION_DURATION_MINUTES,
   PT_SESSION_DURATION_OPTIONS,
@@ -214,13 +215,17 @@ export function PackageFormModal({
         for (const detail of error.errors ?? []) {
           const matchedField = MAPPABLE_FIELDS.find((field) => field === detail.field);
           if (matchedField) {
-            setError(matchedField, { type: 'server', message: detail.message });
+            setError(matchedField, {
+              type: 'server',
+              message: localizeValidationMessage(detail.message, detail.field),
+            });
           }
         }
+        const localized = serverMessage(error, {}, 'Không thể lưu gói thành viên. Vui lòng thử lại.');
         if (error.code === 409) {
-          setError('name', { type: 'server', message: error.message });
+          setError('name', { type: 'server', message: localized });
         }
-        setServerError(error.message);
+        setServerError(localized);
       } else {
         setServerError('Không thể lưu gói thành viên. Vui lòng thử lại.');
       }

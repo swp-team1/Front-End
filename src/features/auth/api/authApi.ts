@@ -19,6 +19,8 @@ import type {
   ResetPasswordRequest,
 } from '@/features/auth/types';
 
+export const EMAIL_DELIVERY_TIMEOUT_MS = 30_000;
+
 export const authApi = {
   /**
    * GET /api/v1/users/me → UserDetailResponse (FE chỉ lấy các field của AuthUser).
@@ -61,7 +63,9 @@ export const authApi = {
       mockSendOtp(payload);
       return;
     }
-    await httpClient.post<ApiResponse<null>>('/api/v1/auth/otp/send', payload);
+    await httpClient.post<ApiResponse<null>>('/api/v1/auth/otp/send', payload, {
+      timeout: EMAIL_DELIVERY_TIMEOUT_MS,
+    });
   },
 
   async verifyOtp(payload: VerifyOtpRequest): Promise<VerifyOtpResponse> {
@@ -102,7 +106,11 @@ export const authApi = {
       await mockForgotPassword();
       return;
     }
-    await httpClient.post<ApiResponse<null>>('/api/v1/auth/forgot-password', { email });
+    await httpClient.post<ApiResponse<null>>(
+      '/api/v1/auth/forgot-password',
+      { email },
+      { timeout: EMAIL_DELIVERY_TIMEOUT_MS },
+    );
   },
 
   /** POST /api/v1/auth/reset-password → data: null */

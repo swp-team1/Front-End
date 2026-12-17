@@ -64,10 +64,27 @@ export function RegisterPage() {
       });
     } catch (error) {
       const code = error instanceof ApiClientError ? error.code : 0;
-      if (code === 409) {
-        const message = 'Email đã được đăng ký. Hãy đăng nhập hoặc xác thực email.';
-        setError('email', { type: 'server', message });
-        setServerError(message);
+      if (code === 409 && error instanceof ApiClientError) {
+        const hasPhoneFieldError = error.errors?.some((item) => item.field === 'phone') ?? false;
+        const hasEmailFieldError = error.errors?.some((item) => item.field === 'email') ?? false;
+        const isPhoneConflict =
+          hasPhoneFieldError || /phone|số điện thoại/i.test(error.message);
+        const isEmailConflict =
+          !isPhoneConflict && (hasEmailFieldError || /email/i.test(error.message));
+
+        if (isPhoneConflict) {
+          const message = 'Số điện thoại đã được đăng ký. Vui lòng dùng số điện thoại khác.';
+          setError('phone', { type: 'server', message });
+          setServerError(message);
+          return;
+        }
+        if (isEmailConflict) {
+          const message = 'Email đã được đăng ký. Hãy đăng nhập hoặc xác thực email.';
+          setError('email', { type: 'server', message });
+          setServerError(message);
+          return;
+        }
+        setServerError('Email hoặc số điện thoại đã được đăng ký. Vui lòng kiểm tra lại.');
         return;
       }
       setServerError(

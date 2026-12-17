@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '@/shared/constants/routes';
+import { ApiClientError } from '@/shared/types/api';
 import { authFormError } from '@/features/auth/formErrors';
 import { authApi } from '@/features/auth/api/authApi';
 import { Button } from '@/shared/components/Button';
@@ -54,12 +55,26 @@ export function ResetPasswordPage() {
       await authApi.resetPassword({ token: values.token, newPassword: values.newPassword });
       setDone(true);
     } catch (error) {
+      if (
+        error instanceof ApiClientError &&
+        error.message === 'Invalid or expired password reset token'
+      ) {
+        const message =
+          'Mã đặt lại mật khẩu không đúng hoặc đã hết hạn. Vui lòng yêu cầu mã mới.';
+        setError('token', { type: 'server', message });
+        setServerError(message);
+        return;
+      }
       setServerError(
         authFormError(
           error,
           ['token', 'newPassword'],
           setError,
           'Đặt lại mật khẩu thất bại. Vui lòng thử lại.',
+          {
+            token: 'Mã xác thực không hợp lệ.',
+            newPassword: 'Mật khẩu mới phải có từ 8 đến 72 ký tự.',
+          },
         ),
       );
     }

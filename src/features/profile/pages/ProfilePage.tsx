@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { AccountStatus, USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { formatDateTimeVN, formatDateVN } from '@/shared/utils/format';
-import { serverMessage } from '@/shared/utils/serverMessage';
+import { localizeValidationMessage, serverMessage } from '@/shared/utils/serverMessage';
 import { Button } from '@/shared/components/Button';
 import { Notice } from '@/shared/components/Notice';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -79,7 +79,12 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
       if (!(error instanceof ApiClientError)) return;
       for (const detail of error.errors ?? []) {
         const field = FIELDS.find((name) => name === detail.field);
-        if (field) setError(field, { type: 'server', message: detail.message });
+        if (field) {
+          setError(field, {
+            type: 'server',
+            message: localizeValidationMessage(detail.message, detail.field),
+          });
+        }
       }
     }
   });
@@ -233,7 +238,10 @@ function PasswordPanel({ email }: { email: string }) {
         let assignedFieldError = false;
         for (const { field, message } of error.errors ?? []) {
           if (field === 'token' || field === 'newPassword') {
-            setError(field, { type: 'server', message });
+            setError(field, {
+              type: 'server',
+              message: localizeValidationMessage(message, field),
+            });
             assignedFieldError = true;
           }
         }
