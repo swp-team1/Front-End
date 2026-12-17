@@ -330,4 +330,32 @@ describe('Auth UC-01 Register → Login flow', () => {
     );
     expect(screen.getByLabelText('Mã xác thực (Token)')).toHaveAttribute('aria-invalid', 'true');
   });
+
+  it('Việt hóa lỗi 403 chưa xác thực email khi đăng nhập và dẫn sang /verify-otp điền sẵn email', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, 'login').mockRejectedValueOnce(
+      new ApiClientError(
+        403,
+        'Email is not verified. Please verify your email with OTP before logging in',
+      ),
+    );
+    renderAuthApp(ROUTES.LOGIN);
+
+    await user.type(screen.getByLabelText('Email'), 'Unverified.User@SportCenter.VN');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'SecretPass123!');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Email chưa được xác thực. Vui lòng xác thực mã OTP trong email trước khi đăng nhập.',
+    );
+    expect(alert).not.toHaveTextContent(/Email is not verified/i);
+
+    await user.click(screen.getByRole('link', { name: 'Chuyển sang trang xác thực OTP' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('current-path')).toHaveTextContent(ROUTES.VERIFY_OTP);
+    });
+    expect(screen.getByLabelText('Email')).toHaveValue('unverified.user@sportcenter.vn');
+    expect(screen.queryByText('Đăng ký tài khoản thành công.')).toBeNull();
+  });
 });

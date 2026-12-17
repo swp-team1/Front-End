@@ -18,6 +18,16 @@ describe('localizeFailureReason', () => {
     expect(localizeFailureReason('Subscription cancelled')).toBe(
       'Gói đăng ký đã bị hủy nên phiên thanh toán được đóng',
     );
+    expect(
+      localizeFailureReason('Subscription has another payment requiring reconciliation'),
+    ).toBe('Gói đăng ký đang có giao dịch khác chờ đối soát');
+    expect(
+      localizeFailureReason(
+        'Subscription has another payment requiring reconciliation | Late SePay confirmation received; refund required',
+      ),
+    ).toBe(
+      'Gói đăng ký đang có giao dịch khác chờ đối soát; Tiền chuyển khoản đến sau khi phiên đã đóng — cần hoàn tiền',
+    );
     expect(localizeFailureReason('Cancelled on PayOS')).toBe('Đã hủy trên PayOS (cũ)');
     expect(localizeFailureReason('Mã lỗi lạ 42')).toBe('Mã lỗi lạ 42');
   });

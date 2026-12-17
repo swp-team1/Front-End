@@ -50,7 +50,11 @@ function VerificationForm({ account }: { account?: string }) {
     if (account) return saved?.email === account ? saved : null;
     return saved ?? registration ?? null;
   });
-  const [email, setEmail] = useState(account ?? pending?.email ?? '');
+  const prefillEmail =
+    !account && typeof location.state?.email === 'string'
+      ? location.state.email.trim().toLowerCase()
+      : '';
+  const [email, setEmail] = useState(account ?? pending?.email ?? prefillEmail);
   const [digits, setDigits] = useState(emptyDigits);
   const [error, setError] = useState(() =>
     registration &&

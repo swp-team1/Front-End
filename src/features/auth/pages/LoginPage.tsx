@@ -62,6 +62,7 @@ export function LoginPage() {
     navState.successMessage ?? null,
   );
   const [serverError, setServerError] = useState<string | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   const savedEmail = getSavedEmail();
   const initialEmail = navState.registeredEmail ?? savedEmail;
@@ -83,6 +84,7 @@ export function LoginPage() {
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     setSuccessMessage(null);
+    setUnverifiedEmail(null);
     try {
       const ok = await authenticate(() =>
         authApi.login({ email: values.email, password: values.password }),
@@ -101,6 +103,17 @@ export function LoginPage() {
       }
     } catch (error) {
       const code = error instanceof ApiClientError ? error.code : 0;
+      if (
+        error instanceof ApiClientError &&
+        code === 403 &&
+        /email is not verified/i.test(error.message)
+      ) {
+        setUnverifiedEmail(values.email.trim().toLowerCase());
+        setServerError(
+          'Email chưa được xác thực. Vui lòng xác thực mã OTP trong email trước khi đăng nhập.',
+        );
+        return;
+      }
       setServerError(
         authFormError(
           error,
@@ -150,7 +163,22 @@ export function LoginPage() {
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4.5" noValidate>
         {successMessage && <Notice tone="success">{successMessage}</Notice>}
-        {serverError && <Notice tone="danger">{serverError}</Notice>}
+        {serverError && (
+          <Notice tone="danger">
+            <p>{serverError}</p>
+            {unverifiedEmail && (
+              <p className="mt-1.5">
+                <Link
+                  to={ROUTES.VERIFY_OTP}
+                  state={{ email: unverifiedEmail }}
+                  className="font-semibold underline underline-offset-4"
+                >
+                  Chuyển sang trang xác thực OTP
+                </Link>
+              </p>
+            )}
+          </Notice>
+        )}
 
         <TextField
           id="email"

@@ -92,6 +92,10 @@ const FAILURE_REASON_RULES: readonly [RegExp, string][] = [
   [/^payment expired$/i, 'Phiên thanh toán đã hết hạn'],
   [/^subscription cancelled$/i, 'Gói đăng ký đã bị hủy nên phiên thanh toán được đóng'],
   [
+    /subscription has another payment requiring reconciliation/i,
+    'Gói đăng ký đang có giao dịch khác chờ đối soát',
+  ],
+  [
     /late sepay confirmation received; refund required/i,
     'Tiền chuyển khoản đến sau khi phiên đã đóng — cần hoàn tiền',
   ],

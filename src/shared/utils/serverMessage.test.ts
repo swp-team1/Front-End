@@ -23,6 +23,10 @@ describe('serverMessage & localizeValidationMessage', () => {
     ['Account is locked', 'Tài khoản đã bị khóa. Vui lòng liên hệ trung tâm.'],
     ['Account is inactive', 'Tài khoản hiện đang ngừng hoạt động.'],
     [
+      'Email is not verified. Please verify your email with OTP before logging in',
+      'Email chưa được xác thực. Vui lòng xác thực mã OTP trong email trước khi đăng nhập.',
+    ],
+    [
       'Invalid or expired password reset token',
       'Mã đặt lại mật khẩu không đúng hoặc đã hết hạn. Vui lòng yêu cầu mã mới.',
     ],

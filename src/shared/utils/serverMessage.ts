@@ -74,6 +74,8 @@ const COMMON_SERVER_ERRORS: Record<string, string> = {
   'Account is locked': 'Tài khoản đã bị khóa. Vui lòng liên hệ trung tâm.',
   'Account is inactive': 'Tài khoản hiện đang ngừng hoạt động.',
   'Account is no longer available': 'Tài khoản không còn khả dụng.',
+  'Email is not verified. Please verify your email with OTP before logging in':
+    'Email chưa được xác thực. Vui lòng xác thực mã OTP trong email trước khi đăng nhập.',
   'Invalid or expired password reset token':
     'Mã đặt lại mật khẩu không đúng hoặc đã hết hạn. Vui lòng yêu cầu mã mới.',
   'Account cannot reset password in its current state':
@@ -115,6 +117,10 @@ const COMMON_SERVER_PATTERNS: readonly [RegExp, string][] = [
   [
     /email.*already\s*(registered|exists|in use|taken)|duplicate.*email/i,
     'Email đã được đăng ký. Vui lòng dùng email khác hoặc đăng nhập.',
+  ],
+  [
+    /email is not verified/i,
+    'Email chưa được xác thực. Vui lòng xác thực mã OTP trong email trước khi đăng nhập.',
   ],
   [/invalid phone|phone.*(invalid|format|pattern)/i, 'Số điện thoại không hợp lệ.'],
   [/cannot change.*own role/i, 'Bạn không thể tự thay đổi vai trò của chính mình.'],
