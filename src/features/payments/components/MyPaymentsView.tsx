@@ -26,7 +26,7 @@ export function MyPaymentsView({ memberId }: { memberId: number }) {
     <div className="space-y-4">
       <PageHeader
         title="Thanh toán của tôi"
-        description="Lịch sử thanh toán gói tập. Thanh toán PayOS đang chờ có thể tiếp tục trong 15 phút."
+        description="Lịch sử thanh toán gói tập. Phiên VietQR đang chờ có thể tiếp tục trong 15 phút."
       />
 
       <MockDataNotice />

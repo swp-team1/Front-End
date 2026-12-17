@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaymentStatus } from '@/shared/constants/enums';
 import { paymentsApi } from '@/features/payments/api/paymentsApi';
-import { MockPaymentUiState } from '@/features/payments/types';
+import { PAYMENT_EXPIRED_REASON, PaymentOutcomeState } from '@/features/payments/types';
 import { resetPaymentsMock } from '@/mocks/paymentsMock';
 
 vi.hoisted(() => {
@@ -30,11 +30,11 @@ describe('vòng đời thanh toán mock', () => {
     const expired = {
       id: 9001,
       status: PaymentStatus.FAILED,
-      mockUiState: MockPaymentUiState.EXPIRED,
+      failureReason: PAYMENT_EXPIRED_REASON,
     };
     expect(await paymentsApi.getById(9001, 4)).toMatchObject(expired);
     expect(await paymentsApi.listMine(4)).toContainEqual(expect.objectContaining(expired));
-    expect(await paymentsApi.list({ status: MockPaymentUiState.EXPIRED })).toContainEqual(
+    expect(await paymentsApi.list({ status: PaymentOutcomeState.EXPIRED })).toContainEqual(
       expect.objectContaining(expired),
     );
   });

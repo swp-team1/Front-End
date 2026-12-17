@@ -183,7 +183,7 @@ describe('Trang tổng quan ở chế độ API thật', () => {
       ],
       '/api/v1/payments/me': () => [{ subscriptionId: 51, status: 'RECONCILIATION_REQUIRED' }],
     });
-    expect(await screen.findByText(/Đang đối soát với PayOS/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đang đối soát khoản chuyển khoản/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
   });
 

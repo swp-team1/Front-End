@@ -33,7 +33,7 @@ const DISCIPLINES = [
 
 const STEPS = [
   { title: 'Chọn gói', text: 'So giá, thời hạn và số buổi. Không cần tài khoản để xem.' },
-  { title: 'Thanh toán', text: 'Quét mã qua PayOS hoặc trả tiền tại quầy lễ tân.' },
+  { title: 'Thanh toán', text: 'Quét mã VietQR hoặc trả tiền tại quầy lễ tân.' },
   {
     title: 'Đặt buổi tập',
     text: 'Xem lịch tuần, chọn giờ còn chỗ. Đổi ý thì hủy trước 12 giờ.',

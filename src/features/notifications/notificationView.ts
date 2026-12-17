@@ -68,7 +68,9 @@ const TITLES: Record<string, string> = {
   'Payment was not completed': 'Thanh toán chưa hoàn tất',
   'Late online payment received': 'Nhận tiền sau khi giao dịch đã đóng',
   'Late payment requires reconciliation': 'Cần đối soát khoản tiền đến muộn',
-  'PayOS payment requires reconciliation': 'Cần đối soát giao dịch PayOS',
+  'PayOS payment requires reconciliation': 'Cần đối soát giao dịch PayOS (cũ)',
+  'Online payment requires reconciliation': 'Cần đối soát giao dịch trực tuyến',
+  'Legacy online payment requires reconciliation': 'Cần đối soát giao dịch cổng cũ',
   'Subscription activated': 'Gói tập đã kích hoạt',
   'Subscription expired': 'Gói tập đã hết hạn',
   'Support request received': 'Đã nhận yêu cầu hỗ trợ',
@@ -103,6 +105,21 @@ const MESSAGES: [RegExp, (...parts: string[]) => string][] = [
   [
     /^Your (?:online|VNPAY) payment for subscription (\d+) was not completed\.$/,
     (id) => `Khoản thanh toán online cho đăng ký #${id} chưa hoàn tất.`,
+  ],
+  [
+    /^A late SePay payment for subscription (\d+) /,
+    (id) =>
+      `Trung tâm nhận được tiền chuyển khoản (SePay) cho đăng ký #${id} sau khi phiên thanh toán đã đóng. Quản lý sẽ đối soát và hoàn tiền nếu cần.`,
+  ],
+  [
+    /^Payment (\d+) has no supported gateway\./,
+    (id) =>
+      `Giao dịch #${id} không còn cổng thanh toán được hỗ trợ. Quản lý cần đối chiếu sao kê trước khi đóng giao dịch.`,
+  ],
+  [
+    /^Payment (\d+) was pending when its gateway was replaced\./,
+    (id) =>
+      `Giao dịch #${id} đang chờ khi hệ thống đổi cổng thanh toán. Quản lý cần đối chiếu sao kê trước khi đóng giao dịch.`,
   ],
   [
     /^A late PayOS payment for subscription (\d+) /,

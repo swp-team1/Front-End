@@ -36,7 +36,7 @@ export function useCounterMembers(
     queryKey: ['payments', 'counter', viewerId, 'member-payments', memberId],
     queryFn: ({ signal }) => paymentsApi.listCounterMemberPayments(memberId ?? 0, signal),
     enabled: member.isSuccess,
-    // Hội viên có thể hủy hoặc trả xong PayOS trên máy của họ khi lễ tân đang mở quầy.
+    // Hội viên có thể hủy hoặc trả xong VietQR trên máy của họ khi lễ tân đang mở quầy.
     staleTime: 0,
     refetchInterval: (query) =>
       query.state.data?.some((item) => item.status === PaymentStatus.PENDING)
@@ -60,7 +60,7 @@ export function useCounterPayment() {
   });
 }
 
-export function useCancelPayos() {
+export function useCancelSePay() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: number; reason?: string }) =>

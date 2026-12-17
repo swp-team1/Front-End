@@ -59,26 +59,26 @@ function buildPaymentFlowSteps({
     },
     {
       id: 'checkout',
-      label: 'Khởi tạo PayOS',
+      label: 'Tạo mã QR',
       description: isReconciliation
-        ? 'Cần đối soát với PayOS'
+        ? 'Cần đối soát khoản chuyển khoản'
         : isPending && !hasSafeCheckoutUrl
-          ? 'Đang chờ liên kết xác nhận'
-          : 'Tạo mã thanh toán',
+          ? 'Đang chờ mã QR từ hệ thống'
+          : 'Tạo mã VietQR',
       status: step2Status,
     },
     {
       id: 'confirm',
-      label: 'Xác nhận thanh toán',
+      label: 'Chuyển khoản & xác nhận',
       description: isPaid
         ? 'Đã nhận được tiền'
         : isReconciliation
           ? 'Đang đối soát, đừng trả lại'
           : isFailed
             ? payment?.canRetryOnline === true
-              ? 'Liên kết cũ đã đóng, có thể thử lại'
+              ? 'Phiên cũ đã đóng, có thể tạo mã mới'
               : 'Chưa hoàn tất thanh toán'
-            : 'Chờ xác nhận từ PayOS',
+            : 'Chờ hệ thống nhận tiền',
       status: step3Status,
     },
     {

@@ -74,7 +74,7 @@ export function HomeFooter({ onNavigateSection }: { onNavigateSection: (id: stri
         </div>
         <div className="col-span-full text-shell-muted md:col-span-1">
           <h3 className="mb-3 font-bold text-shell-content">Thanh toán</h3>
-          <p className="py-1.5">PayOS, quét mã ngân hàng</p>
+          <p className="py-1.5">VietQR, quét mã ngân hàng</p>
           <p className="py-1.5">Tại quầy lễ tân</p>
         </div>
       </div>

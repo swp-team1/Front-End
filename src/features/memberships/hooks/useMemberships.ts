@@ -98,6 +98,26 @@ export function useRenewMySubscription(memberId: number) {
   });
 }
 
+/**
+ * Hủy gói chờ thanh toán. BE đóng luôn các giao dịch PENDING của gói nên phải làm mới cả
+ * ['subscriptions'] (contract Membership–Payment), ['payments'] (danh sách + checkout) và ['dashboard'].
+ * Dùng onSettled để thất bại (409: trạng thái đã đổi) cũng đọc lại dữ liệu mới.
+ */
+export function useCancelPendingSubscription() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ memberId, subscriptionId }: { memberId: number; subscriptionId: number }) =>
+      membershipsApi.cancelPendingSubscription(memberId, subscriptionId),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: MEMBERSHIP_QUERY_KEYS.subscriptionsAll }),
+        queryClient.invalidateQueries({ queryKey: ['payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+    },
+  });
+}
+
 export function useMemberLookup(keyword: string, enabled = true) {
   return useQuery({
     queryKey: MEMBERSHIP_QUERY_KEYS.memberLookup(keyword),
@@ -117,13 +137,8 @@ export function useMemberSubscriptions(memberId: number | null, enabled = true) 
 export function useCreateSubscriptionForMember() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      memberId,
-      payload,
-    }: {
-      memberId: number;
-      payload: CreateSubscriptionPayload;
-    }) => membershipsApi.createSubscriptionForMember(memberId, payload),
+    mutationFn: ({ memberId, payload }: { memberId: number; payload: CreateSubscriptionPayload }) =>
+      membershipsApi.createSubscriptionForMember(memberId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: MEMBERSHIP_QUERY_KEYS.subscriptionsAll });
     },

@@ -27,7 +27,9 @@ import {
   useMemberSubscriptions,
   useRenewSubscriptionForMember,
 } from '@/features/memberships/hooks/useMemberships';
+import { CancelPendingSubscriptionDialog } from '@/features/memberships/components/CancelPendingSubscriptionDialog';
 import { SubscriptionStatusBadge } from '@/features/memberships/components/SubscriptionStatusBadge';
+import { canCancelPendingSubscription } from '@/features/memberships/subscriptionCancel';
 import type {
   MemberLookupOption,
   MembershipPackage,
@@ -321,7 +323,7 @@ export function StaffCounterSubscriptionsPanel() {
                         {formatLocalDate(actionFeedback.handoff.subscription.startDate)} –{' '}
                         {formatLocalDate(actionFeedback.handoff.subscription.endDate)} · Số tiền:{' '}
                         {formatCurrencyVND(actionFeedback.handoff.subscription.price)}. Học viên
-                        cũng có thể tự thanh toán PayOS trên tài khoản cá nhân.
+                        cũng có thể tự thanh toán bằng mã VietQR trên tài khoản cá nhân.
                       </p>
                     )}
                   </div>
@@ -372,15 +374,34 @@ export function StaffCounterSubscriptionsPanel() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={isMutating}
-                  onClick={() => goToCounterPayments(selectedMember, pendingSubscription)}
-                  className="btn btn-primary btn-sm"
-                >
-                  <CreditCard className="h-3.5 w-3.5" />
-                  Xử lý thanh toán (#{pendingSubscription.id})
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() => goToCounterPayments(selectedMember, pendingSubscription)}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Xử lý thanh toán (#{pendingSubscription.id})
+                  </button>
+                  {canCancelPendingSubscription(pendingSubscription) && (
+                    <CancelPendingSubscriptionDialog
+                      key={pendingSubscription.id}
+                      subscription={pendingSubscription}
+                      memberId={selectedMember.id}
+                      memberName={selectedMember.fullName}
+                      disabled={isMutating}
+                      className="btn btn-danger btn-sm"
+                      onCancelled={(cancelled) =>
+                        setActionFeedback({
+                          tone: 'success',
+                          message: `Đã hủy gói "${cancelled.membershipPackageName}" (#${cancelled.id}) của ${selectedMember.fullName}. Có thể đăng ký gói khác cho học viên.`,
+                        })
+                      }
+                      onStateChanged={(message) => setActionFeedback({ tone: 'error', message })}
+                    />
+                  )}
+                </div>
               </div>
             )}
 

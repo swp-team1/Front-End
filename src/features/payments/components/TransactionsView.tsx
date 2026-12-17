@@ -58,8 +58,8 @@ export function TransactionsView({ counterPanel }: { counterPanel?: ReactNode })
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Thanh toán & Giao dịch PayOS"
-        description="Theo dõi thanh toán tiền mặt tại quầy và thanh toán online qua PayOS."
+        title="Thanh toán & Giao dịch VietQR"
+        description="Theo dõi thanh toán tiền mặt tại quầy và thanh toán online qua VietQR (SePay)."
       />
 
       <MockDataNotice />
@@ -127,7 +127,7 @@ export function TransactionsView({ counterPanel }: { counterPanel?: ReactNode })
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
               <SummaryCard label="Đã thu" value={formatCurrencyVND(summary.totalCollected)} />
-              <SummaryCard label="PayOS đã xác nhận" value={String(summary.onlinePaidCount)} />
+              <SummaryCard label="VietQR đã xác nhận" value={String(summary.onlinePaidCount)} />
               <SummaryCard label="Đang chờ thanh toán" value={String(summary.pendingCount)} />
             </div>
           </div>
@@ -287,10 +287,10 @@ function TransactionDetail({
 
       {payment.orderCode && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold text-muted">Thông tin PayOS</h3>
+          <h3 className="text-xs font-semibold text-muted">Thông tin chuyển khoản VietQR</h3>
           <dl className="space-y-2 rounded-md border border-line p-3 text-sm tabular-nums">
-            <DetailRow label="Mã đơn PayOS" value={payment.orderCode} />
-            <DetailRow label="Mã giao dịch" value={payment.transactionReference ?? '—'} />
+            <DetailRow label="Nội dung chuyển khoản" value={payment.orderCode} />
+            <DetailRow label="Mã tham chiếu" value={payment.transactionReference ?? '—'} />
           </dl>
         </div>
       )}

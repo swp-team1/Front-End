@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Logo } from '@/shared/components/Logo';
 import { useThemeScope } from '@/shared/theme/themeStore';
 
-/** Khung riêng cho trang thanh toán mở trực tiếp và trang kết quả PayOS: không có sidebar. */
+/** Khung riêng cho trang thanh toán mở trực tiếp và trang kết quả thanh toán: không có sidebar. */
 export function PaymentPageShell({
   action,
   children,

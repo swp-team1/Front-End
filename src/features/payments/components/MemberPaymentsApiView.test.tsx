@@ -55,8 +55,10 @@ const PENDING_PAYMENT: MemberPaymentRecord = {
   amount: 650_000,
   method: PaymentMethod.ONLINE,
   status: PaymentStatus.PENDING,
-  transactionReference: 'PAYOS-LINK-102',
-  checkoutUrl: 'https://pay.payos.vn/web/payos-link-102',
+  provider: 'SEPAY',
+  transactionReference: 'DH102',
+  checkoutUrl:
+    'https://qr.sepay.vn/img?acc=0123456789&bank=MBBank&amount=650000&des=DH102&template=compact',
   paidAt: null,
   createdAt: '2026-12-08T03:00:00Z',
   expiresAt: '2026-12-08T03:15:00Z',
@@ -113,7 +115,7 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     vi.spyOn(paymentsApi, 'listMyInvoices').mockResolvedValue([]);
     renderView();
     expect(await screen.findByText(/Cần đối soát giao dịch #102/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Thanh toán qua PayOS' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Thanh toán bằng VietQR' })).toBeNull();
   });
 
   it('không cho chọn tùy ý khi BE trả hai gói chờ', async () => {
@@ -127,7 +129,7 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     vi.spyOn(paymentsApi, 'listMyInvoices').mockResolvedValue([]);
     renderView();
     expect(await screen.findByText(/nhiều gói chờ/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Thanh toán qua PayOS' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Thanh toán bằng VietQR' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Gói đăng ký chờ thanh toán' })).toBeNull();
   });
 
@@ -233,7 +235,7 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     expect(screen.getByText('12')).toBeInTheDocument();
   });
 
-  it('không mặc định giao dịch ONLINE là PayOS và chặn mở PayOS cho giao dịch VNPAY', async () => {
+  it('không mặc định giao dịch ONLINE là SePay và chặn mở lại giao dịch VNPAY cũ', async () => {
     const vnpayPending: MemberPaymentRecord = {
       id: 109,
       subscriptionId: 202,
@@ -278,12 +280,14 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     renderView();
 
     expect(await screen.findByText('Trực tuyến (Online)')).toBeInTheDocument();
-    expect(screen.getAllByText('VNPAY').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('VNPAY (cũ)').length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
-    expect(await screen.findByText(/Giao dịch đang chờ qua VNPAY/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Giao dịch #109 thuộc cổng cũ — không thanh toán lại/),
+    ).toBeInTheDocument();
   });
 
-  it('khóa CTA tạo PayOS mới trên banner khi gói PENDING_PAYMENT đã có giao dịch ONLINE FAILED và hiện lý do trong panel chi tiết', async () => {
+  it('khóa CTA tạo mã QR mới trên banner khi gói PENDING_PAYMENT đã có giao dịch ONLINE FAILED và hiện lý do trong panel chi tiết', async () => {
     const failedOnline: MemberPaymentRecord = {
       id: 112,
       subscriptionId: 202,
@@ -292,8 +296,10 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
       amount: 650_000,
       method: PaymentMethod.ONLINE,
       status: PaymentStatus.FAILED,
-      transactionReference: 'payos-link-112',
-      checkoutUrl: 'https://pay.payos.vn/web/payos-link-112',
+      provider: 'SEPAY',
+      transactionReference: 'DH112',
+      checkoutUrl:
+        'https://qr.sepay.vn/img?acc=0123456789&bank=MBBank&amount=650000&des=DH112&template=compact',
       paidAt: null,
       createdAt: '2026-12-08T03:00:00Z',
       expiresAt: '2026-12-08T03:15:00Z',
@@ -308,14 +314,14 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     renderView();
 
     expect(
-      await screen.findByText(/Tạm khóa tạo PayOS mới — cần đối soát giao dịch #112/),
+      await screen.findByText(/Tạm khóa tạo mã QR mới — cần đối soát giao dịch #112/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Thanh toán qua PayOS' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Thanh toán bằng VietQR' })).toBeNull();
     const panel = within(screen.getByRole('complementary', { name: 'Chi tiết giao dịch' }));
-    expect(await panel.findByText('Payment expired')).toBeInTheDocument();
+    expect(await panel.findByText('Phiên thanh toán đã hết hạn')).toBeInTheDocument();
   });
 
-  it('không mở nút Tiếp tục thanh toán qua PayOS cho giao dịch ONLINE PENDING có provider UNKNOWN ở cả banner lẫn panel chi tiết', async () => {
+  it('không mở nút Tiếp tục thanh toán cho giao dịch ONLINE PENDING có provider UNKNOWN ở cả banner lẫn panel chi tiết', async () => {
     const unknownPending: MemberPaymentRecord = {
       id: 115,
       subscriptionId: 202,
@@ -467,5 +473,130 @@ describe('MemberPaymentsApiView (Phase 1 API thật)', () => {
     // Khi không có subscription khớp, hiển thị đúng mã đăng ký từ BE thay vì tự bịa tên gói
     expect(await screen.findByText('Đăng ký #201')).toBeInTheDocument();
     expect(await screen.findByText('Chưa có hóa đơn cho giao dịch này.')).toBeInTheDocument();
+  });
+
+  describe('đồng nhất hành động theo cả gói với màn checkout (review độc lập)', () => {
+    const SUB = SUBSCRIPTIONS[1]!;
+    const reconciled: MemberPaymentRecord = {
+      ...PENDING_PAYMENT,
+      id: 1,
+      status: PaymentStatus.RECONCILIATION_REQUIRED,
+      transactionReference: 'DH1',
+      checkoutUrl: null,
+      failureReason: 'Cancelled | Late SePay confirmation received; refund required',
+      createdAt: '2026-12-08T02:50:00Z',
+      canRetryOnline: false,
+      canPayOffline: false,
+    };
+    const pendingNewer: MemberPaymentRecord = {
+      ...PENDING_PAYMENT,
+      id: 2,
+      transactionReference: 'DH2',
+      checkoutUrl:
+        'https://qr.sepay.vn/img?acc=0123456789&bank=MBBank&amount=650000&des=DH2&template=compact',
+      createdAt: '2026-12-08T03:00:00Z',
+    };
+
+    function mockBackend(payments: MemberPaymentRecord[]) {
+      vi.spyOn(paymentsApi, 'listMyRealPayments').mockResolvedValue(payments);
+      vi.spyOn(paymentsApi, 'listMySubscriptions').mockResolvedValue([SUB]);
+      vi.spyOn(paymentsApi, 'listMyInvoices').mockResolvedValue([]);
+      vi.spyOn(paymentsApi, 'getRealPaymentById').mockImplementation(async (id: number) => {
+        const found = payments.find((p) => p.id === id);
+        if (!found) throw new ApiClientError(404, 'Payment not found');
+        return found;
+      });
+    }
+
+    it('banner: có giao dịch cần đối soát thì không mời "Tiếp tục thanh toán" dù còn PENDING khác', async () => {
+      mockBackend([pendingNewer, reconciled]);
+      renderView();
+
+      expect(
+        await screen.findByText(/Cần đối soát giao dịch #1 — không thanh toán lại/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Thanh toán bằng VietQR' })).toBeNull();
+    });
+
+    it('panel chi tiết PENDING #2: báo gói có giao dịch #1 cần đối soát, không có link thanh toán', async () => {
+      mockBackend([pendingNewer, reconciled]);
+      renderView();
+
+      const panel = within(
+        await screen.findByRole('complementary', { name: 'Chi tiết giao dịch' }),
+      );
+      expect(await panel.findByText(/Gói này có giao dịch #1 cần đối soát/)).toBeInTheDocument();
+      expect(panel.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
+    });
+
+    it('panel chi tiết FAILED retryable (PayOS cũ sau V6) không mời "Tạo mã QR mới" khi gói đang đối soát', async () => {
+      const legacyCancelled: MemberPaymentRecord = {
+        ...PENDING_PAYMENT,
+        id: 6,
+        provider: null,
+        status: PaymentStatus.FAILED,
+        checkoutUrl: 'https://pay.payos.vn/web/payos-link-6',
+        transactionReference: 'payos-link-6',
+        cancelledAt: '2026-12-01T05:03:00Z',
+        failureReason: 'Cancelled',
+        createdAt: '2026-12-01T05:00:00Z',
+        canRetryOnline: true,
+        canPayOffline: true,
+      };
+      mockBackend([legacyCancelled, { ...reconciled, id: 7, createdAt: '2026-12-02T05:00:00Z' }]);
+      renderView();
+
+      const panel = within(
+        await screen.findByRole('complementary', { name: 'Chi tiết giao dịch' }),
+      );
+      expect(await panel.findByText(/Gói này có giao dịch #7 cần đối soát/)).toBeInTheDocument();
+      expect(panel.queryByRole('link', { name: 'Tạo mã QR mới' })).toBeNull();
+    });
+
+    it('FAILED retryable và gói không có khoản nào khác → vẫn có "Tạo mã QR mới" (không chặn nhầm)', async () => {
+      const cancelled: MemberPaymentRecord = {
+        ...pendingNewer,
+        status: PaymentStatus.FAILED,
+        cancelledAt: '2026-12-08T03:05:00Z',
+        failureReason: 'Cancelled',
+        canRetryOnline: true,
+        canPayOffline: true,
+      };
+      mockBackend([cancelled]);
+      renderView();
+
+      const panel = within(
+        await screen.findByRole('complementary', { name: 'Chi tiết giao dịch' }),
+      );
+      expect(await panel.findByRole('link', { name: 'Tạo mã QR mới' })).toBeInTheDocument();
+    });
+
+    it('lịch sử chưa đọc được: panel chi tiết PENDING (mở từ hóa đơn) không cho tiếp tục thanh toán', async () => {
+      const user = userEvent.setup();
+      mockBackend([pendingNewer]);
+      vi.mocked(paymentsApi.listMyRealPayments).mockRejectedValue(
+        new ApiClientError(0, 'Network Error'),
+      );
+      vi.mocked(paymentsApi.listMyInvoices).mockResolvedValue([
+        {
+          ...INVOICE_101,
+          id: 302,
+          paymentId: 2,
+          subscriptionId: 202,
+          invoiceNumber: 'INV-000000000002',
+        },
+      ]);
+      renderView();
+
+      await user.click(await screen.findByRole('button', { name: /Xem giao dịch #2 từ hóa đơn/ }));
+      const panel = within(
+        await screen.findByRole('complementary', { name: 'Chi tiết giao dịch' }),
+      );
+      expect(
+        await panel.findByText(/Đang kiểm tra các giao dịch khác của gói/),
+      ).toBeInTheDocument();
+      expect(panel.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
+    });
   });
 });

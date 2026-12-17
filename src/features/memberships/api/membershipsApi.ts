@@ -111,16 +111,33 @@ export const membershipsApi = {
   },
 
   /** POST /api/v1/subscriptions/{subscriptionId}/renew — học viên tự gia hạn gói (MEMBER) */
-  async renewMySubscription(
-    memberId: number,
-    subscriptionId: number,
-  ): Promise<MemberSubscription> {
+  async renewMySubscription(memberId: number, subscriptionId: number): Promise<MemberSubscription> {
     if (USE_MOCK_API) {
       const { mockRenewSubscription } = await loadMembershipsMock();
       return unwrapApiResponse(await mockRenewSubscription(memberId, subscriptionId));
     }
     const { data } = await httpClient.post<ApiResponse<MemberSubscription>>(
       `/api/v1/subscriptions/${subscriptionId}/renew`,
+    );
+    return unwrapApiResponse(data);
+  },
+
+  /**
+   * POST /api/v1/subscriptions/{subscriptionId}/cancel — hủy gói đang chờ thanh toán
+   * (MEMBER: gói của mình; MANAGER/RECEPTIONIST: gói của học viên). Không có body.
+   * BE đồng thời đóng các giao dịch PENDING của gói thành FAILED ("Subscription cancelled").
+   * `memberId` chỉ dùng cho mock; API thật xác định chủ gói theo token và subscriptionId.
+   */
+  async cancelPendingSubscription(
+    memberId: number,
+    subscriptionId: number,
+  ): Promise<MemberSubscription> {
+    if (USE_MOCK_API) {
+      const { mockCancelPendingSubscription } = await import('@/mocks/paymentsMock');
+      return unwrapApiResponse(await mockCancelPendingSubscription(memberId, subscriptionId));
+    }
+    const { data } = await httpClient.post<ApiResponse<MemberSubscription>>(
+      `/api/v1/subscriptions/${subscriptionId}/cancel`,
     );
     return unwrapApiResponse(data);
   },

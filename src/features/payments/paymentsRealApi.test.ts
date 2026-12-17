@@ -10,7 +10,7 @@ import type { CounterPaymentInput } from '@/features/payments/types';
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
-const enabled = vi.hoisted(() => ({ offline: false, cancelPayos: false }));
+const enabled = vi.hoisted(() => ({ offline: false, cancelSepay: false }));
 
 vi.mock('@/features/payments/paymentWritePolicy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/payments/paymentWritePolicy')>()),
@@ -32,7 +32,7 @@ const { paymentsApi, extractPdfFilename, PAYMENTS_NOT_SUPPORTED_CODE } =
   await import('@/features/payments/api/paymentsApi');
 const { getPaymentDisplayState, FILTERABLE_PAYMENT_STATES } =
   await import('@/features/payments/paymentStatus');
-const { MockPaymentUiState } = await import('@/features/payments/types');
+const { PAYMENT_EXPIRED_REASON, PaymentOutcomeState } = await import('@/features/payments/types');
 
 const counterInput = {
   viewerId: 8,
@@ -61,10 +61,10 @@ describe('payments khi chạy API thật', () => {
     mockGet.mockReset();
     mockPost.mockReset();
     enabled.offline = false;
-    enabled.cancelPayos = false;
+    enabled.cancelSepay = false;
   });
 
-  it('khóa thu tại quầy, hủy PayOS và mock retry ở chế độ API', async () => {
+  it('khóa thu tại quầy, hủy phiên VietQR và mock retry ở chế độ API', async () => {
     await expect(paymentsApi.recordCounterPayment(counterInput)).rejects.toMatchObject({
       code: 503,
     });
@@ -295,9 +295,10 @@ describe('payments khi chạy API thật', () => {
           amount: 1_200_000,
           paymentMethod: PaymentMethod.ONLINE,
           status: PaymentStatus.PENDING,
-          provider: 'PAYOS',
-          transactionReference: 'payos-link-55',
-          checkoutUrl: 'https://pay.payos.vn/web/payos-link-55',
+          provider: 'SEPAY',
+          transactionReference: 'DH55',
+          checkoutUrl:
+            'https://qr.sepay.vn/img?acc=0123456789&bank=MBBank&amount=1200000&des=DH55&template=compact',
           paidAt: null,
           createdAt: '2026-12-08T04:00:00Z',
           expiresAt: '2026-12-08T04:15:00Z',
@@ -307,13 +308,13 @@ describe('payments khi chạy API thật', () => {
       },
     });
 
-    const result = await paymentsApi.createPayosCheckout({
+    const result = await paymentsApi.createSePayCheckout({
       subscriptionId: 11,
-      idempotencyKey: 'payos-sub-11-attempt-1',
+      idempotencyKey: 'sepay-sub-11-attempt-1',
     });
     expect(mockPost).toHaveBeenCalledExactlyOnceWith('/api/v1/payments/online/checkout', {
       subscriptionId: 11,
-      idempotencyKey: 'payos-sub-11-attempt-1',
+      idempotencyKey: 'sepay-sub-11-attempt-1',
     });
     expect(result).toEqual({
       id: 55,
@@ -323,9 +324,10 @@ describe('payments khi chạy API thật', () => {
       amount: 1_200_000,
       method: PaymentMethod.ONLINE,
       status: PaymentStatus.PENDING,
-      provider: 'PAYOS',
-      transactionReference: 'payos-link-55',
-      checkoutUrl: 'https://pay.payos.vn/web/payos-link-55',
+      provider: 'SEPAY',
+      transactionReference: 'DH55',
+      checkoutUrl:
+        'https://qr.sepay.vn/img?acc=0123456789&bank=MBBank&amount=1200000&des=DH55&template=compact',
       paidAt: null,
       createdAt: '2026-12-08T04:00:00Z',
       expiresAt: '2026-12-08T04:15:00Z',
@@ -365,7 +367,7 @@ describe('payments khi chạy API thật', () => {
   });
 
   it('khi contract hủy được phép, gửi reason và map trạng thái BE trả về', async () => {
-    enabled.cancelPayos = true;
+    enabled.cancelSepay = true;
     mockPost.mockResolvedValueOnce({
       data: {
         code: 200,
@@ -378,8 +380,9 @@ describe('payments khi chạy API thật', () => {
           amount: 1_200_000,
           paymentMethod: PaymentMethod.ONLINE,
           status: PaymentStatus.FAILED,
-          transactionReference: 'payos-link-55',
-          checkoutUrl: 'https://pay.payos.vn/web/payos-link-55',
+          transactionReference: 'DH55',
+          checkoutUrl:
+            'https://qr.sepay.vn/img?acc=0123456789&bank=MBBank&amount=1200000&des=DH55&template=compact',
           paidAt: null,
           createdAt: '2026-12-08T04:00:00Z',
           expiresAt: '2026-12-08T04:15:00Z',
@@ -419,15 +422,20 @@ describe('payments khi chạy API thật', () => {
     );
   });
 
-  it('bỏ qua trạng thái mô phỏng, chỉ hiện trạng thái BE xác nhận', () => {
-    const state = getPaymentDisplayState({
-      status: PaymentStatus.FAILED,
-      mockUiState: MockPaymentUiState.CANCELLED,
-    });
-    expect(state).toBe(PaymentStatus.FAILED);
+  it('suy nhãn Đã hủy / Hết hạn chỉ từ cancelledAt và failureReason mà BE trả về', () => {
+    expect(getPaymentDisplayState({ status: PaymentStatus.FAILED })).toBe(PaymentStatus.FAILED);
+    expect(
+      getPaymentDisplayState({ status: PaymentStatus.FAILED, cancelledAt: '2026-12-08T04:03:00Z' }),
+    ).toBe(PaymentOutcomeState.CANCELLED);
+    expect(
+      getPaymentDisplayState({
+        status: PaymentStatus.FAILED,
+        failureReason: PAYMENT_EXPIRED_REASON,
+      }),
+    ).toBe(PaymentOutcomeState.EXPIRED);
   });
 
-  it('ô lọc trạng thái không có trạng thái mock', () => {
+  it('ô lọc trạng thái chỉ gồm trạng thái BE có thể lọc', () => {
     expect(FILTERABLE_PAYMENT_STATES).toEqual([
       PaymentStatus.PENDING,
       PaymentStatus.RECONCILIATION_REQUIRED,

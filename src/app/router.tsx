@@ -190,7 +190,7 @@ export const appRoutes: RouteObject[] = [
           },
         ],
       },
-      // Trang checkout / kết quả PayOS: không dùng sidebar, chỉ Member (người tự trả tiền online)
+      // Trang checkout VietQR (SePay) / kết quả: không dùng sidebar, chỉ Member (người tự trả tiền online)
       {
         path: ROUTES.PAYMENT_SUBSCRIPTION_CHECKOUT,
         element: (

@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock,
   Download,
-  ExternalLink,
   RefreshCw,
   RotateCcw,
   XCircle,
@@ -27,7 +26,7 @@ import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND, formatDateTimeVN } from '@/shared/utils/format';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import {
-  MockPaymentUiState,
+  PaymentOutcomeState,
   type MemberPaymentRecord,
   type PaymentItem,
 } from '@/features/payments/types';
@@ -35,6 +34,7 @@ import { useRetryMockCheckout } from '@/features/payments/hooks/usePaymentWrites
 import {
   PAYMENT_QUERY_KEYS,
   SUBSCRIPTION_QUERY_KEYS,
+  useMyRealPayments,
   useMySubscriptions,
   usePayment,
   usePaymentInvoice,
@@ -48,12 +48,16 @@ import {
   PAYMENT_STATE_META,
   SUBSCRIPTION_STATUS_META,
 } from '@/features/payments/paymentStatus';
+import { localizeFailureReason } from '@/features/payments/paymentErrors';
 import {
   detectOnlineGateway,
+  findBlockingFailedOnlinePayment,
   getRealPaymentMethodLabel,
-  isSafeCheckoutUrl,
+  isLegacyGateway,
+  isSubscriptionCancelledPayment,
   resolveCallbackPaymentId,
-} from '@/features/payments/payosCheckout';
+} from '@/features/payments/sepayCheckout';
+import { resolveCheckoutView } from '@/features/payments/checkoutState';
 import { PaymentFlowStepper } from '@/features/payments/components/PaymentFlowStepper';
 import { PaymentPageShell } from '@/features/payments/components/PaymentPageShell';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
@@ -65,13 +69,14 @@ import {
 } from '@/features/payments/components/PaymentNotices';
 
 interface PaymentResultPageProps {
-  // 'return' = PayOS chuyển về /payments/return, 'cancel' = chuyển về /payments/cancel
+  // 'return' / 'cancel' = hai route kết quả. SePay không chuyển hướng về FE: FE tự điều hướng sau khi BE
+  // xác nhận (return) hoặc khi người dùng rời phiên (cancel); route cũng mở được liên kết PayOS đã phát hành trước đó.
   source: 'return' | 'cancel';
   memberId: number;
 }
 
 /**
- * Trang cổng thanh toán chuyển người dùng về sau khi thanh toán.
+ * Trang kết quả thanh toán.
  * BR14: không tin tham số status/code/cancel gắn trên URL; luôn hỏi lại trạng thái
  * thanh toán từ hệ thống (GET /api/v1/payments/{id}) và chỉ hiển thị đúng trạng thái đó.
  */
@@ -120,6 +125,7 @@ function RealPaymentResult({
 
   const paymentQuery = useRealPaymentDetail(memberId, paymentId, { pollWhilePending: true });
   const subscriptionsQuery = useMySubscriptions(memberId);
+  const historyQuery = useMyRealPayments(memberId);
   const payment = paymentQuery.error ? undefined : paymentQuery.data;
   const isPaid = payment?.status === PaymentStatus.PAID;
   const invoiceQuery = usePaymentInvoice(memberId, paymentId, Boolean(isPaid));
@@ -174,8 +180,7 @@ function RealPaymentResult({
     linkedSubscription?.membershipPackageName ?? `Đăng ký #${payment.subscriptionId}`;
   const invoice = invoiceQuery.error ? undefined : invoiceQuery.data;
   const gateway = detectOnlineGateway(payment);
-  const safeCheckoutUrl =
-    gateway === 'PAYOS' && isSafeCheckoutUrl(payment.checkoutUrl) ? payment.checkoutUrl : null;
+  const displayState = getPaymentDisplayState(payment);
 
   if (payment.status === PaymentStatus.PAID) {
     return (
@@ -211,9 +216,9 @@ function RealPaymentResult({
   }
 
   if (payment.status === PaymentStatus.PENDING) {
-    const canResumePayos = payment.method === PaymentMethod.ONLINE && gateway === 'PAYOS';
+    const canResumeQr = payment.method === PaymentMethod.ONLINE && gateway === 'SEPAY';
     const isUnknownOnlinePending = payment.method === PaymentMethod.ONLINE && gateway === 'UNKNOWN';
-    const isVnpayPending = payment.method === PaymentMethod.ONLINE && gateway === 'VNPAY';
+    const isLegacyPending = payment.method === PaymentMethod.ONLINE && isLegacyGateway(gateway);
     const isPastExpectedExpiry =
       payment.expiresAt !== null &&
       Number.isFinite(Date.parse(payment.expiresAt)) &&
@@ -224,20 +229,21 @@ function RealPaymentResult({
         title={source === 'cancel' ? 'Bạn đã rời trang thanh toán' : 'Đang chờ hệ thống xác nhận'}
         description={
           source === 'cancel'
-            ? 'Giao dịch trên hệ thống hiện vẫn ở trạng thái Chờ thanh toán. Tạm khóa nút hủy trực tiếp để tránh thanh toán trùng nếu liên kết PayOS cũ vẫn nhận webhook trễ; bạn có thể kiểm tra lại trạng thái hoặc quay lại mở link hiện có.'
-            : 'Hệ thống chỉ xác nhận thành công sau khi nhận webhook hợp lệ từ cổng thanh toán. Trang đang tự kiểm tra lại trạng thái.'
+            ? 'Giao dịch trên hệ thống vẫn ở trạng thái Chờ thanh toán. Nếu bạn đã chuyển khoản, hãy chờ hệ thống xác nhận; bạn có thể kiểm tra lại trạng thái hoặc quay lại mã QR đang mở.'
+            : 'Hệ thống chỉ xác nhận thành công sau khi nhận được tiền từ ngân hàng (qua SePay). Trang đang tự kiểm tra lại trạng thái.'
         }
         payment={payment}
         packageLabel={packageLabel}
         invoiceNumber={null}
         subscriptionStatus={linkedSubscription?.status ?? null}
       >
-        {isVnpayPending && (
+        {isLegacyPending && (
           <p
             role="alert"
             className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn"
           >
-            Giao dịch đang chờ qua VNPAY. Giai đoạn hiện tại chưa hỗ trợ tiếp tục thanh toán VNPAY.
+            Giao dịch này thuộc cổng thanh toán cũ ({getRealPaymentMethodLabel(payment)}) và không
+            thể tiếp tục. Đừng chuyển khoản; hãy liên hệ quầy lễ tân để đối soát.
           </p>
         )}
         {isUnknownOnlinePending && (
@@ -249,23 +255,13 @@ function RealPaymentResult({
             trạng thái hoặc liên hệ quầy lễ tân.
           </p>
         )}
-        {canResumePayos && safeCheckoutUrl && !isPastExpectedExpiry && (
-          <a
-            href={safeCheckoutUrl}
-            rel="noopener noreferrer"
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            Mở lại trang thanh toán PayOS
-          </a>
-        )}
-        {canResumePayos && !safeCheckoutUrl && !isPastExpectedExpiry && (
+        {canResumeQr && !isPastExpectedExpiry && (
           <Link
             to={paymentCheckoutPath(payment.id)}
             state={{ background: location }}
             className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            Quay lại phiên thanh toán
+            Quay lại mã QR thanh toán
           </Link>
         )}
         <button
@@ -326,33 +322,105 @@ function RealPaymentResult({
 
   const isOnlineFailed = payment.method === PaymentMethod.ONLINE;
   const canRetryOnline = isOnlineFailed && payment.canRetryOnline === true;
+  const failedLabel =
+    displayState === PaymentOutcomeState.CANCELLED
+      ? 'Phiên thanh toán đã bị hủy'
+      : displayState === PaymentOutcomeState.EXPIRED
+        ? 'Phiên thanh toán đã hết hạn'
+        : 'Thanh toán chưa hoàn tất — Thất bại';
+
+  // Cờ `canRetryOnline` của BE chỉ nói về RIÊNG giao dịch này. Trước khi mời tạo QR mới phải xác minh cả gói:
+  // còn giao dịch khác đang chờ / cần đối soát / đã thanh toán thì không được tạo thêm.
+  const historyVerified = historyQuery.data !== undefined;
+  const siblings = (historyQuery.data ?? []).filter(
+    (p) => p.subscriptionId === payment.subscriptionId,
+  );
+  const own = siblings.some((p) => p.id === payment.id) ? siblings : [...siblings, payment];
+  const siblingView = resolveCheckoutView(own, payment, { historyVerified });
+  const subscriptionAllowsRetry =
+    !linkedSubscription || linkedSubscription.status === SubscriptionStatus.PENDING_PAYMENT;
+  const subscriptionClear =
+    siblingView.kind === 'ready' ||
+    (siblingView.kind === 'failed' &&
+      siblingView.retryable &&
+      findBlockingFailedOnlinePayment(own) === null);
+  const subscriptionCancelled =
+    linkedSubscription?.status === SubscriptionStatus.CANCELLED ||
+    isSubscriptionCancelledPayment(payment);
   const canCreateNewAttempt =
+    historyVerified &&
+    subscriptionClear &&
     (!isOnlineFailed || canRetryOnline) &&
-    (!linkedSubscription || linkedSubscription.status === SubscriptionStatus.PENDING_PAYMENT);
+    subscriptionAllowsRetry &&
+    !subscriptionCancelled;
+  const legacyClosed = isOnlineFailed && gateway !== 'SEPAY';
+  const reconciliationGuide = getReconciliationGuidance(UserRole.MEMBER);
   return (
     <RealResultCard
       tone="failed"
-      title="Thanh toán chưa hoàn tất — Thất bại"
+      title={failedLabel}
       description={
-        canRetryOnline
-          ? 'Liên kết PayOS cũ đã được cổng xác nhận đóng. Bạn có thể tạo liên kết thanh toán PayOS mới cho gói đăng ký này.'
-          : isOnlineFailed
-            ? 'Hệ thống ghi nhận giao dịch trực tuyến ở trạng thái Thất bại. Tạm khóa tạo lượt thanh toán PayOS mới vì liên kết PayOS cũ vẫn có thể nhận thanh toán hoặc webhook trễ.'
-            : 'Hệ thống ghi nhận giao dịch chưa thành công. Bạn có thể tạo lượt thanh toán mới nếu gói vẫn đang chờ thanh toán.'
+        subscriptionCancelled
+          ? 'Gói đăng ký đã bị hủy nên phiên thanh toán này được đóng. Không chuyển khoản vào mã QR cũ: tiền đến muộn sẽ phải đối soát và hoàn tiền thủ công, gói không tự kích hoạt.'
+          : siblingView.kind === 'reconciliation'
+            ? `Gói đăng ký này đang có giao dịch #${siblingView.payment.id} cần đối soát nên hệ thống không cho tạo mã QR mới.`
+            : canCreateNewAttempt && isOnlineFailed
+              ? `${legacyClosed ? (isLegacyGateway(gateway) ? `Giao dịch này thuộc cổng thanh toán cũ (${getRealPaymentMethodLabel(payment)}) và đã đóng.` : 'Giao dịch này không thuộc VietQR (SePay) và đã đóng.') : 'Phiên VietQR này đã đóng.'} Bạn có thể tạo mã QR mới cho gói đăng ký. Không chuyển khoản vào mã QR cũ: tiền đến muộn sẽ phải đối soát và hoàn tiền thủ công.`
+              : isOnlineFailed
+                ? 'Hệ thống đang chặn tạo mã QR mới để tránh thanh toán trùng (có thể có khoản chuyển khoản đến muộn đang chờ hoàn).'
+                : 'Hệ thống ghi nhận giao dịch chưa thành công. Bạn có thể tạo lượt thanh toán mới nếu gói vẫn đang chờ thanh toán.'
       }
       payment={payment}
       packageLabel={packageLabel}
       invoiceNumber={null}
       subscriptionStatus={linkedSubscription?.status ?? null}
     >
-      {isOnlineFailed && !canRetryOnline && (
+      {siblingView.kind === 'reconciliation' && (
         <div
           role="alert"
-          className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn"
+          className="space-y-1 rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn"
         >
-          Để tránh thanh toán trùng 2 lần, vui lòng kiểm tra lại trạng thái nếu bạn đã chuyển khoản,
-          hoặc liên hệ quầy lễ tân để đối soát trước khi thanh toán lại.
+          <p className="font-semibold">{reconciliationGuide.title}</p>
+          <p className="leading-relaxed">{reconciliationGuide.body}</p>
         </div>
+      )}
+      {(siblingView.kind === 'qr' ||
+        siblingView.kind === 'unresolved' ||
+        siblingView.kind === 'blocked') && (
+        <Link
+          to={paymentSubscriptionCheckoutPath(payment.subscriptionId)}
+          state={{ background: location }}
+          className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          Xem phiên thanh toán đang chờ (#{siblingView.payment.id})
+        </Link>
+      )}
+      {!historyVerified && (
+        <p role="status" className="rounded-md bg-raised px-3 py-2 text-xs text-muted">
+          {historyQuery.isError
+            ? 'Chưa kiểm tra được các giao dịch khác của gói nên tạm chưa cho tạo mã QR mới.'
+            : 'Đang kiểm tra các giao dịch khác của gói…'}
+        </p>
+      )}
+      {isOnlineFailed &&
+        !canRetryOnline &&
+        !subscriptionCancelled &&
+        siblingView.kind !== 'reconciliation' && (
+          <div
+            role="alert"
+            className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn"
+          >
+            Để tránh thanh toán trùng 2 lần, vui lòng kiểm tra lại trạng thái nếu bạn đã chuyển
+            khoản, hoặc liên hệ quầy lễ tân để đối soát trước khi thanh toán lại.
+          </div>
+        )}
+      {subscriptionCancelled && (
+        <Link
+          to={ROUTES.MEMBERSHIPS}
+          className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          Xem gói tập của tôi
+        </Link>
       )}
       {canCreateNewAttempt ? (
         <Link
@@ -360,13 +428,16 @@ function RealPaymentResult({
           state={{ background: location }}
           className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          {isOnlineFailed ? 'Tạo link thanh toán PayOS mới' : 'Thử thanh toán lại'}
+          {isOnlineFailed ? 'Tạo mã QR mới' : 'Thử thanh toán lại'}
         </Link>
-      ) : (
+      ) : subscriptionCancelled ? null : (
         <button
           type="button"
-          onClick={() => void paymentQuery.refetch()}
-          disabled={paymentQuery.isFetching}
+          onClick={() => {
+            void paymentQuery.refetch();
+            void historyQuery.refetch();
+          }}
+          disabled={paymentQuery.isFetching || historyQuery.isFetching}
           className="flex w-full items-center justify-center gap-2 rounded-md border border-line bg-surface py-2.5 text-sm font-medium text-content hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -417,7 +488,7 @@ function MockPaymentResult({
 
   const payment = paymentQuery.data;
   const state = getPaymentDisplayState(payment);
-  const canRetry = state === MockPaymentUiState.CANCELLED || state === MockPaymentUiState.EXPIRED;
+  const canRetry = state === PaymentOutcomeState.CANCELLED || state === PaymentOutcomeState.EXPIRED;
 
   async function retryCheckout() {
     if (!canRetry || retrying.current) return;
@@ -467,7 +538,7 @@ function MockPaymentResult({
     return (
       <MockResultCard
         tone="pending"
-        title={source === 'cancel' ? 'Bạn đã rời trang thanh toán' : 'Đang chờ PayOS xác nhận'}
+        title={source === 'cancel' ? 'Bạn đã rời trang thanh toán' : 'Đang chờ hệ thống xác nhận'}
         description="Chưa có xác nhận thanh toán. Trang sẽ tự kiểm tra lại trạng thái mô phỏng."
         payment={payment}
       >
@@ -582,7 +653,9 @@ function RealResultCard({
           {payment.cancelledAt && (
             <DetailRow label="Hủy lúc" value={formatDateTimeVN(payment.cancelledAt)} />
           )}
-          {payment.failureReason && <DetailRow label="Lý do" value={payment.failureReason} />}
+          {payment.failureReason && (
+            <DetailRow label="Lý do" value={localizeFailureReason(payment.failureReason)} />
+          )}
           {subscriptionStatus && (
             <div className="flex items-center justify-between">
               <dt className="text-muted">Trạng thái gói</dt>
@@ -640,7 +713,7 @@ function MockResultCard({
       </div>
 
       <dl className="space-y-2 rounded-lg border border-line bg-raised p-4 text-sm">
-        <DetailRow label="Mã đơn mô phỏng" value={payment.orderCode ?? '—'} />
+        <DetailRow label="Nội dung chuyển khoản" value={payment.orderCode ?? '—'} />
         <DetailRow label="Gói tập" value={payment.packageName} />
         <DetailRow label="Phương thức" value={PAYMENT_METHOD_LABELS[payment.method]} />
         {payment.transactionReference && (

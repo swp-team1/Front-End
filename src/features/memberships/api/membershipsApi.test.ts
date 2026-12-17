@@ -12,6 +12,27 @@ describe('membershipsApi (Real API mode)', () => {
     vi.restoreAllMocks();
   });
 
+  it('hủy gói chờ thanh toán gọi POST /api/v1/subscriptions/{id}/cancel, không body, memberId không đi vào URL', async () => {
+    const cancelled = {
+      id: 501,
+      membershipPackageId: 2,
+      membershipPackageName: 'Gói Quý Pro (90 ngày)',
+      status: SubscriptionStatus.CANCELLED,
+      price: 1_950_000,
+      startDate: '2026-12-20',
+      endDate: '2027-03-19',
+      remainingSessions: null,
+    };
+    const postSpy = vi.spyOn(httpClient, 'post').mockResolvedValue({
+      data: { code: 200, message: 'Subscription cancelled', data: cancelled },
+    });
+
+    const result = await membershipsApi.cancelPendingSubscription(4, 501);
+
+    expect(postSpy).toHaveBeenCalledExactlyOnceWith('/api/v1/subscriptions/501/cancel');
+    expect(result.status).toBe(SubscriptionStatus.CANCELLED);
+  });
+
   it('gọi đúng endpoint BE cho CRUD gói thành viên của Manager và Member', async () => {
     const getSpy = vi.spyOn(httpClient, 'get').mockResolvedValue({
       data: { code: 200, message: 'OK', data: [] },

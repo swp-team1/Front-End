@@ -23,6 +23,8 @@ import {
   useMySubscriptions,
   useRenewMySubscription,
 } from '@/features/memberships/hooks/useMemberships';
+import { canCancelPendingSubscription } from '@/features/memberships/subscriptionCancel';
+import { CancelPendingSubscriptionDialog } from '@/features/memberships/components/CancelPendingSubscriptionDialog';
 import { SubscriptionStatusBadge } from '@/features/memberships/components/SubscriptionStatusBadge';
 import type {
   MembershipCheckoutState,
@@ -43,6 +45,7 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
   const renewSubscription = useRenewMySubscription(memberId);
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [busyPackageId, setBusyPackageId] = useState<number | null>(null);
   const [busyRenewSubId, setBusyRenewSubId] = useState<number | null>(null);
   const [catalogTypeFilter, setCatalogTypeFilter] = useState<'ALL' | PackageType>('ALL');
@@ -72,6 +75,7 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
 
   const handlePurchase = async (pkg: MembershipPackage) => {
     setActionError(null);
+    setActionSuccess(null);
 
     // Contract Membership – Payment: đã có PENDING_PAYMENT thì dùng lại ID cũ, không POST tạo mới tránh 409
     if (pendingSubscription) {
@@ -99,6 +103,7 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
 
   const handleRenew = async (subscription: MemberSubscription) => {
     setActionError(null);
+    setActionSuccess(null);
 
     if (pendingSubscription) {
       goToCheckout(pendingSubscription);
@@ -165,16 +170,38 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
               {formatLocalDate(pendingSubscription.endDate)}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => goToCheckout(pendingSubscription)}
-            className="btn btn-primary"
-          >
-            Tiếp tục thanh toán
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => goToCheckout(pendingSubscription)}
+              disabled={isMutating}
+              className="btn btn-primary"
+            >
+              Tiếp tục thanh toán
+            </button>
+            {canCancelPendingSubscription(pendingSubscription) && (
+              <CancelPendingSubscriptionDialog
+                key={pendingSubscription.id}
+                subscription={pendingSubscription}
+                memberId={memberId}
+                disabled={isMutating}
+                onCancelled={(cancelled) => {
+                  setActionError(null);
+                  setActionSuccess(
+                    `Đã hủy gói "${cancelled.membershipPackageName}" (#${cancelled.id}). Bạn có thể chọn gói khác bên dưới.`,
+                  );
+                }}
+                onStateChanged={(message) => {
+                  setActionSuccess(null);
+                  setActionError(message);
+                }}
+              />
+            )}
+          </div>
         </section>
       )}
 
+      {actionSuccess && <Notice tone="success">{actionSuccess}</Notice>}
       {actionError && <Notice tone="danger">{actionError}</Notice>}
 
       {subscriptionsQuery.isPending ? (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Clock, QrCode } from 'lucide-react';
+import { ArrowLeft, Clock } from 'lucide-react';
 import { Modal } from '@/shared/components/Modal';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { PaymentStatus } from '@/shared/constants/enums';
@@ -14,12 +14,13 @@ import {
   useSimulatePayment,
 } from '@/features/payments/hooks/usePayments';
 import { getPaymentDisplayState } from '@/features/payments/paymentStatus';
-import { parsePaymentCheckoutState } from '@/features/payments/payosCheckout';
+import { parsePaymentCheckoutState } from '@/features/payments/sepayCheckout';
 import { PaymentPageShell } from '@/features/payments/components/PaymentPageShell';
-import { RealPayosCheckout } from '@/features/payments/components/RealPayosCheckout';
+import { RealSePayCheckout } from '@/features/payments/components/RealSePayCheckout';
+import { SePayQrPanel } from '@/features/payments/components/SePayQrPanel';
 import { MockDataNotice, PaymentErrorState } from '@/features/payments/components/PaymentNotices';
 import {
-  MockPaymentUiState,
+  PaymentOutcomeState,
   type PaymentCheckoutInfo,
   type SubscriptionResponseDto,
 } from '@/features/payments/types';
@@ -85,7 +86,7 @@ export function PaymentCheckoutPage({
         </section>
       ) : !USE_MOCK_API ? (
         entry === 'subscription' && subscriptionId !== null ? (
-          <RealPayosCheckout
+          <RealSePayCheckout
             key={`sub-${subscriptionId}`}
             entry="subscription"
             memberId={memberId}
@@ -93,7 +94,7 @@ export function PaymentCheckoutPage({
             subscriptionSnapshot={navState.subscription}
           />
         ) : (
-          <RealPayosCheckout
+          <RealSePayCheckout
             key={`pay-${paymentId!}`}
             entry="payment"
             memberId={memberId}
@@ -203,7 +204,9 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
       return;
     }
     const route =
-      displayState === MockPaymentUiState.CANCELLED ? ROUTES.PAYMENT_CANCEL : ROUTES.PAYMENT_RETURN;
+      displayState === PaymentOutcomeState.CANCELLED
+        ? ROUTES.PAYMENT_CANCEL
+        : ROUTES.PAYMENT_RETURN;
     navigate(paymentResultPath(route, paymentId), { replace: true });
   }, [checkoutQuery.error, checkoutQuery.isFetchedAfterMount, displayState, navigate, paymentId]);
 
@@ -264,17 +267,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                 </span>
               </div>
 
-              <div className="flex flex-col items-center gap-3 text-center">
-                <div className="flex h-44 w-44 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line bg-raised text-muted">
-                  <QrCode className="h-16 w-16" aria-hidden="true" />
-                  <span className="text-xs">Minh họa vị trí mã VietQR</span>
-                </div>
-                <p className="text-sm text-muted">
-                  Đây là demo giao diện. Không quét mã hoặc chuyển tiền theo thông tin minh họa.
-                </p>
-              </div>
-
-              <BankTransferDetails checkout={pendingCheckout} />
+              <SePayQrPanel transfer={pendingCheckout.transfer} demo expired={secondsLeft === 0} />
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                 <p className="text-sm text-muted">
@@ -308,7 +301,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                 onClick={() => simulateMutation.mutate({ paymentId, memberId, outcome: 'PAID' })}
                 className="btn btn-primary btn-sm"
               >
-                Giả lập: PayOS báo đã nhận tiền
+                Giả lập: SePay báo đã nhận tiền
               </button>
               <button
                 type="button"
@@ -316,7 +309,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                 onClick={() => simulateMutation.mutate({ paymentId, memberId, outcome: 'EXPIRED' })}
                 className="btn btn-secondary btn-sm"
               >
-                Giả lập: link hết hạn
+                Giả lập: phiên QR hết hạn
               </button>
             </div>
           </section>
@@ -355,7 +348,7 @@ function OrderSummaryCard({ checkout }: { checkout: PaymentCheckoutInfo }) {
       </div>
 
       <dl className="border-t border-line pt-4 text-sm">
-        <SummaryRow label="Mã đơn mô phỏng" value={payment.orderCode ?? '—'} />
+        <SummaryRow label="Nội dung chuyển khoản" value={payment.orderCode ?? '—'} />
       </dl>
     </section>
   );
@@ -374,20 +367,6 @@ function SummaryRow({
     <div className="flex justify-between gap-4">
       <dt className="text-muted">{label}</dt>
       <dd className={highlight ? 'font-semibold text-content' : 'text-content'}>{value}</dd>
-    </div>
-  );
-}
-
-function BankTransferDetails({ checkout }: { checkout: PaymentCheckoutInfo }) {
-  return (
-    <div className="rounded-lg border border-line bg-raised p-4">
-      <p className="mb-2 text-xs font-semibold text-muted">Thông tin chuyển khoản minh họa</p>
-      <dl className="space-y-2 text-sm">
-        <SummaryRow label="Ngân hàng" value={checkout.bankName} />
-        <SummaryRow label="Số tài khoản" value={checkout.accountNumber} />
-        <SummaryRow label="Chủ tài khoản" value={checkout.accountName} />
-        <SummaryRow label="Nội dung chuyển khoản" value={checkout.transferContent} />
-      </dl>
     </div>
   );
 }

@@ -86,7 +86,7 @@ src/
 - **Authentication:** Stateless JWT (`Authorization: Bearer <token>`), `withCredentials: true`, handle `401` refresh rotation / session clear and `403` Access Denied (`/403`) view.
 - **Timezone & Dates:** BE persists `TIMESTAMPTZ` columns in `UTC` (format with `formatDateTimeVN` / `formatDateVN` into `Asia/Ho_Chi_Minh`), while timezone-less `DATE`/`TIME` columns (`session_date`, `start_time`, `end_time`, `start_date`, `end_date`, `due_date`) must use `formatLocalDate` / `formatLocalTime` in `src/shared/utils/format.ts` to avoid off-by-one-day shifts.
 - **Enums:** Keep `src/shared/constants/enums.ts` strictly synced with `Back-End/.../common/enums/*.java` (13 enums: `UserRole`, `AccountStatus`, `SubscriptionStatus`, `ClassSessionStatus`, `BookingStatus`, `BookingCreditStatus`, `PaymentMethod`, `PaymentStatus`, `AttendanceStatus`, `TrainingPlanStatus`, `NotificationType`, `SupportRequestStatus`, `AIMessageSenderType`).
-- **PayOS Routes:** Online payment callbacks (PayOS) must be routed under `/payments/return` (success/callback) and `/payments/cancel` (cancelled), registered in `src/shared/constants/routes.ts` and `src/app/router.tsx`.
+- **Payment Result Routes:** Online payment is VietQR via SePay (BE `606dabc`); SePay does not redirect the browser back. `/payments/return` and `/payments/cancel` stay registered in `src/shared/constants/routes.ts` and `src/app/router.tsx` as result pages (FE navigates with `?paymentId=`; legacy PayOS links with `?orderCode=` still open). The URL is never proof of payment: only the status returned by `GET /payments/{id}` counts.
 
 ---
 
