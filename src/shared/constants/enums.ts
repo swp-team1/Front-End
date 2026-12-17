@@ -1,5 +1,12 @@
 // Synced verbatim with Back-End/src/main/java/fpt/sportcentermanagement/common/enums/*.java
 
+export const OtpPurpose = {
+  EMAIL_VERIFICATION: 'EMAIL_VERIFICATION',
+  PASSWORD_RESET: 'PASSWORD_RESET',
+  LOGIN_VERIFICATION: 'LOGIN_VERIFICATION',
+} as const;
+export type OtpPurpose = (typeof OtpPurpose)[keyof typeof OtpPurpose];
+
 export const UserRole = {
   MANAGER: 'MANAGER',
   COACH: 'COACH',

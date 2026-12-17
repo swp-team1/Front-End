@@ -13,6 +13,9 @@ import type {
   AuthResponse,
   LoginRequest,
   RegisterRequest,
+  SendOtpRequest,
+  VerifyOtpRequest,
+  VerifyOtpResponse,
   ResetPasswordRequest,
 } from '@/features/auth/types';
 
@@ -47,6 +50,27 @@ export const authApi = {
     }
     const { data } = await httpClient.post<ApiResponse<AuthResponse>>(
       '/api/v1/auth/register',
+      payload,
+    );
+    return unwrapApiResponse(data);
+  },
+
+  async sendOtp(payload: SendOtpRequest): Promise<void> {
+    if (import.meta.env.VITE_USE_MOCK !== 'false') {
+      const { mockSendOtp } = await import('@/mocks/otpMock');
+      mockSendOtp(payload);
+      return;
+    }
+    await httpClient.post<ApiResponse<null>>('/api/v1/auth/otp/send', payload);
+  },
+
+  async verifyOtp(payload: VerifyOtpRequest): Promise<VerifyOtpResponse> {
+    if (import.meta.env.VITE_USE_MOCK !== 'false') {
+      const { mockVerifyOtp } = await import('@/mocks/otpMock');
+      return unwrapApiResponse(mockVerifyOtp(payload));
+    }
+    const { data } = await httpClient.post<ApiResponse<VerifyOtpResponse>>(
+      '/api/v1/auth/otp/verify',
       payload,
     );
     return unwrapApiResponse(data);

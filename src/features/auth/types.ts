@@ -1,4 +1,4 @@
-import type { AccountStatus, UserRole } from '@/shared/constants/enums';
+import type { AccountStatus, OtpPurpose, UserRole } from '@/shared/constants/enums';
 
 /** Khớp UserSummaryResponse của BE (modules/user/dto). */
 export interface AuthUser {
@@ -44,4 +44,16 @@ export interface RegisterRequest {
 export interface ResetPasswordRequest {
   token: string;
   newPassword: string;
+}
+
+export interface SendOtpRequest {
+  email: string;
+  purpose: OtpPurpose;
+}
+export interface VerifyOtpRequest extends SendOtpRequest {
+  otp: string;
+}
+export interface VerifyOtpResponse extends SendOtpRequest {
+  verified: boolean;
+  verifiedAt: string;
 }

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/shared/constants/routes';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -357,6 +359,14 @@ export function ProfilePage() {
                   </div>
                 ))}
               </dl>
+              {profile.accountStatus === AccountStatus.ACTIVE && profile.email && (
+                <Link
+                  to={ROUTES.VERIFY_OTP}
+                  className="inline-flex min-h-11 items-center font-semibold text-brand-ink hover:underline"
+                >
+                  Xác thực email
+                </Link>
+              )}
               {profile.role === UserRole.MEMBER && (
                 <p className="mt-3 text-sm text-muted">
                   Đọc mã hội viên cho huấn luyện viên khi điểm danh hoặc nhận giáo án riêng.

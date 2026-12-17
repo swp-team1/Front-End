@@ -62,6 +62,13 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export function isActiveMockEmail(email: string) {
+  const user =
+    registeredAccounts.get(email)?.user ??
+    Object.values(DEMO_USERS).find((u) => normalizeEmail(u.email) === email);
+  return user?.accountStatus === AccountStatus.ACTIVE;
+}
+
 function findUserById(userId: number): AuthUser | undefined {
   return (
     registeredUsersById.get(userId) ??

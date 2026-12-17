@@ -8,6 +8,8 @@ import { DEMO_USERS, resetAuthMock } from '@/mocks/authMock';
 import { authApi } from '@/features/auth/api/authApi';
 import { GuestOnlyRoute, ProtectedRoute } from '@/features/auth/components/RouteGuards';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { VerifyOtpPage } from './VerifyOtpPage';
+import { MOCK_EMAIL_OTP, resetOtpMock } from '@/mocks/otpMock';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { useAuthStore } from '@/features/auth/store/authStore';
 
@@ -30,6 +32,7 @@ function renderAuthApp(initialEntry: string | { pathname: string; state?: unknow
     <MemoryRouter initialEntries={[initialEntry]}>
       <LocationProbe />
       <Routes>
+        <Route path={ROUTES.VERIFY_OTP} element={<VerifyOtpPage />} />
         <Route element={<GuestOnlyRoute />}>
           <Route path={ROUTES.LOGIN} element={<LoginPage />} />
           <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
@@ -45,6 +48,7 @@ function renderAuthApp(initialEntry: string | { pathname: string; state?: unknow
 describe('Auth UC-01 Register → Login flow', () => {
   beforeEach(() => {
     resetAuthMock();
+    resetOtpMock();
     useAuthStore.getState().clearSession();
     sessionStorage.clear();
     window.localStorage?.clear?.();
@@ -67,11 +71,18 @@ describe('Auth UC-01 Register → Login flow', () => {
     await user.type(screen.getByLabelText('Mật khẩu'), 'SecretPass123!');
     await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
 
+    const first = await screen.findByLabelText('Chữ số 1 trên 6');
+    expect(screen.getByTestId('current-path')).toHaveTextContent(ROUTES.VERIFY_OTP);
+    expect(screen.getByText('Đăng ký tài khoản thành công.')).toBeInTheDocument();
+    expect(useAuthStore.getState().tokens).toBeNull();
+    expect(first).toHaveFocus();
+    await user.paste(MOCK_EMAIL_OTP);
+    await user.click(screen.getByRole('button', { name: 'Xác thực' }));
     // Chuyển về /login kèm thông báo thành công và email chuẩn hóa điền sẵn
     await waitFor(() => {
       expect(screen.getByTestId('current-path')).toHaveTextContent(ROUTES.LOGIN);
     });
-    expect(screen.getByRole('status')).toHaveTextContent('Đăng ký tài khoản thành công');
+    expect(screen.getByRole('status')).toHaveTextContent('Xác thực email thành công');
     expect(screen.getByLabelText('Email')).toHaveValue('new.member@sportcenter.vn');
     expect(screen.getByLabelText('Mật khẩu')).toHaveValue('');
 
@@ -120,9 +131,18 @@ describe('Auth UC-01 Register → Login flow', () => {
     expect(useAuthStore.getState().user).toBeNull();
   });
 
-  it('vẫn chuyển về /login ngay cả khi bước thu hồi refresh token sau đăng ký gặp lỗi mạng', async () => {
+  it('vẫn xác thực được khi thu hồi token và gửi mã lần đầu lỗi mạng, không đăng ký lại', async () => {
     const user = userEvent.setup();
-    vi.spyOn(authApi, 'register').mockResolvedValue({
+    vi.spyOn(authApi, 'sendOtp')
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValue(undefined);
+    vi.spyOn(authApi, 'verifyOtp').mockImplementation(async ({ email, purpose }) => ({
+      email,
+      purpose,
+      verified: true,
+      verifiedAt: new Date().toISOString(),
+    }));
+    const registerSpy = vi.spyOn(authApi, 'register').mockResolvedValue({
       accessToken: 'real-access-token',
       refreshToken: 'real-refresh-token',
       tokenType: 'Bearer',
@@ -147,11 +167,18 @@ describe('Auth UC-01 Register → Login flow', () => {
     await user.type(screen.getByLabelText('Mật khẩu'), 'ApiPass123!');
     await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
 
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa thể gửi mã');
+    await user.click(screen.getByRole('button', { name: 'Gửi lại mã' }));
+    expect(authApi.sendOtp).toHaveBeenCalledTimes(2);
+    expect(registerSpy).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByLabelText('Chữ số 1 trên 6'));
+    await user.paste(MOCK_EMAIL_OTP);
+    await user.click(screen.getByRole('button', { name: 'Xác thực' }));
     await waitFor(() => {
       expect(screen.getByTestId('current-path')).toHaveTextContent(ROUTES.LOGIN);
     });
     expect(logoutSpy).toHaveBeenCalledExactlyOnceWith('real-refresh-token');
-    expect(screen.getByRole('status')).toHaveTextContent('Đăng ký tài khoản thành công');
+    expect(screen.getByRole('status')).toHaveTextContent('Xác thực email thành công');
     expect(screen.getByLabelText('Email')).toHaveValue('api.member@sportcenter.vn');
     expect(useAuthStore.getState().user).toBeNull();
   });
