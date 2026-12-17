@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { ROUTES } from '@/shared/constants/routes';
 import { buttonClass } from '@/shared/components/buttonClass';
 import { ChristmasLights } from '@/shared/components/ChristmasLights';
@@ -8,6 +8,9 @@ import { useThemeStore } from '@/shared/theme/themeStore';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { HOME_NAV_SECTIONS } from '@/features/home/components/PublicHeader';
 
+// Lô E2a-7. Dùng cùng một ghim cho iframe và liên kết chỉ đường.
+const CENTER_PIN = '10.8411276,106.809883';
+const MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=' + CENTER_PIN;
 const LINK = 'block py-1.5 text-shell-muted transition-colors hover:text-brand-ink';
 
 export function HomeFooter({ onNavigateSection }: { onNavigateSection: (id: string) => void }) {
@@ -29,7 +32,7 @@ export function HomeFooter({ onNavigateSection }: { onNavigateSection: (id: stri
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-x-5 gap-y-8 py-14 lg:grid-cols-3 lg:gap-10 xl:grid-cols-[1.8fr_1fr_1fr_1.2fr_1.4fr]">
+      <div className="grid grid-cols-2 gap-x-5 gap-y-8 py-14 md:grid-cols-3 lg:gap-10 xl:grid-cols-[2fr_1fr_1fr_1.2fr]">
         <div className="col-span-full xl:col-span-1">
           <Logo />
           <p className="mt-4 max-w-[34ch] text-shell-muted">
@@ -69,20 +72,57 @@ export function HomeFooter({ onNavigateSection }: { onNavigateSection: (id: stri
             </>
           )}
         </div>
-        <div className="text-shell-muted">
+        <div className="col-span-full text-shell-muted md:col-span-1">
           <h3 className="mb-3 font-bold text-shell-content">Thanh toán</h3>
           <p className="py-1.5">PayOS, quét mã ngân hàng</p>
           <p className="py-1.5">Tại quầy lễ tân</p>
         </div>
-        <div className="text-shell-muted">
-          <h3 className="mb-3 font-bold text-shell-content">Trung tâm</h3>
-          <p className="py-1.5">Địa chỉ, hotline và giờ mở cửa đang được cập nhật.</p>
-        </div>
       </div>
+
+      <section
+        aria-labelledby="center-location"
+        className="grid items-center gap-6 border-t border-shell-raised py-10 md:grid-cols-[2fr_3fr] lg:gap-10"
+      >
+        <div>
+          <h2
+            id="center-location"
+            className="font-display text-[clamp(32px,3.5vw,48px)] leading-tight font-black"
+          >
+            Địa chỉ trung tâm
+          </h2>
+          <address className="mt-3 max-w-[40ch] text-shell-muted not-italic">
+            <a
+              href={MAPS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-brand-ink hover:underline"
+            >
+              Lô E2a-7, Đường D1, Khu Công nghệ cao, Phường Tăng Nhơn Phú, TP. Hồ Chí Minh.
+            </a>
+          </address>
+          <a
+            href={MAPS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-link mt-3 min-h-11"
+          >
+            Xem trên Google Maps
+            <ArrowUpRight className="size-5" aria-hidden="true" />
+          </a>
+        </div>
+        <iframe
+          title="Bản đồ vị trí SportCore tại Lô E2a-7, Đường D1"
+          src={`https://www.google.com/maps?q=${CENTER_PIN}&z=16&hl=vi&output=embed`}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+          className="h-60 w-full border-0 bg-shell-raised md:h-72"
+        />
+      </section>
 
       <div className="flex flex-wrap justify-between gap-2 border-t border-shell-raised pt-6 text-sm text-shell-muted">
         <span>© 2026 SportCore</span>
-        <span>Đồ án SWP391</span>
+        <span>Công ty TNHH SWP</span>
       </div>
     </footer>
   );
