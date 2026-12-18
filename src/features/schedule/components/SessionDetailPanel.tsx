@@ -238,11 +238,18 @@ export function SessionDetailPanel({
                 {onDelete && (
                   <button
                     type="button"
-                    disabled={isDeleting || session.currentBookings > 0}
+                    disabled={
+                      isDeleting ||
+                      session.currentBookings > 0 ||
+                      editability.isPast ||
+                      session.status === ClassSessionStatus.COMPLETED
+                    }
                     title={
                       session.currentBookings > 0
                         ? 'Không thể xóa buổi đã có học viên đăng ký. Hãy dùng Hủy buổi.'
-                        : 'Xóa buổi học'
+                        : editability.isPast || session.status === ClassSessionStatus.COMPLETED
+                          ? 'Không thể xóa buổi học đã bắt đầu, đã qua hoặc đã hoàn thành.'
+                          : 'Xóa buổi học'
                     }
                     onClick={() => setConfirmAction('delete')}
                     className="btn btn-danger btn-sm flex-1"

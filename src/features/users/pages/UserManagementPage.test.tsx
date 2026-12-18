@@ -124,9 +124,9 @@ describe('UserManagementPage', () => {
     });
   });
 
-  it('Manager khóa và mở khóa tài khoản người dùng', async () => {
+  it('Manager khóa và mở khóa tài khoản người dùng qua Modal (không dùng window.confirm)', async () => {
     const user = userEvent.setup();
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirmSpy = vi.spyOn(window, 'confirm');
     try {
       renderPage();
 
@@ -137,12 +137,18 @@ describe('UserManagementPage', () => {
       const row = screen.getByText('Trần Minh Khang').closest('tr');
       expect(row).not.toBeNull();
       await user.click(within(row!).getByRole('button', { name: 'Khóa' }));
+      expect(confirmSpy).not.toHaveBeenCalled();
+
+      const lockDialog = screen.getByRole('dialog', { name: 'Khóa tài khoản' });
+      await user.click(within(lockDialog).getByRole('button', { name: 'Xác nhận' }));
 
       await waitFor(() => {
         expect(within(row!).getByRole('button', { name: 'Mở khóa' })).toBeInTheDocument();
       });
 
       await user.click(within(row!).getByRole('button', { name: 'Mở khóa' }));
+      const unlockDialog = screen.getByRole('dialog', { name: 'Mở khóa tài khoản' });
+      await user.click(within(unlockDialog).getByRole('button', { name: 'Xác nhận' }));
 
       await waitFor(() => {
         expect(within(row!).getByRole('button', { name: 'Khóa' })).toBeInTheDocument();

@@ -187,6 +187,7 @@ function MockSubscriptionCheckout({
 
 function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: number }) {
   const navigate = useNavigate();
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const checkoutQuery = usePaymentCheckout(paymentId, memberId);
   const cancelMutation = useCancelPayment();
   const simulateMutation = useSimulatePayment();
@@ -275,11 +276,7 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm('Hủy phiên thanh toán mô phỏng này?')) {
-                      cancelMutation.mutate({ paymentId, memberId });
-                    }
-                  }}
+                  onClick={() => setCancelModalOpen(true)}
                   disabled={disableActions}
                   className="btn btn-secondary"
                 >
@@ -313,6 +310,45 @@ function MockCheckout({ paymentId, memberId }: { paymentId: number; memberId: nu
               </button>
             </div>
           </section>
+
+          {cancelModalOpen && (
+            <Modal
+              title="Hủy phiên thanh toán mô phỏng"
+              description={`Giao dịch #${paymentId}`}
+              onClose={() => {
+                if (!cancelMutation.isPending) setCancelModalOpen(false);
+              }}
+              busy={cancelMutation.isPending}
+              className="max-w-md"
+            >
+              <div className="space-y-4">
+                <p className="text-sm text-content">
+                  Hủy phiên thanh toán mô phỏng này? Trạng thái giao dịch sẽ chuyển sang Đã hủy.
+                </p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={cancelMutation.isPending}
+                    onClick={() => setCancelModalOpen(false)}
+                    className="btn btn-secondary"
+                  >
+                    Quay lại
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cancelMutation.isPending}
+                    onClick={() => {
+                      setCancelModalOpen(false);
+                      cancelMutation.mutate({ paymentId, memberId });
+                    }}
+                    className="btn btn-danger-solid"
+                  >
+                    {cancelMutation.isPending ? 'Đang hủy…' : 'Xác nhận hủy'}
+                  </button>
+                </div>
+              </div>
+            </Modal>
+          )}
         </>
       )}
     </>

@@ -75,13 +75,15 @@ it('kiểm tra ngày hiệu lực, trạng thái gói, hết lượt và gói kh
     eligibleSubscription({ ...subscription, status: SubscriptionStatus.SCHEDULED }, session),
   ).toBe(false);
   expect(eligibleSubscription({ ...subscription, endDate: '2026-12-10' }, session)).toBe(false);
+  expect(eligibleSubscription({ ...subscription, startDate: '2026-12-12' }, session)).toBe(false);
 });
 
 it('BR26 chọn gói hết hạn sớm nhất trong các gói còn hiệu lực và còn buổi', () => {
   const late = { ...subscription, id: 1, endDate: '2027-03-01', remainingSessions: null };
   const soon = { ...subscription, id: 2, endDate: '2026-12-20', remainingSessions: 3 };
+  const soonSameEndHigherId = { ...subscription, id: 9, endDate: '2026-12-20', remainingSessions: 5 };
   const soonest = { ...subscription, id: 3, endDate: '2026-12-15', remainingSessions: 0 };
-  expect(pickSubscription([late, soon, soonest], session)?.id).toBe(2);
+  expect(pickSubscription([late, soonSameEndHigherId, soon, soonest], session)?.id).toBe(2);
   expect(pickSubscription([soonest], session)).toBeUndefined();
 });
 

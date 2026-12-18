@@ -198,4 +198,17 @@ describe('PtPage', () => {
     await userEvent.selectOptions(select, '5');
     expect((await screen.findAllByText('08:00–11:00')).length).toBeGreaterThan(0);
   });
+
+  it('HLV bị chặn thêm khung giờ cho ngày quá khứ (Asia/Ho_Chi_Minh)', async () => {
+    const createSpy = vi.spyOn(ptApi, 'createAvailability');
+    renderAs(UserRole.COACH);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Lịch rảnh' }));
+    const dateInput = await screen.findByLabelText('Ngày');
+    fireEvent.change(dateInput, { target: { value: addDaysToDateKey(toDateKeyVN(), -1) } });
+    await userEvent.click(screen.getByRole('button', { name: 'Mở khung giờ' }));
+    expect(
+      await screen.findByText('Không thêm khung giờ cho ngày đã qua.'),
+    ).toBeInTheDocument();
+    expect(createSpy).not.toHaveBeenCalled();
+  });
 });

@@ -194,12 +194,17 @@ describe('Luồng VietQR của Member', () => {
     expect(screen.getByRole('button', { name: /Tải hóa đơn PDF/ })).toBeDisabled();
   });
 
-  it('hủy thanh toán → trang hủy hiện trạng thái mô phỏng', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('hủy thanh toán qua Modal (không dùng window.confirm) → trang hủy hiện trạng thái mô phỏng', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
     const user = userEvent.setup();
     renderAt('/payments/checkout/9001', UserRole.MEMBER);
 
     await user.click(await screen.findByRole('button', { name: 'Hủy thanh toán' }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    const dialog = screen.getByRole('dialog', { name: 'Hủy phiên thanh toán mô phỏng' });
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy' }));
+
     await waitFor(() =>
       expect(screen.getByLabelText('Đường dẫn hiện tại')).toHaveTextContent(ROUTES.PAYMENT_CANCEL),
     );

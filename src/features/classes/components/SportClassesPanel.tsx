@@ -18,6 +18,7 @@ import { StatusBadge } from '@/shared/components/StatusBadge';
 import { ROUTES } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { formatDateTimeVN } from '@/shared/utils/format';
+import { localizeClassError } from '@/features/classes/classErrors';
 import { ACTIVE_FILTER_OPTIONS } from '@/features/classes/constants';
 import {
   useCreateSportClass,
@@ -149,9 +150,7 @@ export function SportClassesPanel({
       const message =
         err instanceof ApiClientError && err.code === 400
           ? `Không thể cập nhật lớp "${item.name}" vì bộ môn "${item.disciplineName}" hiện đang tạm ngưng. Hãy kích hoạt lại bộ môn hoặc nhấn Sửa để đổi bộ môn.`
-          : err instanceof ApiClientError
-            ? err.message
-            : 'Không thể cập nhật trạng thái lớp học.';
+          : localizeClassError(err, 'Không thể cập nhật trạng thái lớp học.');
       setBanner({ tone: 'error', text: message });
     } finally {
       setTogglingId(null);
@@ -170,9 +169,7 @@ export function SportClassesPanel({
         text: `Đã xóa mềm lớp học "${removedName}".`,
       });
     } catch (err) {
-      const message =
-        err instanceof ApiClientError ? err.message : 'Không thể xóa lớp học. Vui lòng thử lại.';
-      setDeleteError(message);
+      setDeleteError(localizeClassError(err, 'Không thể xóa lớp học. Vui lòng thử lại.'));
     }
   };
 
@@ -281,7 +278,7 @@ export function SportClassesPanel({
           <div>
             <p className="text-sm font-semibold text-content">Không thể tải danh sách lớp học</p>
             <p className="mt-1 text-xs text-muted">
-              {error instanceof Error ? error.message : 'Đã xảy ra lỗi khi kết nối máy chủ.'}
+              {localizeClassError(error, 'Đã xảy ra lỗi khi kết nối máy chủ.')}
             </p>
           </div>
           <button type="button" onClick={() => void refetch()} className="btn btn-secondary btn-sm">

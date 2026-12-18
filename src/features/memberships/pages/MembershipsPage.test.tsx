@@ -57,9 +57,9 @@ describe('MembershipsPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('Manager xem đủ gói đang mở bán và tạm ngưng, tạo gói mới và xóa mềm thành công', async () => {
+  it('Manager xem đủ gói đang mở bán và tạm ngưng, tạo gói mới và xóa mềm qua Modal (không dùng window.confirm)', async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirmSpy = vi.spyOn(window, 'confirm');
 
     renderMemberships({ id: 1, role: UserRole.MANAGER });
 
@@ -80,9 +80,13 @@ describe('MembershipsPage', () => {
     expect(await screen.findByText('Gói 6 Tháng Bạc')).toBeInTheDocument();
     expect(screen.getByText(/Đã tạo gói thành viên "Gói 6 Tháng Bạc"/i)).toBeInTheDocument();
 
-    // Xóa mềm gói vừa tạo
+    // Xóa mềm gói vừa tạo qua Modal xác nhận
     const deleteButtons = screen.getAllByRole('button', { name: 'Xóa' });
     await user.click(deleteButtons[0]);
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    const deleteDialog = screen.getByRole('dialog', { name: 'Xóa gói thành viên' });
+    await user.click(within(deleteDialog).getByRole('button', { name: 'Xác nhận xóa' }));
 
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent(/Đã xóa gói/i);

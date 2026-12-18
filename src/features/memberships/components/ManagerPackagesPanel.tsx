@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Modal } from '@/shared/components/Modal';
 import { PackageType } from '@/shared/constants/enums';
-import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND } from '@/shared/utils/format';
 import { isPtPackage } from '@/shared/utils/packageType';
+import { serverMessage } from '@/shared/utils/serverMessage';
 import {
   formatPackageTypeSummary,
   formatSessionLimit,
@@ -25,6 +26,7 @@ export function ManagerPackagesPanel() {
   const [typeFilter, setTypeFilter] = useState<PackageTypeFilter>('ALL');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPackage, setEditingPackage] = useState<MembershipPackage | null>(null);
+  const [deletingPackage, setDeletingPackage] = useState<MembershipPackage | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
     null,
   );
@@ -63,20 +65,19 @@ export function ManagerPackagesPanel() {
     setModalOpen(true);
   };
 
-  const handleDelete = async (pkg: MembershipPackage) => {
-    const confirmed = window.confirm(
-      `Xóa gói thành viên "${pkg.name}"? Các hội viên đã mua trước đó vẫn giữ nguyên gói đang dùng.`,
-    );
-    if (!confirmed) return;
-
+  const handleConfirmDelete = async () => {
+    if (!deletingPackage || deletePackage.isPending) return;
+    const target = deletingPackage;
     setFeedback(null);
     try {
-      await deletePackage.mutateAsync(pkg.id);
-      setFeedback({ tone: 'success', message: `Đã xóa gói "${pkg.name}".` });
+      await deletePackage.mutateAsync(target.id);
+      setDeletingPackage(null);
+      setFeedback({ tone: 'success', message: `Đã xóa gói "${target.name}".` });
     } catch (err) {
+      setDeletingPackage(null);
       setFeedback({
         tone: 'error',
-        message: err instanceof ApiClientError ? err.message : 'Không thể xóa gói thành viên.',
+        message: serverMessage(err, {}, 'Không thể xóa gói thành viên.'),
       });
     }
   };
@@ -162,9 +163,7 @@ export function ManagerPackagesPanel() {
         ) : isError ? (
           <div className="p-8 text-center">
             <p className="text-sm text-danger">
-              {error instanceof ApiClientError
-                ? error.message
-                : 'Không thể tải danh sách gói thành viên.'}
+              {serverMessage(error, {}, 'Không thể tải danh sách gói thành viên.')}
             </p>
             <button
               type="button"
@@ -249,7 +248,7 @@ export function ManagerPackagesPanel() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleDelete(pkg)}
+                            onClick={() => setDeletingPackage(pkg)}
                             disabled={deletePackage.isPending}
                             className="btn btn-danger btn-sm"
                           >
@@ -281,6 +280,43 @@ export function ManagerPackagesPanel() {
           });
         }}
       />
+
+      {deletingPackage && (
+        <Modal
+          title="Xóa gói thành viên"
+          description={deletingPackage.name}
+          onClose={() => {
+            if (!deletePackage.isPending) setDeletingPackage(null);
+          }}
+          busy={deletePackage.isPending}
+          className="max-w-md"
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-content">
+              Xóa gói thành viên <strong>{deletingPackage.name}</strong>? Các hội viên đã mua trước
+              đó vẫn giữ nguyên gói đang dùng.
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletePackage.isPending}
+                onClick={() => setDeletingPackage(null)}
+                className="btn btn-secondary"
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                disabled={deletePackage.isPending}
+                onClick={() => void handleConfirmDelete()}
+                className="btn btn-danger-solid"
+              >
+                {deletePackage.isPending ? 'Đang xóa…' : 'Xác nhận xóa'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

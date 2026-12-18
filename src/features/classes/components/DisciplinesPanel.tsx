@@ -12,8 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import { StatusBadge } from '@/shared/components/StatusBadge';
-import { ApiClientError } from '@/shared/types/api';
 import { formatDateTimeVN } from '@/shared/utils/format';
+import { localizeClassError } from '@/features/classes/classErrors';
 import { ACTIVE_FILTER_OPTIONS } from '@/features/classes/constants';
 import {
   useCreateDiscipline,
@@ -135,9 +135,10 @@ export function DisciplinesPanel({ canManage, activeOnlyCatalog = false }: Disci
           : `Đã tạm ngưng bộ môn "${item.name}".`,
       });
     } catch (err) {
-      const message =
-        err instanceof ApiClientError ? err.message : 'Không thể cập nhật trạng thái bộ môn.';
-      setBanner({ tone: 'error', text: message });
+      setBanner({
+        tone: 'error',
+        text: localizeClassError(err, 'Không thể cập nhật trạng thái bộ môn.'),
+      });
     } finally {
       setTogglingId(null);
     }
@@ -155,9 +156,7 @@ export function DisciplinesPanel({ canManage, activeOnlyCatalog = false }: Disci
         text: `Đã xóa mềm bộ môn "${removedName}".`,
       });
     } catch (err) {
-      const message =
-        err instanceof ApiClientError ? err.message : 'Không thể xóa bộ môn. Vui lòng thử lại.';
-      setDeleteError(message);
+      setDeleteError(localizeClassError(err, 'Không thể xóa bộ môn. Vui lòng thử lại.'));
     }
   };
 
