@@ -19,6 +19,7 @@ import {
 } from '@/features/memberships/constants';
 import {
   useActivePackages,
+  useCancelSubscription,
   useCreateMySubscription,
   useMySubscriptions,
   useRenewMySubscription,
@@ -41,6 +42,7 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
   const subscriptionsQuery = useMySubscriptions(memberId);
   const createSubscription = useCreateMySubscription(memberId);
   const renewSubscription = useRenewMySubscription(memberId);
+  const cancelSubscription = useCancelSubscription();
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyPackageId, setBusyPackageId] = useState<number | null>(null);
@@ -57,7 +59,25 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
   );
   const subscriptions = subscriptionsQuery.data ?? [];
   const { subscription: pendingSubscription, conflict } = pendingForMember(subscriptions);
-  const isMutating = createSubscription.isPending || renewSubscription.isPending;
+  const isMutating =
+    createSubscription.isPending || renewSubscription.isPending || cancelSubscription.isPending;
+
+  const handleCancelPending = async (subscription: MemberSubscription) => {
+    const confirmed = window.confirm(
+      `Hủy đơn đăng ký gói "${subscription.membershipPackageName}" (#${subscription.id}) để chọn gói khác?`,
+    );
+    if (!confirmed) return;
+    setActionError(null);
+    try {
+      await cancelSubscription.mutateAsync(subscription.id);
+    } catch (error) {
+      setActionError(
+        error instanceof ApiClientError
+          ? error.message
+          : 'Không thể hủy gói chờ thanh toán. Vui lòng thử lại.',
+      );
+    }
+  };
 
   const goToCheckout = (subscription: MemberSubscription) => {
     const state: MembershipCheckoutState = {
@@ -165,13 +185,24 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
               {formatLocalDate(pendingSubscription.endDate)}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => goToCheckout(pendingSubscription)}
-            className="btn btn-primary"
-          >
-            Tiếp tục thanh toán
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCancelPending(pendingSubscription)}
+              disabled={isMutating}
+              className="btn btn-secondary"
+            >
+              {cancelSubscription.isPending ? 'Đang hủy…' : 'Hủy gói chờ này'}
+            </button>
+            <button
+              type="button"
+              onClick={() => goToCheckout(pendingSubscription)}
+              disabled={isMutating}
+              className="btn btn-primary"
+            >
+              Tiếp tục thanh toán
+            </button>
+          </div>
         </section>
       )}
 

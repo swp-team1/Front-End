@@ -110,6 +110,17 @@ export const membershipsApi = {
     return unwrapApiResponse(data);
   },
 
+  /** POST /api/v1/subscriptions/{subscriptionId}/cancel — hủy gói chờ thanh toán để đổi gói khác */
+  async cancelSubscription(subscriptionId: number): Promise<MemberSubscription> {
+    if (USE_MOCK_API) {
+      throw new Error('Hủy gói chờ thanh toán chỉ khả dụng khi kết nối máy chủ thật.');
+    }
+    const { data } = await httpClient.post<ApiResponse<MemberSubscription>>(
+      `/api/v1/subscriptions/${subscriptionId}/cancel`,
+    );
+    return unwrapApiResponse(data);
+  },
+
   /** POST /api/v1/subscriptions/{subscriptionId}/renew — học viên tự gia hạn gói (MEMBER) */
   async renewMySubscription(
     memberId: number,

@@ -175,7 +175,9 @@ function RealPaymentResult({
   const invoice = invoiceQuery.error ? undefined : invoiceQuery.data;
   const gateway = detectOnlineGateway(payment);
   const safeCheckoutUrl =
-    gateway === 'PAYOS' && isSafeCheckoutUrl(payment.checkoutUrl) ? payment.checkoutUrl : null;
+    (gateway === 'PAYOS' || gateway === 'SEPAY') && isSafeCheckoutUrl(payment.checkoutUrl)
+      ? payment.checkoutUrl
+      : null;
 
   if (payment.status === PaymentStatus.PAID) {
     return (
@@ -211,7 +213,8 @@ function RealPaymentResult({
   }
 
   if (payment.status === PaymentStatus.PENDING) {
-    const canResumePayos = payment.method === PaymentMethod.ONLINE && gateway === 'PAYOS';
+    const canResumePayos =
+      payment.method === PaymentMethod.ONLINE && (gateway === 'PAYOS' || gateway === 'SEPAY');
     const isUnknownOnlinePending = payment.method === PaymentMethod.ONLINE && gateway === 'UNKNOWN';
     const isVnpayPending = payment.method === PaymentMethod.ONLINE && gateway === 'VNPAY';
     const isPastExpectedExpiry =
@@ -360,7 +363,7 @@ function RealPaymentResult({
           state={{ background: location }}
           className="block rounded-md bg-brand py-2.5 text-center text-sm font-semibold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          {isOnlineFailed ? 'Tạo link thanh toán PayOS mới' : 'Thử thanh toán lại'}
+          {isOnlineFailed ? 'Tạo mã QR thanh toán mới' : 'Thử thanh toán lại'}
         </Link>
       ) : (
         <button

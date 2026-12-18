@@ -58,11 +58,15 @@ export function PayosCancelDialog({
           setIsOpen(true);
         }}
       >
-        {locked ? 'Xem điều kiện hủy' : 'Hủy phiên PayOS'}
+        {locked
+          ? 'Xem điều kiện hủy'
+          : payment.provider === 'SEPAY'
+            ? 'Hủy mã QR thanh toán'
+            : 'Hủy phiên PayOS'}
       </button>
       {isOpen && (
         <Modal
-          title="Hủy phiên PayOS"
+          title={payment.provider === 'SEPAY' ? 'Hủy mã QR thanh toán' : 'Hủy phiên PayOS'}
           description={`Giao dịch #${payment.id}, ${formatCurrencyVND(payment.amount)}`}
           onClose={() => setIsOpen(false)}
           busy={cancel.isPending}

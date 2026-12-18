@@ -301,6 +301,33 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
     subscriptionsQuery,
   ]);
 
+  // Tự động đồng bộ trạng thái mỗi 3 giây khi đang hiển thị mã QR SePay để tự chuyển sang trang kết quả khi tiền về.
+  useEffect(() => {
+    if (
+      !activePayment ||
+      activePayment.status !== PaymentStatus.PENDING ||
+      detectOnlineGateway(activePayment) !== 'SEPAY' ||
+      isPastExpectedExpiry
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void paymentsQuery.refetch();
+      void subscriptionsQuery.refetch();
+      if (props.entry === 'payment') {
+        void paymentDetailQuery.refetch();
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [
+    activePayment,
+    isPastExpectedExpiry,
+    paymentDetailQuery,
+    paymentsQuery,
+    props.entry,
+    subscriptionsQuery,
+  ]);
+
   // Khi vào theo paymentId mà giao dịch đã có kết quả cuối cùng → chuyển thẳng sang trang kết quả xác minh.
   useEffect(() => {
     if (
@@ -335,6 +362,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
       activePayment.status === PaymentStatus.PENDING &&
       isSafeCheckoutUrl(activePayment.checkoutUrl) &&
       (detectOnlineGateway(activePayment) === 'PAYOS' ||
+        detectOnlineGateway(activePayment) === 'SEPAY' ||
         (activePayment.provider == null && verifiedPayosIds.has(activePayment.id)))
     );
 
@@ -442,9 +470,12 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
 
   const gateway = activePayment ? detectOnlineGateway(activePayment) : null;
   const isVnpayPayment = gateway === 'VNPAY';
+  const isSepayPayment = gateway === 'SEPAY';
   const isConfirmedPayosPayment =
     activePayment !== undefined &&
-    (gateway === 'PAYOS' || (gateway === 'UNKNOWN' && verifiedPayosIds.has(activePayment.id)));
+    (gateway === 'PAYOS' ||
+      gateway === 'SEPAY' ||
+      (gateway === 'UNKNOWN' && verifiedPayosIds.has(activePayment.id)));
   const isOwned502Recovery =
     activePayment !== undefined &&
     recoveryMarkerStillNeeded &&
@@ -543,6 +574,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
           item.canRetryOnline === false ||
           (item.expiresAt !== null && Date.parse(item.expiresAt) <= Date.now()) ||
           (detectOnlineGateway(item) !== 'PAYOS' &&
+            detectOnlineGateway(item) !== 'SEPAY' &&
             !verifiedPayosIds.has(item.id) &&
             !isOwnedPayos502RecoveryPayment(item, effectiveRecoveryMarker)),
       );
@@ -621,7 +653,8 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
 
       if (
         refreshedPending &&
-        detectOnlineGateway(refreshedPending) === 'PAYOS' &&
+        (detectOnlineGateway(refreshedPending) === 'PAYOS' ||
+          detectOnlineGateway(refreshedPending) === 'SEPAY') &&
         isSafeCheckoutUrl(refreshedPending.checkoutUrl)
       ) {
         // Tab/phiên khác đã hoàn tất tạo link PayOS hợp lệ → dùng trực tiếp từ query BE mới nhất.
@@ -765,9 +798,13 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
           </p>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
             <div>
-              <h2 className="text-base font-semibold text-content">Quét mã PayOS</h2>
+              <h2 className="text-base font-semibold text-content">
+                {isSepayPayment ? 'Quét mã QR chuyển khoản SePay' : 'Quét mã thanh toán VietQR'}
+              </h2>
               <p className="mt-0.5 text-xs text-muted">
-                Mã QR hiện trên trang PayOS, dùng app ngân hàng nào cũng được.
+                {isSepayPayment
+                  ? 'Mở app ngân hàng quét mã QR bên dưới. Hệ thống tự động xác nhận ngay khi nhận được tiền.'
+                  : 'Mã QR chuyển khoản VietQR, dùng app ngân hàng nào cũng được.'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -787,7 +824,7 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                 <PaymentStatusBadge payment={activePayment} />
               ) : (
                 <span className="inline-flex items-center rounded-md bg-warn-soft px-3 py-1 text-xs font-medium text-warn">
-                  Sẵn sàng tạo phiên PayOS
+                  Sẵn sàng tạo mã QR thanh toán
                 </span>
               )}
             </div>
@@ -937,6 +974,37 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                   kiểm tra liên kết thanh toán của giao dịch #{activePayment.id}.
                 </p>
               ) : activePayment?.status === PaymentStatus.PENDING &&
+                isSepayPayment &&
+                hasSafeCheckoutUrl &&
+                rawCheckoutUrl ? (
+                <div className="space-y-4 rounded-lg border border-line bg-surface p-4 text-center">
+                  <img
+                    src={rawCheckoutUrl}
+                    alt={`Mã QR chuyển khoản SePay cho giao dịch #${activePayment.id}`}
+                    className="mx-auto h-60 w-60 rounded-lg border border-line bg-white object-contain p-2"
+                  />
+                  <div className="space-y-1.5 rounded-md bg-raised p-3 text-left text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted">Số tiền chuyển khoản</span>
+                      <strong className="font-semibold text-content tabular-nums">
+                        {formatCurrencyVND(activePayment.amount)}
+                      </strong>
+                    </div>
+                    {activePayment.transactionReference && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted">Nội dung chuyển khoản</span>
+                        <strong className="font-mono text-sm font-bold text-brand-ink">
+                          {activePayment.transactionReference}
+                        </strong>
+                      </div>
+                    )}
+                  </div>
+                  <p role="status" aria-live="polite" className="text-xs text-muted">
+                    Đang chờ tiền về tài khoản (tự động kiểm tra mỗi 3 giây)… Sau khi chuyển khoản
+                    đúng số tiền và nội dung, màn hình sẽ tự chuyển sang trang xác nhận thành công.
+                  </p>
+                </div>
+              ) : activePayment?.status === PaymentStatus.PENDING &&
                 isConfirmedPayosPayment &&
                 hasSafeCheckoutUrl &&
                 rawCheckoutUrl ? (
@@ -994,13 +1062,13 @@ export function RealPayosCheckout(props: RealPayosCheckoutProps) {
                     {verifyingCheckout
                       ? 'Đang xác minh giao dịch…'
                       : createCheckout.isPending
-                        ? 'Đang kết nối PayOS…'
+                        ? 'Đang tạo mã QR…'
                         : checkoutError?.canRetrySameKey ||
                             (activePayment?.status === PaymentStatus.PENDING && !rawCheckoutUrl)
-                          ? 'Thử lại tạo link thanh toán PayOS'
+                          ? 'Thử lại tạo mã QR thanh toán'
                           : retryableFailedOnline
-                            ? 'Tạo link thanh toán PayOS mới'
-                            : 'Tạo link thanh toán PayOS'}
+                            ? 'Tạo mã QR thanh toán mới'
+                            : 'Tạo mã QR thanh toán'}
                   </button>
                 </div>
               )}

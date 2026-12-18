@@ -10,6 +10,7 @@ import type {
 export type OnlineGatewayKind = PaymentProvider | 'UNKNOWN';
 
 const PAYOS_CHECKOUT_HOST = 'pay.payos.vn';
+const SEPAY_QR_HOST = 'qr.sepay.vn';
 const VNPAY_CHECKOUT_HOST = 'sandbox.vnpaytest.vn';
 const VNPAY_TXN_REF_PATTERN = /^VNP\d{13}[0-9A-F]{8}$/;
 
@@ -25,6 +26,7 @@ function checkoutGateway(rawUrl: string | null | undefined): PaymentProvider | n
   if (parsed.username || parsed.password) return null;
   if (parsed.protocol === 'https:' && !parsed.port) {
     if (parsed.hostname === PAYOS_CHECKOUT_HOST) return 'PAYOS';
+    if (parsed.hostname === SEPAY_QR_HOST) return 'SEPAY';
     if (parsed.hostname === VNPAY_CHECKOUT_HOST) return 'VNPAY';
   }
 
@@ -42,9 +44,11 @@ function checkoutGateway(rawUrl: string | null | undefined): PaymentProvider | n
 
 export function isSafeCheckoutUrl(
   rawUrl: string | null | undefined,
-  expectedGateway: PaymentProvider = 'PAYOS',
+  expectedGateway?: PaymentProvider,
 ): boolean {
-  return checkoutGateway(rawUrl) === expectedGateway;
+  const detected = checkoutGateway(rawUrl);
+  if (expectedGateway) return detected === expectedGateway;
+  return detected === 'PAYOS' || detected === 'SEPAY';
 }
 
 export function detectOnlineGateway(
@@ -54,7 +58,13 @@ export function detectOnlineGateway(
   >,
 ): OnlineGatewayKind | null {
   if (payment.method !== PaymentMethod.ONLINE) return null;
-  if (payment.provider === 'PAYOS' || payment.provider === 'VNPAY') return payment.provider;
+  if (
+    payment.provider === 'PAYOS' ||
+    payment.provider === 'SEPAY' ||
+    payment.provider === 'VNPAY'
+  ) {
+    return payment.provider;
+  }
   if (payment.transactionReference && VNPAY_TXN_REF_PATTERN.test(payment.transactionReference)) {
     return 'VNPAY';
   }
@@ -70,6 +80,7 @@ export function getRealPaymentMethodLabel(
   if (payment.method === PaymentMethod.CASH) return 'Tiền mặt';
   if (payment.method === PaymentMethod.BANK_TRANSFER) return 'Chuyển khoản';
   const gateway = detectOnlineGateway(payment);
+  if (gateway === 'SEPAY') return 'SePay VietQR';
   if (gateway === 'PAYOS') return 'PayOS';
   if (gateway === 'VNPAY') return 'VNPAY';
   return 'Trực tuyến (Online)';

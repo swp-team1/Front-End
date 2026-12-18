@@ -252,7 +252,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     expect(screen.queryByText(/Công cụ mock/)).toBeNull();
 
     // Lần 1 gặp 502 → hiển thị lỗi và nút thử lại cùng idempotencyKey
-    await user.click(screen.getByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+    await user.click(screen.getByRole('button', { name: 'Tạo mã QR thanh toán' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/cùng mã chống trùng lặp/);
     expect(createSpy).toHaveBeenNthCalledWith(1, {
       subscriptionId: 301,
@@ -260,7 +260,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     });
 
     // Lần 2 retry → gửi chính xác cùng idempotencyKey, nhận link PayOS an toàn + countdown thật từ BE
-    await user.click(screen.getByRole('button', { name: 'Thử lại tạo link thanh toán PayOS' }));
+    await user.click(screen.getByRole('button', { name: 'Thử lại tạo mã QR thanh toán' }));
     const payLink = await screen.findByRole('link', { name: /Mở trang thanh toán PayOS/ });
     expect(payLink).toHaveAttribute('href', 'https://pay.payos.vn/web/payos-link-801');
     expect(screen.getByText(/Hết hạn sau \d{2}:\d{2}/)).toBeInTheDocument();
@@ -280,7 +280,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     const create = vi.spyOn(paymentsApi, 'createPayosCheckout');
 
     renderRealPaymentApp('/payments/subscriptions/301/checkout');
-    const start = await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' });
+    const start = await screen.findByRole('button', { name: 'Tạo mã QR thanh toán' });
     await waitFor(() => expect(start).toBeEnabled());
     await user.click(start);
     expect(await screen.findByText(/Trạng thái thanh toán đã thay đổi/)).toBeVisible();
@@ -348,7 +348,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     expect(alert).toHaveTextContent(/Tạm khóa tạo liên kết PayOS mới để tránh thanh toán trùng/);
     expect(alert).toHaveTextContent(/#811/);
     expect(alert).toHaveTextContent(/Payment expired/);
-    expect(screen.queryByRole('button', { name: /Tạo link thanh toán PayOS/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tạo mã QR thanh toán/ })).toBeNull();
     expect(createSpy).not.toHaveBeenCalled();
   });
 
@@ -373,7 +373,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
       );
 
     renderRealPaymentApp('/payments/subscriptions/301/checkout');
-    await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+    await user.click(await screen.findByRole('button', { name: 'Tạo mã QR thanh toán' }));
 
     const payLink = await screen.findByRole('link', { name: /Mở trang thanh toán PayOS/ });
     expect(payLink).toHaveAttribute('href', 'https://pay.payos.vn/web/payos-link-803');
@@ -572,7 +572,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     });
 
     renderRealPaymentApp('/payments/subscriptions/301/checkout');
-    await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+    await user.click(await screen.findByRole('button', { name: 'Tạo mã QR thanh toán' }));
     expect(
       await screen.findByRole('link', { name: /Mở trang thanh toán PayOS/ }),
     ).toBeInTheDocument();
@@ -586,7 +586,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     expect(alert).toHaveTextContent(/#820/);
     expect(alert).toHaveTextContent(/Payment expired/);
     expect(screen.queryByRole('link', { name: /Mở trang thanh toán PayOS/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Tạo link thanh toán PayOS/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tạo mã QR thanh toán/ })).toBeNull();
   });
 
   it('chuyển thẳng sang kết quả PAID khi payment vừa tạo được BE xác nhận PAID sau Kiểm tra trạng thái', async () => {
@@ -623,7 +623,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     });
 
     renderRealPaymentApp('/payments/subscriptions/301/checkout');
-    await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+    await user.click(await screen.findByRole('button', { name: 'Tạo mã QR thanh toán' }));
     expect(
       await screen.findByRole('link', { name: /Mở trang thanh toán PayOS/ }),
     ).toBeInTheDocument();
@@ -655,7 +655,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     expect(alert).toHaveTextContent(/Chưa xác định được cổng thanh toán cho giao dịch #822/);
     expect(screen.queryByRole('link', { name: /Mở trang thanh toán PayOS/ })).toBeNull();
     expect(
-      screen.queryByRole('button', { name: /Tạo link thanh toán PayOS|Thử lại tạo link/ }),
+      screen.queryByRole('button', { name: /Tạo mã QR thanh toán|Thử lại tạo mã QR/ }),
     ).toBeNull();
     expect(createSpy).not.toHaveBeenCalled();
   });
@@ -693,11 +693,11 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
       });
 
     renderRealPaymentApp('/payments/subscriptions/301/checkout');
-    await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+    await user.click(await screen.findByRole('button', { name: 'Tạo mã QR thanh toán' }));
 
     // BE đã lưu #824 (checkoutUrl=null, transactionReference=null) sau 502 nhưng vì do chính PayOS flow tạo nên vẫn cho retry cùng key
     expect(await screen.findByRole('alert')).toHaveTextContent(/cùng mã chống trùng lặp/);
-    const retryBtn = screen.getByRole('button', { name: 'Thử lại tạo link thanh toán PayOS' });
+    const retryBtn = screen.getByRole('button', { name: 'Thử lại tạo mã QR thanh toán' });
     await user.click(retryBtn);
 
     const payLink = await screen.findByRole('link', { name: /Mở trang thanh toán PayOS/ });
@@ -731,7 +731,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
 
     renderRealPaymentApp('/payments/subscriptions/301/checkout');
     await user.click(
-      await screen.findByRole('button', { name: 'Thử lại tạo link thanh toán PayOS' }),
+      await screen.findByRole('button', { name: 'Thử lại tạo mã QR thanh toán' }),
     );
 
     expect(createSpy).toHaveBeenCalledExactlyOnceWith({
@@ -760,7 +760,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     );
 
     renderRealPaymentApp('/payments/subscriptions/301/checkout');
-    await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+    await user.click(await screen.findByRole('button', { name: 'Tạo mã QR thanh toán' }));
 
     expect(
       await screen.findByText(/Chưa xác định được cổng thanh toán cho giao dịch #825/),
@@ -785,14 +785,14 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     );
 
     renderRealPaymentApp('/payments/subscriptions/301/checkout');
-    await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+    await user.click(await screen.findByRole('button', { name: 'Tạo mã QR thanh toán' }));
 
     expect(
       await screen.findByText(/Chưa xác định được cổng thanh toán cho giao dịch #827/),
     ).toBeInTheDocument();
     expect(window.sessionStorage.getItem('scms-payos-recovery:4:301')).toBeNull();
     expect(
-      screen.queryByRole('button', { name: /Tạo link thanh toán PayOS|Thử lại tạo link/ }),
+      screen.queryByRole('button', { name: /Tạo mã QR thanh toán|Thử lại tạo mã QR/ }),
     ).toBeNull();
   });
 
@@ -842,7 +842,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
       await screen.findByRole('navigation', { name: 'Tiến trình thanh toán gói tập' }),
     ).toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS' }));
+    await user.click(await screen.findByRole('button', { name: 'Tạo mã QR thanh toán' }));
     expect(
       await screen.findByText(/chưa nhận được liên kết từ cổng \(202 Accepted\)/),
     ).toBeInTheDocument();
@@ -870,7 +870,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     expect(
       screen.getByText(/Vui lòng không chuyển khoản lại hoặc nộp tiền tại quầy/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Tạo link thanh toán PayOS/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tạo mã QR thanh toán/ })).toBeNull();
   });
 
   it('PaymentResultPage hiển thị trạng thái RECONCILIATION_REQUIRED cùng PaymentFlowStepper và chặn retry', async () => {
@@ -956,7 +956,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     await user.click(await screen.findByRole('button', { name: 'Xác nhận hủy' }));
 
     expect(cancelSpy).toHaveBeenCalledWith(833, { reason: undefined });
-    const retryBtn = await screen.findByRole('button', { name: 'Tạo link thanh toán PayOS mới' });
+    const retryBtn = await screen.findByRole('button', { name: 'Tạo mã QR thanh toán mới' });
     await user.click(retryBtn);
 
     expect(createSpy).toHaveBeenCalledWith({
@@ -986,7 +986,7 @@ describe('Payment Phase 2 Real API Checkout & Callback UI', () => {
     expect(
       await screen.findByRole('heading', { name: 'Thanh toán chưa hoàn tất — Thất bại' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Tạo link thanh toán PayOS mới' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Tạo mã QR thanh toán mới' })).toHaveAttribute(
       'href',
       '/payments/subscriptions/301/checkout',
     );

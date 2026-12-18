@@ -6,7 +6,7 @@ import type {
   UserRole,
 } from '@/shared/constants/enums';
 
-export type PaymentProvider = 'PAYOS' | 'VNPAY';
+export type PaymentProvider = 'PAYOS' | 'SEPAY' | 'VNPAY';
 
 // === BE API DTOs (dev 9dbbe9a / 2885b04) ===
 

@@ -451,7 +451,8 @@ function MemberPaymentDetailPanel({
                 <p className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn">
                   Giao dịch đang chờ qua VNPAY. Hiện tại chỉ hỗ trợ tiếp tục thanh toán qua PayOS.
                 </p>
-              ) : detectOnlineGateway(detail) === 'PAYOS' ? (
+              ) : detectOnlineGateway(detail) === 'PAYOS' ||
+                detectOnlineGateway(detail) === 'SEPAY' ? (
                 <Link
                   to={paymentCheckoutPath(detail.id)}
                   state={{ background: location }}
@@ -587,7 +588,9 @@ function PendingSubscriptionBar({
         <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
           Đang chờ qua VNPAY (chưa hỗ trợ Phase 2)
         </span>
-      ) : onlinePayment && detectOnlineGateway(onlinePayment) === 'PAYOS' ? (
+      ) : onlinePayment &&
+        (detectOnlineGateway(onlinePayment) === 'PAYOS' ||
+          detectOnlineGateway(onlinePayment) === 'SEPAY') ? (
         <Link
           to={paymentCheckoutPath(onlinePayment.id)}
           state={{ background: location }}

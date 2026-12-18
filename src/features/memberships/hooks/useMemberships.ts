@@ -98,6 +98,17 @@ export function useRenewMySubscription(memberId: number) {
   });
 }
 
+export function useCancelSubscription() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (subscriptionId: number) => membershipsApi.cancelSubscription(subscriptionId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: MEMBERSHIP_QUERY_KEYS.subscriptionsAll });
+      void queryClient.invalidateQueries({ queryKey: ['payments'] });
+    },
+  });
+}
+
 export function useMemberLookup(keyword: string, enabled = true) {
   return useQuery({
     queryKey: MEMBERSHIP_QUERY_KEYS.memberLookup(keyword),
