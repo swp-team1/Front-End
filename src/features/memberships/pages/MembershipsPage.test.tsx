@@ -187,6 +187,40 @@ describe('MembershipsPage', () => {
     expect(createSpy).not.toHaveBeenCalled();
   });
 
+  it('Member bấm hủy gói chờ → mở Modal xác nhận (không dùng window.confirm) và gọi API hủy khi xác nhận', async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const cancelSpy = vi.spyOn(membershipsApi, 'cancelSubscription').mockResolvedValue({
+      id: 501,
+      membershipPackageId: 1,
+      membershipPackageName: 'Gói Tháng Cơ bản (30 ngày)',
+      status: SubscriptionStatus.CANCELLED,
+      price: 650_000,
+      startDate: '2026-12-10',
+      endDate: '2027-01-08',
+      remainingSessions: 12,
+    });
+
+    renderMemberships({ id: 4, role: UserRole.MEMBER });
+
+    expect(await screen.findByText(/Bạn đang có gói chờ thanh toán \(#501\)/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Hủy gói chờ này' }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    const dialog = screen.getByRole('dialog', { name: 'Hủy gói chờ thanh toán' });
+    expect(dialog).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy' }));
+
+    await waitFor(() => {
+      expect(cancelSpy).toHaveBeenCalledExactlyOnceWith(501);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
   it('Member chưa có PENDING_PAYMENT → mua gói mới và gia hạn đều điều hướng đúng contract checkout', async () => {
     const user = userEvent.setup();
 

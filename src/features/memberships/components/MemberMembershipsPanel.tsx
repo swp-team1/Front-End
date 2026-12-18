@@ -2,6 +2,7 @@ import { pendingForMember, PENDING_CONFLICT } from '@/shared/utils/pendingSubscr
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CreditCard, Package } from 'lucide-react';
+import { Modal } from '@/shared/components/Modal';
 import { Notice } from '@/shared/components/Notice';
 import { EmptyState, ErrorState, LoadingRows } from '@/shared/components/StateBlock';
 import { PackageType, SubscriptionStatus } from '@/shared/constants/enums';
@@ -45,6 +46,8 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
   const cancelSubscription = useCancelSubscription();
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<MemberSubscription | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [busyPackageId, setBusyPackageId] = useState<number | null>(null);
   const [busyRenewSubId, setBusyRenewSubId] = useState<number | null>(null);
   const [catalogTypeFilter, setCatalogTypeFilter] = useState<'ALL' | PackageType>('ALL');
@@ -62,17 +65,27 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
   const isMutating =
     createSubscription.isPending || renewSubscription.isPending || cancelSubscription.isPending;
 
-  const handleCancelPending = async (subscription: MemberSubscription) => {
-    const confirmed = window.confirm(
-      `Hủy đơn đăng ký gói "${subscription.membershipPackageName}" (#${subscription.id}) để chọn gói khác?`,
-    );
-    if (!confirmed) return;
+  const openCancelModal = (subscription: MemberSubscription) => {
+    setCancelError(null);
+    setCancelTarget(subscription);
+  };
+
+  const closeCancelModal = () => {
+    if (cancelSubscription.isPending) return;
+    setCancelError(null);
+    setCancelTarget(null);
+  };
+
+  const confirmCancelPending = async () => {
+    if (!cancelTarget || cancelSubscription.isPending) return;
+    setCancelError(null);
     setActionError(null);
     try {
-      await cancelSubscription.mutateAsync(subscription.id);
+      await cancelSubscription.mutateAsync(cancelTarget.id);
+      setCancelTarget(null);
     } catch (error) {
-      setActionError(
-        error instanceof ApiClientError
+      setCancelError(
+        error instanceof Error
           ? error.message
           : 'Không thể hủy gói chờ thanh toán. Vui lòng thử lại.',
       );
@@ -188,11 +201,11 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => void handleCancelPending(pendingSubscription)}
+              onClick={() => openCancelModal(pendingSubscription)}
               disabled={isMutating}
               className="btn btn-secondary"
             >
-              {cancelSubscription.isPending ? 'Đang hủy…' : 'Hủy gói chờ này'}
+              Hủy gói chờ này
             </button>
             <button
               type="button"
@@ -389,6 +402,43 @@ export function MemberMembershipsPanel({ memberId }: MemberMembershipsPanelProps
             ))}
           </ul>
         </details>
+      )}
+
+      {cancelTarget && (
+        <Modal
+          title="Hủy gói chờ thanh toán"
+          description={`Đơn đăng ký #${cancelTarget.id} · ${formatCurrencyVND(cancelTarget.price)}`}
+          onClose={closeCancelModal}
+          busy={cancelSubscription.isPending}
+          className="max-w-md"
+        >
+          <div className="space-y-4">
+            <p className="text-sm">
+              Hủy đơn đăng ký gói <strong>{cancelTarget.membershipPackageName}</strong> (
+              {formatLocalDate(cancelTarget.startDate)} đến {formatLocalDate(cancelTarget.endDate)})
+              để chọn gói khác? Sau khi hủy, bạn sẽ không thể thanh toán tiếp cho đơn này.
+            </p>
+            {cancelError && <Notice tone="danger">{cancelError}</Notice>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={cancelSubscription.isPending}
+                onClick={closeCancelModal}
+                className="btn btn-secondary"
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                disabled={cancelSubscription.isPending}
+                onClick={() => void confirmCancelPending()}
+                className="btn btn-danger-solid"
+              >
+                {cancelSubscription.isPending ? 'Đang hủy…' : 'Xác nhận hủy'}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );
