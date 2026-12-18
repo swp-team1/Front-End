@@ -135,6 +135,8 @@ export const PT_ERRORS: Record<string, string> = {
     'Khung giờ còn lịch hẹn đã xác nhận. Hủy lịch hẹn trước rồi mới xóa.',
   'Availability overlaps an existing window': 'Khung giờ trùng với khung đã có.',
   'Availability date must not be in the past': 'Không thêm khung giờ cho ngày đã qua.',
+  'Availability window must not be in the past':
+    'Khung giờ đã qua. Chọn khung giờ kết thúc sau thời điểm hiện tại.',
   'endTime must be after startTime': 'Giờ kết thúc phải sau giờ bắt đầu.',
   'Times must be aligned to 15-minute steps': 'Giờ phải theo bước 15 phút.',
   'Coaches can only manage their own availability': 'HLV chỉ sửa được lịch rảnh của mình.',

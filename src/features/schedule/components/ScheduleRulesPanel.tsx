@@ -4,11 +4,8 @@ import { Modal } from '@/shared/components/Modal';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { cn } from '@/shared/utils/cn';
 import { formatLocalDate, formatLocalTime, toDateKeyVN } from '@/shared/utils/format';
-import {
-  addDaysToDateKey,
-  DAY_OF_WEEK_LABELS,
-  getMondayOfDateKey,
-} from '@/features/schedule/constants';
+import { serverMessage } from '@/shared/utils/serverMessage';
+import { addDaysToDateKey, DAY_OF_WEEK_LABELS } from '@/features/schedule/constants';
 import {
   useDeleteScheduleRule,
   useGenerateSessionsFromRule,
@@ -18,15 +15,20 @@ import {
 import { ScheduleRuleFormModal } from '@/features/schedule/components/ScheduleRuleFormModal';
 import type { ClassScheduleRule } from '@/features/schedule/types';
 
+const SCHEDULE_RULE_ERRORS: Record<string, string> = {
+  'Generation window cannot exceed 90 days': 'Khoảng thời gian sinh buổi tối đa 90 ngày.',
+  'Valid fromDate and toDate are required': 'Vui lòng chọn khoảng ngày hợp lệ.',
+  'toDate must not be in the past': 'Ngày kết thúc sinh buổi không được nằm trong quá khứ.',
+  'Active schedule rule not found': 'Quy tắc lịch học không tồn tại hoặc đã tạm ngưng.',
+};
+
 export function ScheduleRulesPanel() {
   const [sportClassFilter, setSportClassFilter] = useState<string>('');
   const [createOpen, setCreateOpen] = useState(false);
   const [generatingRule, setGeneratingRule] = useState<ClassScheduleRule | null>(null);
   const [deletingRule, setDeletingRule] = useState<ClassScheduleRule | null>(null);
-  const [fromDate, setFromDate] = useState<string>(() => getMondayOfDateKey(toDateKeyVN()));
-  const [toDate, setToDate] = useState<string>(() =>
-    addDaysToDateKey(getMondayOfDateKey(toDateKeyVN()), 27),
-  );
+  const [fromDate, setFromDate] = useState<string>(() => toDateKeyVN());
+  const [toDate, setToDate] = useState<string>(() => addDaysToDateKey(toDateKeyVN(), 27));
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -39,8 +41,8 @@ export function ScheduleRulesPanel() {
   const rules = rulesQuery.data ?? [];
 
   const handleOpenGenerate = (rule: ClassScheduleRule) => {
-    const defaultFrom = getMondayOfDateKey(toDateKeyVN());
-    const clampedFrom = defaultFrom < rule.effectiveFrom ? rule.effectiveFrom : defaultFrom;
+    const todayKey = toDateKeyVN();
+    const clampedFrom = todayKey < rule.effectiveFrom ? rule.effectiveFrom : todayKey;
     const defaultTo = addDaysToDateKey(clampedFrom, 27);
     const clampedTo = defaultTo > rule.effectiveUntil ? rule.effectiveUntil : defaultTo;
 
@@ -53,8 +55,17 @@ export function ScheduleRulesPanel() {
   const handleSubmitGenerate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!generatingRule) return;
+    const todayKey = toDateKeyVN();
     if (!fromDate || !toDate || fromDate > toDate) {
       setGenerateError('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.');
+      return;
+    }
+    if (fromDate < todayKey) {
+      setGenerateError('Ngày bắt đầu sinh buổi không được nằm trong quá khứ.');
+      return;
+    }
+    if (toDate > addDaysToDateKey(fromDate, 90)) {
+      setGenerateError('Khoảng thời gian sinh buổi tối đa 90 ngày.');
       return;
     }
 
@@ -72,7 +83,7 @@ export function ScheduleRulesPanel() {
       setGeneratingRule(null);
     } catch (err) {
       setGenerateError(
-        err instanceof Error ? err.message : 'Không thể sinh buổi học từ quy tắc này.',
+        serverMessage(err, SCHEDULE_RULE_ERRORS, 'Không thể sinh buổi học từ quy tắc này.'),
       );
     }
   };
@@ -87,7 +98,7 @@ export function ScheduleRulesPanel() {
       setDeletingRule(null);
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : 'Không thể xóa quy tắc lịch học. Vui lòng thử lại.',
+        serverMessage(err, SCHEDULE_RULE_ERRORS, 'Không thể xóa quy tắc lịch học. Vui lòng thử lại.'),
       );
     }
   };
@@ -288,7 +299,7 @@ export function ScheduleRulesPanel() {
           closeLabel="Đóng hộp thoại sinh buổi học"
           className="max-w-md"
         >
-          <form onSubmit={handleSubmitGenerate} className="space-y-4">
+          <form onSubmit={handleSubmitGenerate} className="space-y-4" noValidate>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label
@@ -300,6 +311,7 @@ export function ScheduleRulesPanel() {
                 <input
                   id="generate-from-date"
                   type="date"
+                  min={toDateKeyVN()}
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
                   className="field mt-1 w-full"
@@ -315,6 +327,7 @@ export function ScheduleRulesPanel() {
                 <input
                   id="generate-to-date"
                   type="date"
+                  min={fromDate || toDateKeyVN()}
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
                   className="field mt-1 w-full"

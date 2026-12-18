@@ -6,9 +6,14 @@ import type {
   UserRole,
 } from '@/shared/constants/enums';
 
-export type PaymentProvider = 'PAYOS' | 'VNPAY';
+/**
+ * BE `PaymentProvider` (commit 606dabc) chỉ còn `SEPAY`. Giao dịch PayOS/VNPAY cũ được migration
+ * V5/V6 đặt `provider = NULL`, nên FE nhận diện chúng là "lịch sử" bằng `checkoutUrl`/`transactionReference`
+ * (xem `detectOnlineGateway`) chứ không còn giá trị enum riêng.
+ */
+export type PaymentProvider = 'SEPAY';
 
-// === BE API DTOs (dev 9dbbe9a / 2885b04) ===
+// === BE API DTOs (dev 606dabc — SePay VietQR) ===
 
 export interface PaymentResponseDto {
   id: number;
@@ -172,40 +177,59 @@ export interface PaymentItem {
   receivedByName: string | null;
   createdAt: string; // UTC ISO-8601
   paidAt: string | null; // UTC ISO-8601
-  // Trạng thái giao diện CHỈ có trong mock. BE dev chưa thống nhất "đã hủy" / "hết hạn"
-  // nên FE không tự suy ra từ status; khi chạy API thật trường này luôn bị bỏ qua.
-  mockUiState?: MockPaymentUiState;
+  // Phản chiếu đúng hợp đồng BE: hủy = FAILED + cancelledAt; hết hạn = FAILED + failureReason 'Payment expired'.
+  cancelledAt?: string | null;
+  failureReason?: string | null;
 }
 
-export const MockPaymentUiState = {
+/**
+ * BE `PaymentStatus` không có CANCELLED/EXPIRED: cả hai đều là `FAILED`.
+ * FE chỉ suy ra nhãn hiển thị từ `cancelledAt` / `failureReason` mà BE thật sự trả về
+ * (xem `getPaymentDisplayState`). Không dùng để gửi lên BE hoặc lọc phía server.
+ */
+export const PaymentOutcomeState = {
   CANCELLED: 'CANCELLED',
   EXPIRED: 'EXPIRED',
 } as const;
-export type MockPaymentUiState = (typeof MockPaymentUiState)[keyof typeof MockPaymentUiState];
+export type PaymentOutcomeState = (typeof PaymentOutcomeState)[keyof typeof PaymentOutcomeState];
+
+/** Chuỗi `failureReason` BE gán khi job đóng giao dịch quá hạn (PaymentService.expirePendingPayments). */
+export const PAYMENT_EXPIRED_REASON = 'Payment expired';
 
 // Bộ lọc màn giao dịch. Bỏ trống = không lọc.
 export interface PaymentListQuery {
   date?: string; // YYYY-MM-DD theo giờ Việt Nam
   method?: PaymentMethod;
-  status?: PaymentStatus | MockPaymentUiState; // trạng thái mock chỉ xuất hiện khi chạy mock
+  status?: PaymentStatus | PaymentOutcomeState; // Đã hủy / Hết hạn chỉ lọc được ở mock
 }
 
-// View model minh họa checkout. Các trường ngân hàng chỉ dùng trong fixture.
+/**
+ * Thông tin chuyển khoản hiển thị cho Member. BE không có DTO riêng: FE tách từ query của
+ * `checkoutUrl` (`https://qr.sepay.vn/img?acc=&bank=&amount=&des=&template=`).
+ * BE chưa trả tên chủ tài khoản (`app.sepay.account-name` có cấu hình nhưng không đưa vào response).
+ */
+export interface SePayTransferInfo {
+  bankCode: string;
+  accountNumber: string;
+  amount: number; // VND
+  transferContent: string; // `des`, dạng DH<paymentId>
+  /** URL ảnh QR đã kiểm tra an toàn; `null` khi chạy mock (không tải ảnh ngoài). */
+  qrImageUrl: string | null;
+}
+
+// View model minh họa checkout (chỉ mock). Dùng cùng hình dạng thông tin chuyển khoản với bản thật.
 export interface PaymentCheckoutInfo {
   payment: PaymentItem;
   durationDays: number;
   startDate: string; // YYYY-MM-DD (cột DATE, không có múi giờ)
   endDate: string; // YYYY-MM-DD
-  bankName: string;
-  accountNumber: string;
-  accountName: string;
-  transferContent: string;
-  expiresAt: string; // UTC ISO-8601, link hết hạn sau 15 phút (BR16)
+  transfer: SePayTransferInfo;
+  expiresAt: string; // UTC ISO-8601, phiên QR hết hạn sau 15 phút (BR16)
 }
 
 // Số liệu 3 thẻ trên màn giao dịch, tính từ danh sách đang lọc.
 export interface PaymentSummary {
   totalCollected: number; // tổng tiền các giao dịch PAID
-  onlinePaidCount: number; // số giao dịch PayOS ở trạng thái PAID
+  onlinePaidCount: number; // số giao dịch online (SePay VietQR) ở trạng thái PAID
   pendingCount: number; // số giao dịch PENDING
 }

@@ -5,7 +5,11 @@ import {
   getPaymentDisplayState,
   summarizePayments,
 } from '@/features/payments/paymentStatus';
-import { MockPaymentUiState, type PaymentItem } from '@/features/payments/types';
+import {
+  PAYMENT_EXPIRED_REASON,
+  PaymentOutcomeState,
+  type PaymentItem,
+} from '@/features/payments/types';
 
 function makePayment(overrides: Partial<PaymentItem>): PaymentItem {
   return {
@@ -30,28 +34,58 @@ function makePayment(overrides: Partial<PaymentItem>): PaymentItem {
 vi.hoisted(() => {
   vi.stubEnv('VITE_USE_MOCK', 'true');
 });
-describe('paymentStatus (chế độ mock)', () => {
-  it('FAILED do BE trả về hiển thị là FAILED, không tự đổi thành đã hủy / hết hạn', () => {
+describe('paymentStatus (trạng thái hiển thị theo hợp đồng BE)', () => {
+  it('FAILED không có dấu hiệu hủy/hết hạn vẫn hiển thị là FAILED', () => {
     expect(getPaymentDisplayState(makePayment({ status: PaymentStatus.FAILED }))).toBe(
       PaymentStatus.FAILED,
     );
   });
 
-  it('mock gắn trạng thái giao diện riêng thì hiện trạng thái mô phỏng đó', () => {
-    const payment = makePayment({
-      status: PaymentStatus.FAILED,
-      mockUiState: MockPaymentUiState.EXPIRED,
-    });
-    expect(getPaymentDisplayState(payment)).toBe(MockPaymentUiState.EXPIRED);
+  it("FAILED có cancelledAt → Đã hủy; failureReason 'Payment expired' → Hết hạn (chỉ suy từ dữ liệu BE trả về)", () => {
+    expect(
+      getPaymentDisplayState(
+        makePayment({
+          status: PaymentStatus.FAILED,
+          cancelledAt: '2026-12-05T01:05:00Z',
+          failureReason: 'Cancelled',
+        }),
+      ),
+    ).toBe(PaymentOutcomeState.CANCELLED);
+    expect(
+      getPaymentDisplayState(
+        makePayment({ status: PaymentStatus.FAILED, failureReason: PAYMENT_EXPIRED_REASON }),
+      ),
+    ).toBe(PaymentOutcomeState.EXPIRED);
+    expect(
+      getPaymentDisplayState(
+        makePayment({ status: PaymentStatus.FAILED, failureReason: 'Late SePay confirmation' }),
+      ),
+    ).toBe(PaymentStatus.FAILED);
   });
 
-  it('chỉ thanh toán PayOS đang chờ mới được tiếp tục checkout', () => {
+  it('chỉ FAILED mới được suy ra Đã hủy/Hết hạn, các trạng thái khác giữ nguyên', () => {
+    expect(
+      getPaymentDisplayState(
+        makePayment({
+          status: PaymentStatus.RECONCILIATION_REQUIRED,
+          cancelledAt: '2026-12-05T01:05:00Z',
+        }),
+      ),
+    ).toBe(PaymentStatus.RECONCILIATION_REQUIRED);
+    expect(getPaymentDisplayState(makePayment({ status: PaymentStatus.PAID }))).toBe(
+      PaymentStatus.PAID,
+    );
+  });
+
+  it('chỉ thanh toán VietQR đang chờ mới được tiếp tục checkout', () => {
     expect(canContinueCheckout(makePayment({}))).toBe(true);
     expect(canContinueCheckout(makePayment({ method: PaymentMethod.CASH }))).toBe(false);
     expect(canContinueCheckout(makePayment({ status: PaymentStatus.PAID }))).toBe(false);
-    expect(canContinueCheckout(makePayment({ mockUiState: MockPaymentUiState.CANCELLED }))).toBe(
-      false,
-    );
+    expect(
+      canContinueCheckout(
+        makePayment({ status: PaymentStatus.FAILED, cancelledAt: '2026-12-05T01:05:00Z' }),
+      ),
+    ).toBe(false);
   });
 
   it('tính 3 thẻ số liệu: chỉ cộng tiền giao dịch PAID', () => {

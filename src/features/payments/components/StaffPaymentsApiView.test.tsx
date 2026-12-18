@@ -19,7 +19,7 @@ const paid: MemberPaymentRecord = {
   amount: 50_000,
   status: PaymentStatus.PAID,
   method: PaymentMethod.ONLINE,
-  provider: 'VNPAY',
+  provider: 'SEPAY',
   transactionReference: 'REF-4',
   checkoutUrl: null,
   paidAt: '2026-12-09T06:08:00Z',
@@ -153,11 +153,11 @@ it('hiển thị lý do lỗi, hạn/hủy cho giao dịch FAILED để đối s
     ...paid,
     id: 9,
     status: PaymentStatus.FAILED,
-    provider: 'PAYOS',
+    provider: 'SEPAY',
     paidAt: null,
     expiresAt: '2026-12-09T06:15:00Z',
     cancelledAt: '2026-12-09T06:10:00Z',
-    failureReason: 'Late PayOS confirmation received; refund required',
+    failureReason: 'Late SePay confirmation received; refund required',
   };
   vi.spyOn(paymentsApi, 'listStaffPayments').mockResolvedValue({
     items: [failedWithLateNote],
@@ -180,7 +180,7 @@ it('hiển thị lý do lỗi, hạn/hủy cho giao dịch FAILED để đối s
 
   const panel = screen.getByRole('complementary', { name: 'Chi tiết giao dịch #9' });
   expect(
-    await within(panel).findByText('Late PayOS confirmation received; refund required'),
+    await within(panel).findByText('Tiền chuyển khoản đến sau khi phiên đã đóng — cần hoàn tiền'),
   ).toBeInTheDocument();
   expect(within(panel).getByText('Hạn thanh toán')).toBeInTheDocument();
   expect(within(panel).getByText('Hủy lúc')).toBeInTheDocument();
@@ -224,7 +224,11 @@ it('hỗ trợ lọc khoảng ngày Từ ngày / Đến ngày và chặn khoản
 });
 
 it.each([
-  [UserRole.MANAGER, 'Giao dịch cần Quản lý đối soát với cổng thanh toán', 'PayOS/VNPAY'],
+  [
+    UserRole.MANAGER,
+    'Giao dịch cần Quản lý đối soát với cổng thanh toán',
+    'Đối chiếu sao kê ngân hàng/SePay',
+  ],
   [
     UserRole.RECEPTIONIST,
     'Không thu tiền tại quầy — cần chuyển Quản lý đối soát',
@@ -238,9 +242,9 @@ it.each([
       ...paid,
       id: 12,
       status: PaymentStatus.RECONCILIATION_REQUIRED,
-      provider: 'PAYOS',
+      provider: 'SEPAY',
       paidAt: null,
-      failureReason: 'Late PayOS confirmation received after cancellation',
+      failureReason: 'Late SePay confirmation received after cancellation',
       canRetryOnline: false,
       canPayOffline: false,
     };

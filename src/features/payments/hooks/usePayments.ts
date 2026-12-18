@@ -48,7 +48,7 @@ function isStillPending(payment: PaymentItem | undefined): boolean {
   return payment !== undefined && getPaymentDisplayState(payment) === PaymentStatus.PENDING;
 }
 
-// staleTime 0 ở các query bên dưới: webhook PayOS và quầy lễ tân đổi trạng thái từ bên ngoài, nên mở
+// staleTime 0 ở các query bên dưới: webhook SePay và quầy lễ tân đổi trạng thái từ bên ngoài, nên mở
 // lại màn hình là phải đọc lại, không dùng bản lưu 60 giây mặc định của App.
 // Lỗi "chưa hỗ trợ" / 403 / 404 không tự hết khi thử lại nên không retry
 const noRetry = { retry: false } as const;
@@ -116,11 +116,20 @@ export function usePaymentCheckoutBySubscription(
   });
 }
 
-export function useMyRealPayments(memberId: number) {
+export function useMyRealPayments(memberId: number, options?: { pollWhilePending?: boolean }) {
+  const pollWhilePending = options?.pollWhilePending ?? false;
   return useQuery({
     queryKey: PAYMENT_QUERY_KEYS.realMine(memberId),
     staleTime: 0,
     queryFn: () => paymentsApi.listMyRealPayments(),
+    // Checkout cần thấy giao dịch khác của cùng gói đổi trạng thái (ví dụ tiền đến muộn vào phiên đã hủy).
+    // Nếu lần đọc đầu thất bại (chưa có dữ liệu) thì tự thử lại để QR không bị ẩn mãi.
+    refetchInterval: pollWhilePending
+      ? (q) =>
+          q.state.data === undefined || q.state.data.some((p) => p.status === PaymentStatus.PENDING)
+            ? PAYMENT_POLL_MS
+            : false
+      : false,
     ...noRetry,
   });
 }
@@ -147,11 +156,16 @@ export function useRealPaymentDetail(
   });
 }
 
-export function useMySubscriptions(memberId: number) {
+export function useMySubscriptions(memberId: number, options?: { retryWhileFailed?: boolean }) {
+  const retryWhileFailed = options?.retryWhileFailed ?? false;
   return useQuery({
     queryKey: PAYMENT_QUERY_KEYS.realSubscriptions(memberId),
     staleTime: 0,
     queryFn: () => paymentsApi.listMySubscriptions(),
+    // Chỉ khi chưa có dữ liệu nào (lần đọc đầu lỗi) mới thử lại định kỳ.
+    refetchInterval: retryWhileFailed
+      ? (q) => (q.state.status === 'error' && q.state.data === undefined ? PAYMENT_POLL_MS : false)
+      : false,
     ...noRetry,
   });
 }
@@ -183,11 +197,11 @@ export function usePaymentInvoice(
   });
 }
 
-export function useCreatePayosCheckout() {
+export function useCreateSePayCheckout() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateOnlineCheckoutRequestDto) =>
-      paymentsApi.createPayosCheckout(payload),
+      paymentsApi.createSePayCheckout(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: PAYMENT_QUERY_KEYS.all });
       void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_QUERY_KEYS.all });

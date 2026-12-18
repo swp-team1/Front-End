@@ -9,7 +9,7 @@ import type { CounterHandoff } from '@/features/payments/counterHandoff';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
 import { useCounterMembers, useCounterPayment } from '@/features/payments/hooks/usePaymentWrites';
 import { getReconciliationGuidance } from '@/features/payments/paymentStatus';
-import { evaluateOfflinePaymentEligibility } from '@/features/payments/payosCheckout';
+import { evaluateOfflinePaymentEligibility } from '@/features/payments/sepayCheckout';
 import { COUNTER_PAYMENT_LOCKED, realPaymentWrites } from '@/features/payments/paymentWritePolicy';
 import type { OfflinePaymentMethod } from '@/features/payments/types';
 
@@ -50,7 +50,7 @@ export function CounterPaymentPanel({
       ? (memberPayments.data ?? []).filter((item) => item.subscriptionId === selected.id)
       : [];
   const offlineEligibility = evaluateOfflinePaymentEligibility(selectedSubPayments);
-  // Chưa đọc được giao dịch của hội viên thì chưa biết có link PayOS đang mở hay không: khóa thu tiền.
+  // Chưa đọc được giao dịch của hội viên thì chưa biết có phiên VietQR đang mở hay không: khóa thu tiền.
   const isBlockedByOnlinePayment =
     !USE_MOCK_API &&
     (!memberPayments.isSuccess || memberPayments.isFetching || !offlineEligibility.allowed);

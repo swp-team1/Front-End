@@ -11,6 +11,7 @@ import {
   mockSimulatePaid,
   resetPaymentsMock,
 } from '@/mocks/paymentsMock';
+import { ApiClientError } from '@/shared/types/api';
 import { membershipsApi } from '@/features/memberships/api/membershipsApi';
 import { MembershipsPage } from '@/features/memberships/pages/MembershipsPage';
 
@@ -29,10 +30,12 @@ function LocationEcho() {
   );
 }
 
-function renderMemberships(viewer: { id: number; role: UserRole }) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+function renderMemberships(viewer: { id: number; role: UserRole }, client?: QueryClient) {
+  const queryClient =
+    client ??
+    new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
 
   return render(
     <QueryClientProvider client={queryClient}>
@@ -54,9 +57,9 @@ describe('MembershipsPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('Manager xem đủ gói đang mở bán và tạm ngưng, tạo gói mới và xóa mềm thành công', async () => {
+  it('Manager xem đủ gói đang mở bán và tạm ngưng, tạo gói mới và xóa mềm qua Modal (không dùng window.confirm)', async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirmSpy = vi.spyOn(window, 'confirm');
 
     renderMemberships({ id: 1, role: UserRole.MANAGER });
 
@@ -77,16 +80,20 @@ describe('MembershipsPage', () => {
     expect(await screen.findByText('Gói 6 Tháng Bạc')).toBeInTheDocument();
     expect(screen.getByText(/Đã tạo gói thành viên "Gói 6 Tháng Bạc"/i)).toBeInTheDocument();
 
-    // Xóa mềm gói vừa tạo
+    // Xóa mềm gói vừa tạo qua Modal xác nhận
     const deleteButtons = screen.getAllByRole('button', { name: 'Xóa' });
     await user.click(deleteButtons[0]);
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    const deleteDialog = screen.getByRole('dialog', { name: 'Xóa gói thành viên' });
+    await user.click(within(deleteDialog).getByRole('button', { name: 'Xác nhận xóa' }));
 
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent(/Đã xóa gói/i);
     });
   });
 
-  it('Manager nhập giá thập phân hoặc 0 VND → chặn gửi form để tương thích PayOS', async () => {
+  it('Manager nhập giá thập phân hoặc 0 VND → chặn gửi form để khớp số tiền VietQR/SePay', async () => {
     const user = userEvent.setup();
     const createSpy = vi.spyOn(membershipsApi, 'createPackage');
 
@@ -316,6 +323,195 @@ describe('MembershipsPage', () => {
     const member102Subs = await membershipsApi.listMySubscriptions(102);
     const updatedCreated = member102Subs.find((s) => s.id === created.id);
     expect(updatedCreated?.status).toBe(SubscriptionStatus.ACTIVE);
+  });
+
+  describe('hủy gói chờ thanh toán (POST /subscriptions/{id}/cancel)', () => {
+    it('Member: hộp thoại cảnh báo → xác nhận → gói bị hủy, thông báo thành công, cache được làm mới, phiên QR bị đóng', async () => {
+      const user = userEvent.setup();
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      const cancelSpy = vi.spyOn(membershipsApi, 'cancelPendingSubscription');
+
+      renderMemberships({ id: 4, role: UserRole.MEMBER }, queryClient);
+      await screen.findByText(/Bạn đang có gói chờ thanh toán \(#501\)/i);
+
+      await user.click(screen.getByRole('button', { name: 'Hủy gói chờ thanh toán' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText(/đừng hủy/i)).toBeInTheDocument();
+      expect(within(dialog).getByText(/Gói Quý Pro \(90 ngày\) \(#501\)/)).toBeInTheDocument();
+      expect(cancelSpy).not.toHaveBeenCalled(); // chưa xác nhận thì chưa gọi BE
+
+      await user.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy gói' }));
+
+      expect(
+        await screen.findByText(/Đã hủy gói "Gói Quý Pro \(90 ngày\)" \(#501\)/),
+      ).toBeInTheDocument();
+      expect(cancelSpy).toHaveBeenCalledExactlyOnceWith(4, 501);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText(/Bạn đang có gói chờ thanh toán/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Hủy gói chờ thanh toán' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Tiếp tục thanh toán/ })).toBeNull();
+
+      // Cache subscriptions, payments (checkout/danh sách) và dashboard đều bị invalidate.
+      const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
+      expect(keys).toEqual(expect.arrayContaining(['subscriptions', 'payments', 'dashboard']));
+
+      // Giao dịch QR đang chờ của gói bị đóng như BE: không còn thanh toán/giả lập được nữa.
+      await expect(mockSimulatePaid(9001, 4)).rejects.toThrow(/không còn ở trạng thái chờ/);
+      expect((await membershipsApi.listMySubscriptions(4)).find((s) => s.id === 501)?.status).toBe(
+        SubscriptionStatus.CANCELLED,
+      );
+    });
+
+    it('chống gửi lặp: bấm xác nhận nhiều lần liên tiếp chỉ gọi BE một lần, nút chuyển "Đang hủy…"', async () => {
+      const user = userEvent.setup();
+      let release: (
+        value: Awaited<ReturnType<typeof membershipsApi.cancelPendingSubscription>>,
+      ) => void = () => {};
+      const cancelSpy = vi
+        .spyOn(membershipsApi, 'cancelPendingSubscription')
+        .mockReturnValue(new Promise((resolve) => (release = resolve)));
+
+      renderMemberships({ id: 4, role: UserRole.MEMBER });
+      await user.click(await screen.findByRole('button', { name: 'Hủy gói chờ thanh toán' }));
+      const dialog = await screen.findByRole('dialog');
+      const confirm = within(dialog).getByRole('button', { name: 'Xác nhận hủy gói' });
+      await user.dblClick(confirm);
+      await user.click(confirm);
+
+      expect(await within(dialog).findByRole('button', { name: 'Đang hủy…' })).toBeDisabled();
+      expect(within(dialog).getByRole('button', { name: 'Quay lại' })).toBeDisabled();
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+      release({
+        id: 501,
+        membershipPackageId: 2,
+        membershipPackageName: 'Gói Quý Pro (90 ngày)',
+        status: SubscriptionStatus.CANCELLED,
+        price: 1_950_000,
+        startDate: '2026-12-20',
+        endDate: '2027-03-19',
+        remainingSessions: null,
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('Quay lại / Esc đóng hộp thoại mà không gọi BE, gói vẫn chờ thanh toán', async () => {
+      const user = userEvent.setup();
+      const cancelSpy = vi.spyOn(membershipsApi, 'cancelPendingSubscription');
+      renderMemberships({ id: 4, role: UserRole.MEMBER });
+
+      await user.click(await screen.findByRole('button', { name: 'Hủy gói chờ thanh toán' }));
+      await user.click(
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'Quay lại' }),
+      );
+
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(cancelSpy).not.toHaveBeenCalled();
+      expect(screen.getByText(/Bạn đang có gói chờ thanh toán \(#501\)/)).toBeInTheDocument();
+    });
+
+    it('mất mạng: báo lỗi tiếng Việt trong hộp thoại, giữ hộp thoại để thử lại và gói không đổi', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(membershipsApi, 'cancelPendingSubscription')
+        .mockRejectedValueOnce(new ApiClientError(0, 'Network Error'))
+        .mockResolvedValueOnce({
+          id: 501,
+          membershipPackageId: 2,
+          membershipPackageName: 'Gói Quý Pro (90 ngày)',
+          status: SubscriptionStatus.CANCELLED,
+          price: 1_950_000,
+          startDate: '2026-12-20',
+          endDate: '2027-03-19',
+          remainingSessions: null,
+        });
+      renderMemberships({ id: 4, role: UserRole.MEMBER });
+
+      await user.click(await screen.findByRole('button', { name: 'Hủy gói chờ thanh toán' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy gói' }));
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Mất kết nối tới máy chủ/);
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Thử hủy lại' }));
+      expect(await screen.findByText(/Đã hủy gói/)).toBeInTheDocument();
+    });
+
+    it('409 gói đã có giao dịch PAID → đóng hộp thoại, báo tiếng Việt bằng thông báo của màn hình và refetch', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(membershipsApi, 'cancelPendingSubscription').mockRejectedValue(
+        new ApiClientError(409, 'Subscription already has a paid payment'),
+      );
+      const listSpy = vi.spyOn(membershipsApi, 'listMySubscriptions');
+      renderMemberships({ id: 4, role: UserRole.MEMBER });
+
+      await user.click(await screen.findByRole('button', { name: 'Hủy gói chờ thanh toán' }));
+      await user.click(
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận hủy gói' }),
+      );
+
+      expect(
+        await screen.findByText(/đã có khoản thanh toán thành công nên không thể hủy/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/already has a paid payment/)).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() => expect(listSpy.mock.calls.length).toBeGreaterThanOrEqual(2));
+    });
+
+    it('mock giữ đúng hợp đồng BE: giao dịch PAID hoặc cần đối soát chặn hủy (409), gói đã hủy không hủy lần 2', async () => {
+      await mockSimulatePaid(9001, 4); // gói #501 → đã thanh toán
+      await expect(membershipsApi.cancelPendingSubscription(4, 501)).rejects.toMatchObject({
+        code: 409,
+        message: 'Only pending-payment subscriptions can be cancelled',
+      });
+
+      const created = await membershipsApi.createMySubscription(102, { membershipPackageId: 1 });
+      await expect(membershipsApi.cancelPendingSubscription(101, created.id)).rejects.toMatchObject(
+        {
+          code: 404, // gói của người khác: BE trả 404
+        },
+      );
+      const cancelled = await membershipsApi.cancelPendingSubscription(102, created.id);
+      expect(cancelled.status).toBe(SubscriptionStatus.CANCELLED);
+      await expect(membershipsApi.cancelPendingSubscription(102, created.id)).rejects.toMatchObject(
+        {
+          code: 409,
+        },
+      );
+    });
+
+    it('Lễ tân: chỉ gói chờ thanh toán của học viên được chọn có nút hủy hộ; hủy xong mở lại được đăng ký hộ', async () => {
+      const user = userEvent.setup();
+      const cancelSpy = vi.spyOn(membershipsApi, 'cancelPendingSubscription');
+      renderMemberships({ id: 3, role: UserRole.RECEPTIONIST });
+
+      // Học viên không có gói chờ → không có nút hủy.
+      await user.click(await screen.findByRole('button', { name: /Nguyễn Thảo Linh/i }));
+      await screen.findByText(/Danh sách gói của Nguyễn Thảo Linh/i);
+      expect(screen.queryByRole('button', { name: 'Hủy gói chờ thanh toán' })).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: /Phạm Quốc Bảo/i }));
+      await screen.findByText(/Học viên đang có gói chờ thanh toán \(#504\)/i);
+      await user.click(screen.getByRole('button', { name: 'Hủy gói chờ thanh toán' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText(/học viên Phạm Quốc Bảo/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/Nếu học viên đã chuyển khoản/)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy gói' }));
+
+      expect(
+        await screen.findByText(/Đã hủy gói .* \(#504\) của Phạm Quốc Bảo/),
+      ).toBeInTheDocument();
+      expect(cancelSpy).toHaveBeenCalledExactlyOnceWith(104, 504);
+      // Không còn gói chờ → chọn gói là bật lại được nút đăng ký hộ (trước đó bị khóa vì gói trùng).
+      await user.selectOptions(screen.getByLabelText(/Chọn gói thành viên đang mở bán/i), '1');
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: /Đăng ký hộ học viên/i })).toBeEnabled(),
+      );
+      expect(screen.queryByRole('button', { name: 'Hủy gói chờ thanh toán' })).toBeNull();
+    });
   });
 
   it('Lễ tân chọn học viên đã có PENDING_PAYMENT (#504) → cảnh báo và khóa tạo gói trùng', async () => {

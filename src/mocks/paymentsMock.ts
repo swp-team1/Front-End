@@ -1,11 +1,13 @@
 // Mock cho module payments khi VITE_USE_MOCK=true.
-// Các giao dịch và trạng thái PayOS ở đây là dữ liệu minh họa.
-// Mock không tạo link PayOS hoặc tiếp nhận webhook.
+// Phản chiếu hợp đồng BE 606dabc (SePay VietQR): trạng thái chỉ có PENDING/RECONCILIATION_REQUIRED/PAID/FAILED/REFUNDED,
+// hủy = FAILED + cancelledAt, hết hạn = FAILED + failureReason 'Payment expired', nội dung chuyển khoản = DH<paymentId>.
+// Mock không gọi SePay, không tải ảnh QR ngoài và không tiếp nhận webhook.
 import { PaymentMethod, PaymentStatus } from '@/shared/constants/enums';
 import { ApiClientError, type ApiResponse } from '@/shared/types/api';
 import { toDateKeyVN } from '@/shared/utils/format';
 import { getPaymentDisplayState } from '@/features/payments/paymentStatus';
 import {
+  cancelMockSubscription,
   findMockSubscriptionById,
   settleCounterSubscriptionMock,
   syncMockSubscriptionOnPaymentPaid,
@@ -13,7 +15,8 @@ import {
 import {
   type CounterMember,
   type MemberPaymentRecord,
-  MockPaymentUiState,
+  PAYMENT_EXPIRED_REASON,
+  PaymentOutcomeState,
   type OfflinePaymentRequestDto,
   type PaymentCheckoutInfo,
   type PaymentItem,
@@ -24,7 +27,7 @@ import {
 export { mockListSubscriptionsForMember, mockSearchMembers } from '@/mocks/membershipsMock';
 
 const MINUTE = 60 * 1000;
-const CHECKOUT_TTL_MINUTES = 15; // BR16: link PayOS hết hạn sau 15 phút
+const CHECKOUT_TTL_MINUTES = 15; // BR16: phiên QR hết hạn sau 15 phút
 
 function minutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * MINUTE).toISOString();
@@ -40,7 +43,7 @@ function currentPayments(): PaymentItem[] {
     payment.method === PaymentMethod.ONLINE &&
     payment.status === PaymentStatus.PENDING &&
     now >= checkoutDeadline(payment)
-      ? { ...payment, status: PaymentStatus.FAILED, mockUiState: MockPaymentUiState.EXPIRED }
+      ? { ...payment, status: PaymentStatus.FAILED, failureReason: PAYMENT_EXPIRED_REASON }
       : payment,
   );
   return mockPayments;
@@ -77,8 +80,8 @@ function seed() {
       amount: 1_950_000,
       method: PaymentMethod.ONLINE,
       status: PaymentStatus.PENDING,
-      orderCode: '1764902301',
-      transactionReference: null,
+      orderCode: 'DH9001',
+      transactionReference: 'DH9001',
       receivedByName: null,
       createdAt: minutesAgo(3),
       paidAt: null,
@@ -93,7 +96,7 @@ function seed() {
       amount: 7_580_000,
       method: PaymentMethod.ONLINE,
       status: PaymentStatus.PAID,
-      orderCode: '1764890102',
+      orderCode: 'DH9002',
       transactionReference: 'FT26339901482',
       receivedByName: null,
       createdAt: minutesAgo(70),
@@ -125,8 +128,8 @@ function seed() {
       amount: 1_950_000,
       method: PaymentMethod.ONLINE,
       status: PaymentStatus.PENDING,
-      orderCode: '1764902455',
-      transactionReference: null,
+      orderCode: 'DH9004',
+      transactionReference: 'DH9004',
       receivedByName: null,
       createdAt: minutesAgo(6),
       paidAt: null,
@@ -140,11 +143,12 @@ function seed() {
       packageName: 'Gói Quý Pro (90 ngày)',
       amount: 1_950_000,
       method: PaymentMethod.ONLINE,
-      // BE chưa thống nhất trạng thái hủy → mock tạm để FAILED; giao diện hiện theo mockUiState
+      // Hủy phiên = FAILED + cancelledAt (đúng như BE PaymentService.cancelPendingPayment)
       status: PaymentStatus.FAILED,
-      mockUiState: MockPaymentUiState.CANCELLED,
-      orderCode: '1764895220',
-      transactionReference: null,
+      cancelledAt: minutesAgo(118),
+      failureReason: 'Cancelled',
+      orderCode: 'DH9005',
+      transactionReference: 'DH9005',
       receivedByName: null,
       createdAt: minutesAgo(120),
       paidAt: null,
@@ -159,9 +163,9 @@ function seed() {
       amount: 650_000,
       method: PaymentMethod.ONLINE,
       status: PaymentStatus.FAILED,
-      mockUiState: MockPaymentUiState.EXPIRED,
-      orderCode: '1764893001',
-      transactionReference: null,
+      failureReason: PAYMENT_EXPIRED_REASON,
+      orderCode: 'DH9006',
+      transactionReference: 'DH9006',
       receivedByName: null,
       createdAt: minutesAgo(150),
       paidAt: null,
@@ -281,12 +285,12 @@ function findOwnPayment(paymentId: number, memberId: number): PaymentItem {
 function findOwnOnlinePayment(paymentId: number, memberId: number): PaymentItem {
   const payment = findOwnPayment(paymentId, memberId);
   if (payment.method !== PaymentMethod.ONLINE) {
-    throw new ApiClientError(409, 'Giao dịch này không dùng PayOS');
+    throw new ApiClientError(409, 'Giao dịch này không thanh toán qua VietQR');
   }
   return payment;
 }
 
-// Chỉ thanh toán PayOS còn đang chờ mới được hủy / giả lập kết quả.
+// Chỉ thanh toán VietQR còn đang chờ mới được hủy / giả lập kết quả.
 function assertPendingOnline(payment: PaymentItem) {
   const isPending = getPaymentDisplayState(payment) === PaymentStatus.PENDING;
   if (payment.method !== PaymentMethod.ONLINE || !isPending) {
@@ -354,10 +358,13 @@ export async function mockFetchCheckout(
       durationDays: subscription?.durationDays ?? 30,
       startDate: subscription?.startDate ?? today,
       endDate: subscription?.endDate ?? addDays(today, 29),
-      bankName: 'Ngân hàng minh họa',
-      accountNumber: '•••• ••••',
-      accountName: 'SportCore Demo',
-      transferContent: '—',
+      transfer: {
+        bankCode: 'Ngân hàng minh họa',
+        accountNumber: '0000000000',
+        amount: payment.amount,
+        transferContent: payment.orderCode ?? `DH${payment.id}`,
+        qrImageUrl: null,
+      },
       expiresAt,
     },
   };
@@ -414,8 +421,8 @@ export async function mockFetchCheckoutBySubscription(
     amount: resolvedSnapshot.price,
     method: PaymentMethod.ONLINE,
     status: PaymentStatus.PENDING,
-    orderCode: String(nextId),
-    transactionReference: null,
+    orderCode: `DH${nextId}`,
+    transactionReference: `DH${nextId}`,
     receivedByName: null,
     createdAt: new Date().toISOString(),
     paidAt: null,
@@ -433,9 +440,45 @@ export async function mockCancelPayment(
   assertPendingOnline(findOwnOnlinePayment(paymentId, memberId));
   const updated = updatePayment(paymentId, {
     status: PaymentStatus.FAILED,
-    mockUiState: MockPaymentUiState.CANCELLED,
+    cancelledAt: new Date().toISOString(),
+    failureReason: 'Cancelled',
   });
   return { code: 200, message: 'Payment cancelled', data: updated };
+}
+
+/**
+ * Mock của `POST /subscriptions/{id}/cancel`: cùng thứ tự kiểm tra như BE (đã PAID / cần đối soát → 409),
+ * rồi đóng mọi giao dịch PENDING của gói thành FAILED + cancelledAt + "Subscription cancelled".
+ */
+export async function mockCancelPendingSubscription(
+  memberId: number,
+  subscriptionId: number,
+): Promise<ApiResponse<ReturnType<typeof cancelMockSubscription>>> {
+  await delay(120);
+  const data = cancelMockSubscription(memberId, subscriptionId, () => {
+    const own = currentPayments().filter((p) => p.subscriptionId === subscriptionId);
+    if (own.some((p) => p.status === PaymentStatus.PAID)) {
+      throw new ApiClientError(409, 'Subscription already has a paid payment');
+    }
+    if (own.some((p) => p.status === PaymentStatus.RECONCILIATION_REQUIRED)) {
+      throw new ApiClientError(
+        409,
+        'A payment for this subscription requires gateway reconciliation',
+      );
+    }
+    const cancelledAt = new Date().toISOString();
+    mockPayments = mockPayments.map((p) =>
+      p.subscriptionId === subscriptionId && p.status === PaymentStatus.PENDING
+        ? {
+            ...p,
+            status: PaymentStatus.FAILED,
+            cancelledAt,
+            failureReason: 'Subscription cancelled',
+          }
+        : p,
+    );
+  });
+  return { code: 200, message: 'Subscription cancelled', data };
 }
 
 export async function mockRetryCheckout(
@@ -444,9 +487,10 @@ export async function mockRetryCheckout(
 ): Promise<ApiResponse<PaymentItem>> {
   await delay();
   const previous = findOwnOnlinePayment(paymentId, memberId);
+  const previousState = getPaymentDisplayState(previous);
   if (
-    previous.mockUiState !== MockPaymentUiState.EXPIRED &&
-    previous.mockUiState !== MockPaymentUiState.CANCELLED
+    previousState !== PaymentOutcomeState.EXPIRED &&
+    previousState !== PaymentOutcomeState.CANCELLED
   ) {
     throw new ApiClientError(409, 'Chỉ thử lại phiên mô phỏng đã hủy hoặc hết hạn.');
   }
@@ -462,18 +506,19 @@ export async function mockRetryCheckout(
   const payment: PaymentItem = {
     ...previous,
     id,
-    orderCode: String(id),
+    orderCode: `DH${id}`,
     status: PaymentStatus.PENDING,
-    mockUiState: undefined,
+    cancelledAt: null,
+    failureReason: null,
     createdAt: new Date().toISOString(),
     paidAt: null,
-    transactionReference: null,
+    transactionReference: `DH${id}`,
   };
   mockPayments.unshift(payment);
   return { code: 201, message: 'Đã tạo phiên mô phỏng', data: payment };
 }
 
-// Giả lập PayOS gọi webhook báo đã nhận tiền (ở BE thật chỉ webhook có chữ ký hợp lệ mới đổi sang PAID)
+// Giả lập SePay gọi webhook báo đã nhận tiền (ở BE thật chỉ webhook có Apikey hợp lệ mới đổi sang PAID)
 export async function mockSimulatePaid(
   paymentId: number,
   memberId: number,
@@ -489,7 +534,7 @@ export async function mockSimulatePaid(
   return { code: 200, message: 'Payment paid', data: updated };
 }
 
-// Giả lập link PayOS quá 15 phút (ở BE thật do job định kỳ xử lý, FE không tự đổi)
+// Giả lập phiên QR quá 15 phút (ở BE thật do job định kỳ xử lý, FE không tự đổi)
 export async function mockSimulateExpired(
   paymentId: number,
   memberId: number,
@@ -498,7 +543,7 @@ export async function mockSimulateExpired(
   assertPendingOnline(findOwnOnlinePayment(paymentId, memberId));
   const updated = updatePayment(paymentId, {
     status: PaymentStatus.FAILED,
-    mockUiState: MockPaymentUiState.EXPIRED,
+    failureReason: PAYMENT_EXPIRED_REASON,
   });
   return { code: 200, message: 'Payment expired', data: updated };
 }

@@ -67,21 +67,42 @@ it('BR07 cho phép đúng 12h theo giờ VN và chặn muộn hơn 1ms', () => {
   expect(canCancelBooking({ ...item, sessionDate: '2026-02-30' }, cutoff)).toBe(false);
 });
 
-it('kiểm tra ngày hiệu lực, trạng thái gói, hết lượt và gói không giới hạn', () => {
+it('kiểm tra ngày hiệu lực, trạng thái gói ACTIVE/SCHEDULED, hết lượt và gói không giới hạn', () => {
   expect(eligibleSubscription(subscription, session)).toBe(true);
   expect(eligibleSubscription({ ...subscription, remainingSessions: null }, session)).toBe(true);
   expect(eligibleSubscription({ ...subscription, remainingSessions: 0 }, session)).toBe(false);
   expect(
     eligibleSubscription({ ...subscription, status: SubscriptionStatus.SCHEDULED }, session),
+  ).toBe(true);
+  expect(
+    eligibleSubscription(
+      { ...subscription, status: SubscriptionStatus.SCHEDULED, remainingSessions: 0 },
+      session,
+    ),
+  ).toBe(false);
+  expect(
+    eligibleSubscription({ ...subscription, status: SubscriptionStatus.PENDING_PAYMENT }, session),
   ).toBe(false);
   expect(eligibleSubscription({ ...subscription, endDate: '2026-12-10' }, session)).toBe(false);
+  expect(eligibleSubscription({ ...subscription, startDate: '2026-12-12' }, session)).toBe(false);
 });
 
-it('BR26 chọn gói hết hạn sớm nhất trong các gói còn hiệu lực và còn buổi', () => {
+it('BR26 ưu tiên gói ACTIVE trước SCHEDULED, cùng trạng thái chọn gói hết hạn sớm nhất', () => {
   const late = { ...subscription, id: 1, endDate: '2027-03-01', remainingSessions: null };
   const soon = { ...subscription, id: 2, endDate: '2026-12-20', remainingSessions: 3 };
+  const soonSameEndHigherId = { ...subscription, id: 9, endDate: '2026-12-20', remainingSessions: 5 };
   const soonest = { ...subscription, id: 3, endDate: '2026-12-15', remainingSessions: 0 };
-  expect(pickSubscription([late, soon, soonest], session)?.id).toBe(2);
+  const scheduledEarlier = {
+    ...subscription,
+    id: 4,
+    status: SubscriptionStatus.SCHEDULED,
+    endDate: '2026-12-12',
+    remainingSessions: 5,
+  };
+  expect(
+    pickSubscription([scheduledEarlier, late, soonSameEndHigherId, soon, soonest], session)?.id,
+  ).toBe(2);
+  expect(pickSubscription([scheduledEarlier, soonest], session)?.id).toBe(4);
   expect(pickSubscription([soonest], session)).toBeUndefined();
 });
 
@@ -102,11 +123,22 @@ it('PT01 không dùng gói PT 1-1 để đặt lớp nhóm, kể cả khi gói P
 });
 
 it('nói rõ vì sao không có gói dùng được', () => {
-  const renewal = { ...subscription, status: SubscriptionStatus.SCHEDULED };
+  const futureRenewal = {
+    ...subscription,
+    status: SubscriptionStatus.SCHEDULED,
+    startDate: '2026-12-15',
+    endDate: '2027-01-15',
+  };
   expect(missingSubscriptionReason([{ ...subscription, remainingSessions: 0 }], session)).toMatch(
     /hết số buổi/,
   );
-  expect(missingSubscriptionReason([renewal], session)).toMatch(/bắt đầu từ 11\/12\/2026/);
+  expect(
+    missingSubscriptionReason(
+      [{ ...subscription, status: SubscriptionStatus.SCHEDULED, remainingSessions: 0 }],
+      session,
+    ),
+  ).toMatch(/hết số buổi/);
+  expect(missingSubscriptionReason([futureRenewal], session)).toMatch(/bắt đầu từ 15\/12\/2026/);
   expect(
     missingSubscriptionReason(
       [{ ...subscription, status: SubscriptionStatus.PENDING_PAYMENT }],

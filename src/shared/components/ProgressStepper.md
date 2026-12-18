@@ -83,7 +83,7 @@ function buildMembershipSteps(status?: SubscriptionStatus): ProgressStepItem[] {
 }
 ```
 
-### B. Payment (PayOS Checkout & Callback theo BR14)
+### B. Payment (VietQR SePay & xác nhận webhook theo BR14)
 
 ```tsx
 import { PaymentStatus } from '@/shared/constants/enums';
@@ -101,7 +101,7 @@ function buildPaymentSteps(paymentStatus?: PaymentStatus, failureReason?: string
     },
     {
       id: 'gateway',
-      label: 'Xác nhận PayOS',
+      label: 'Chuyển khoản & xác nhận',
       description: paymentStatus === PaymentStatus.PENDING ? 'Chờ webhook xác thực từ máy chủ' : undefined,
       status: isPaid ? 'completed' : isFailed ? 'error' : 'current',
       errorText: isFailed ? (failureReason ?? 'Thanh toán chưa hoàn tất') : undefined,

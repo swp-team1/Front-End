@@ -13,8 +13,8 @@ import {
   X,
 } from 'lucide-react';
 import { StatusBadge } from '@/shared/components/StatusBadge';
-import { ApiClientError } from '@/shared/types/api';
 import { formatDateTimeVN } from '@/shared/utils/format';
+import { localizeClassError } from '@/features/classes/classErrors';
 import { ACTIVE_FILTER_OPTIONS } from '@/features/classes/constants';
 import {
   useCreateRoom,
@@ -126,9 +126,10 @@ export function RoomsPanel({ canManage, activeOnlyCatalog = false }: RoomsPanelP
           : `Đã tạm ngưng sử dụng phòng tập "${item.name}".`,
       });
     } catch (err) {
-      const message =
-        err instanceof ApiClientError ? err.message : 'Không thể cập nhật trạng thái phòng tập.';
-      setBanner({ tone: 'error', text: message });
+      setBanner({
+        tone: 'error',
+        text: localizeClassError(err, 'Không thể cập nhật trạng thái phòng tập.'),
+      });
     } finally {
       setTogglingId(null);
     }
@@ -146,9 +147,7 @@ export function RoomsPanel({ canManage, activeOnlyCatalog = false }: RoomsPanelP
         text: `Đã xóa mềm phòng tập "${removedName}".`,
       });
     } catch (err) {
-      const message =
-        err instanceof ApiClientError ? err.message : 'Không thể xóa phòng tập. Vui lòng thử lại.';
-      setDeleteError(message);
+      setDeleteError(localizeClassError(err, 'Không thể xóa phòng tập. Vui lòng thử lại.'));
     }
   };
 
@@ -234,7 +233,7 @@ export function RoomsPanel({ canManage, activeOnlyCatalog = false }: RoomsPanelP
           <div>
             <p className="text-sm font-semibold text-content">Không thể tải danh sách phòng tập</p>
             <p className="mt-1 text-xs text-muted">
-              {error instanceof Error ? error.message : 'Đã xảy ra lỗi khi kết nối máy chủ.'}
+              {localizeClassError(error, 'Đã xảy ra lỗi khi kết nối máy chủ.')}
             </p>
           </div>
           <button type="button" onClick={() => void refetch()} className="btn btn-secondary btn-sm">

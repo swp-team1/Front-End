@@ -4,6 +4,7 @@ import { type SupportRequestStatus } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTimeVN } from '@/shared/utils/format';
+import { localizeValidationMessage, serverMessage } from '@/shared/utils/serverMessage';
 import { PageHeader } from '@/shared/components/PageHeader';
 import {
   getSupportCategoryMeta,
@@ -27,11 +28,13 @@ const MAX_DESCRIPTION_LENGTH = 10000;
 function formatApiError(error: unknown, fallback: string): string {
   if (error instanceof ApiClientError) {
     if (error.errors && error.errors.length > 0) {
-      return error.errors.map((item) => item.message).join(' • ');
+      return error.errors
+        .map((item) => localizeValidationMessage(item.message, item.field))
+        .join(' • ');
     }
-    return error.message || fallback;
+    return serverMessage(error, {}, fallback);
   }
-  return error instanceof Error ? error.message : fallback;
+  return serverMessage(error, {}, fallback);
 }
 
 export function MemberSupportApiView() {

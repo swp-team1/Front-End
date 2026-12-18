@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -69,10 +69,10 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
 
     expect(await screen.findByText(/Đã tạo buổi học #/i)).toBeInTheDocument();
 
-    // Hủy buổi học đang chọn (PUT status=CANCELLED) và kiểm tra không cho sửa/mở lại buổi đã hủy
+    // Hủy buổi học vừa tạo (#200 — giờ tương lai hợp lệ) và kiểm tra không cho sửa/mở lại buổi đã hủy
     await user.click(screen.getByRole('button', { name: 'Hủy buổi' }));
     await user.click(screen.getByRole('button', { name: 'Xác nhận hủy buổi' }));
-    expect(await screen.findByText(/Đã hủy buổi học #101/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Đã hủy buổi học #200/i)).toBeInTheDocument();
     expect(
       await screen.findByText(/Buổi học đã bị hủy, không thể chỉnh sửa hoặc mở lại/i),
     ).toBeInTheDocument();
@@ -194,5 +194,59 @@ describe('SchedulePage (role-based weekly schedule, sessions CRUD & rules)', () 
       await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Danh sách học viên' })).toBeNull();
+  });
+
+  it('chặn tạo buổi học trong quá khứ (ngày/giờ VN), chặn sinh buổi từ ngày quá khứ và khóa xóa buổi đã hoàn thành', async () => {
+    const user = userEvent.setup();
+    renderSchedulePage();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Morning Vinyasa Yoga' }),
+    ).toBeInTheDocument();
+
+    // Buổi #103 đã hoàn thành → khóa cả Chỉnh sửa lẫn Xóa
+    await user.click(screen.getByRole('button', { name: /Bơi lội nâng cao/i }));
+    expect(screen.getByRole('button', { name: /Chỉnh sửa buổi học/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Xóa$/ })).toBeDisabled();
+
+    // Form tạo buổi học chặn giờ bắt đầu <= hiện tại (12:00+07:00) và ngày quá khứ
+    await user.click(screen.getByRole('button', { name: /Tạo buổi học/i }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Ngày học/i), {
+      target: { value: '2026-12-10' },
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Tạo buổi học' }));
+    expect(
+      await within(dialog).findByText('Không thể chọn ngày học trong quá khứ.'),
+    ).toBeInTheDocument();
+
+    fireEvent.change(within(dialog).getByLabelText(/Ngày học/i), {
+      target: { value: '2026-12-11' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Giờ bắt đầu/i), {
+      target: { value: '11:00' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Giờ kết thúc/i), {
+      target: { value: '12:00' },
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Tạo buổi học' }));
+    expect(
+      await within(dialog).findByText('Giờ bắt đầu phải sau thời điểm hiện tại.'),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+
+    // Tab Quy tắc: mặc định Từ ngày >= hôm nay (2026-12-11, không phải Thứ 2 2026-12-07) và chặn ngày quá khứ
+    await user.click(screen.getByRole('tab', { name: /Quy tắc lặp lịch học/i }));
+    const generateButtons = await screen.findAllByRole('button', { name: /Sinh buổi học/i });
+    await user.click(generateButtons[0]);
+    const genDialog = await screen.findByRole('dialog');
+    const fromInput = within(genDialog).getByLabelText('Từ ngày');
+    expect((fromInput as HTMLInputElement).value >= '2026-12-11').toBe(true);
+
+    fireEvent.change(fromInput, { target: { value: '2026-12-08' } });
+    await user.click(within(genDialog).getByRole('button', { name: /Xác nhận sinh buổi học/i }));
+    expect(
+      await within(genDialog).findByText('Ngày bắt đầu sinh buổi không được nằm trong quá khứ.'),
+    ).toBeInTheDocument();
   });
 });

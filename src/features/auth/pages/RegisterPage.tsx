@@ -4,8 +4,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ROUTES } from '@/shared/constants/routes';
-import { ApiClientError } from '@/shared/types/api';
 import { authFormError } from '@/features/auth/formErrors';
+import { ApiClientError } from '@/shared/types/api';
+import { requestEmailOtp, savePendingOtp } from '@/features/auth/pendingOtp';
 import { authApi } from '@/features/auth/api/authApi';
 import { Button } from '@/shared/components/Button';
 import { Notice } from '@/shared/components/Notice';
@@ -47,31 +48,61 @@ export function RegisterPage() {
     setServerError(null);
     try {
       const response = await authApi.register(values);
-      // UC-01: không tự động đăng nhập sau khi đăng ký; thu hồi refresh token vừa cấp
-      // để tránh token mồ côi khi chuyển người dùng sang trang Đăng nhập (BR27).
-      if (response.refreshToken) {
-        await authApi.logout(response.refreshToken).catch(() => {
-          // Best-effort: lỗi thu hồi token không chặn luồng chuyển sang Đăng nhập.
-        });
-      }
-      navigate(ROUTES.LOGIN, {
+      const email = (response.user.email || values.email).trim().toLowerCase();
+      // Một yêu cầu trước khi tạo tài khoản có thể đã được BE bỏ qua.
+      savePendingOtp({ email, resendAt: 0 });
+      // Không đưa token đăng ký vào phiên. Thu hồi refresh token theo BR27.
+      const [delivery] = await Promise.all([
+        requestEmailOtp(email),
+        response.refreshToken
+          ? authApi.logout(response.refreshToken).catch(() => undefined)
+          : undefined,
+      ]);
+      navigate(ROUTES.VERIFY_OTP, {
         replace: true,
-        state: {
-          registeredEmail: response.user.email || values.email.trim(),
-          successMessage:
-            'Đăng ký tài khoản thành công. Vui lòng đăng nhập bằng tài khoản vừa tạo.',
-        },
+        state: { registration: delivery.pending, errorCode: delivery.errorCode },
       });
     } catch (error) {
-      if (error instanceof ApiClientError && error.code === 409) {
-        setError('email', { type: 'server', message: error.message });
+      const code = error instanceof ApiClientError ? error.code : 0;
+      if (code === 409 && error instanceof ApiClientError) {
+        const hasPhoneFieldError = error.errors?.some((item) => item.field === 'phone') ?? false;
+        const hasEmailFieldError = error.errors?.some((item) => item.field === 'email') ?? false;
+        const isPhoneConflict =
+          hasPhoneFieldError || /phone|số điện thoại/i.test(error.message);
+        const isEmailConflict =
+          !isPhoneConflict && (hasEmailFieldError || /email/i.test(error.message));
+
+        if (isPhoneConflict) {
+          const message = 'Số điện thoại đã được đăng ký. Vui lòng dùng số điện thoại khác.';
+          setError('phone', { type: 'server', message });
+          setServerError(message);
+          return;
+        }
+        if (isEmailConflict) {
+          const message = 'Email đã được đăng ký. Hãy đăng nhập hoặc xác thực email.';
+          setError('email', { type: 'server', message });
+          setServerError(message);
+          return;
+        }
+        setServerError('Email hoặc số điện thoại đã được đăng ký. Vui lòng kiểm tra lại.');
+        return;
       }
       setServerError(
         authFormError(
           error,
-          ['fullName', 'email', 'phone', 'password'],
+          ['email', 'password', 'phone', 'fullName'],
           setError,
-          'Đăng ký thất bại. Vui lòng thử lại.',
+          code === 400
+            ? 'Thông tin đăng ký không hợp lệ. Vui lòng kiểm tra lại.'
+            : code === 429
+              ? 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.'
+              : 'Chưa thể đăng ký. Kiểm tra kết nối rồi thử lại.',
+          {
+            email: 'Email không hợp lệ.',
+            password: 'Mật khẩu phải có từ 8 đến 72 ký tự.',
+            fullName: 'Họ và tên không hợp lệ.',
+            phone: 'Số điện thoại không hợp lệ.',
+          },
         ),
       );
     }

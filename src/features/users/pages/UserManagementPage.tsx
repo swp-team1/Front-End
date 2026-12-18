@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { AccountStatus, UserRole } from '@/shared/constants/enums';
 import { formatDateTimeVN } from '@/shared/utils/format';
+import { serverMessage } from '@/shared/utils/serverMessage';
 import { cn } from '@/shared/utils/cn';
+import { Modal } from '@/shared/components/Modal';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { Tabs } from '@/shared/components/Tabs';
 import { useAuthStore } from '@/features/auth/store/authStore';
@@ -60,6 +62,10 @@ export function UserManagementPage() {
   const [page, setPage] = useState(0); // Spring Pageable đếm từ 0
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
+  const [statusConfirm, setStatusConfirm] = useState<{
+    user: UserItem;
+    nextStatus: AccountStatus;
+  } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -114,24 +120,23 @@ export function UserManagementPage() {
 
   // Đổi trạng thái tài khoản → PATCH /api/v1/users/{id}/status (ACTIVE / INACTIVE / LOCKED)
   const handleChangeStatus = (user: UserItem, nextStatus: AccountStatus) => {
-    const question =
-      nextStatus === AccountStatus.LOCKED
-        ? `Khóa tài khoản ${user.fullName}? Người này sẽ không đăng nhập được nữa.`
-        : nextStatus === AccountStatus.INACTIVE
-          ? `Vô hiệu hóa tài khoản ${user.fullName}? Người này sẽ không đăng nhập được nữa.`
-          : user.accountStatus === AccountStatus.LOCKED
-            ? `Mở khóa tài khoản ${user.fullName}?`
-            : `Kích hoạt lại tài khoản ${user.fullName}?`;
-    if (!window.confirm(question)) return;
+    setActionError(null);
+    setStatusConfirm({ user, nextStatus });
+  };
 
+  const handleConfirmChangeStatus = () => {
+    if (!statusConfirm || updateStatus.isPending) return;
+    const { user, nextStatus } = statusConfirm;
     setActionError(null);
     updateStatus.mutate(
       { userId: user.id, accountStatus: nextStatus },
       {
+        onSuccess: () => {
+          setStatusConfirm(null);
+        },
         onError: (err) => {
-          setActionError(
-            err instanceof Error ? err.message : 'Không thể cập nhật trạng thái tài khoản.',
-          );
+          setStatusConfirm(null);
+          setActionError(serverMessage(err, {}, 'Không thể cập nhật trạng thái tài khoản.'));
         },
       },
     );
@@ -259,9 +264,16 @@ export function UserManagementPage() {
                   <tr>
                     <td colSpan={columnCount} className="px-5 py-10 text-center">
                       <p className="text-sm text-danger">
-                        {error instanceof Error
-                          ? error.message
-                          : 'Không thể tải danh sách người dùng.'}
+                        {serverMessage(
+                          error,
+                          {},
+                          error instanceof Error &&
+                            /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i.test(
+                              error.message,
+                            )
+                            ? error.message
+                            : 'Không thể tải danh sách người dùng.',
+                        )}
                       </p>
                       <button
                         type="button"
@@ -431,6 +443,60 @@ export function UserManagementPage() {
           memberOnly={isReceptionist}
           onClose={() => setModalOpen(false)}
         />
+      )}
+
+      {statusConfirm && (
+        <Modal
+          title={
+            statusConfirm.nextStatus === AccountStatus.LOCKED
+              ? 'Khóa tài khoản'
+              : statusConfirm.nextStatus === AccountStatus.INACTIVE
+                ? 'Vô hiệu hóa tài khoản'
+                : statusConfirm.user.accountStatus === AccountStatus.LOCKED
+                  ? 'Mở khóa tài khoản'
+                  : 'Kích hoạt tài khoản'
+          }
+          description={`${statusConfirm.user.fullName} · ${statusConfirm.user.email}`}
+          onClose={() => {
+            if (!updateStatus.isPending) setStatusConfirm(null);
+          }}
+          busy={updateStatus.isPending}
+          className="max-w-md"
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-content">
+              {statusConfirm.nextStatus === AccountStatus.LOCKED
+                ? `Khóa tài khoản ${statusConfirm.user.fullName}? Người này sẽ không đăng nhập được nữa.`
+                : statusConfirm.nextStatus === AccountStatus.INACTIVE
+                  ? `Vô hiệu hóa tài khoản ${statusConfirm.user.fullName}? Người này sẽ không đăng nhập được nữa.`
+                  : statusConfirm.user.accountStatus === AccountStatus.LOCKED
+                    ? `Mở khóa tài khoản ${statusConfirm.user.fullName}?`
+                    : `Kích hoạt lại tài khoản ${statusConfirm.user.fullName}?`}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={updateStatus.isPending}
+                onClick={() => setStatusConfirm(null)}
+                className="btn btn-secondary"
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                disabled={updateStatus.isPending}
+                onClick={handleConfirmChangeStatus}
+                className={
+                  statusConfirm.nextStatus === AccountStatus.ACTIVE
+                    ? 'btn btn-primary'
+                    : 'btn btn-danger-solid'
+                }
+              >
+                {updateStatus.isPending ? 'Đang cập nhật…' : 'Xác nhận'}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

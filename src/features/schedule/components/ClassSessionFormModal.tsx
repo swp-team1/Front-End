@@ -6,9 +6,12 @@ import { Modal } from '@/shared/components/Modal';
 import { ClassSessionStatus } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { formatLocalTime, toDateKeyVN } from '@/shared/utils/format';
+import { localizeValidationMessage, serverMessage } from '@/shared/utils/serverMessage';
 import {
   ensureTimeWithSeconds,
+  getDefaultFutureSessionSlotVN,
   getSessionEditability,
+  isSessionInPast,
   SESSION_STATUS_OPTIONS,
 } from '@/features/schedule/constants';
 import {
@@ -85,6 +88,33 @@ interface ClassSessionFormModalProps {
   onSaved?: (saved: ClassSession, mode: 'create' | 'update') => void;
 }
 
+const SCHEDULE_SESSION_ERRORS: Record<string, string> = {
+  'Class sessions cannot be created in the past': 'Không thể tạo buổi học trong quá khứ.',
+  'Past or started class sessions cannot be updated':
+    'Buổi học đã bắt đầu hoặc đã qua, không thể chỉnh sửa.',
+  'Class sessions cannot be moved to the past': 'Không thể dời buổi học về thời điểm trong quá khứ.',
+  'Cancelled class sessions cannot be reopened': 'Buổi học đã hủy không thể mở lại.',
+  'A session for this class at the same date and start time already exists':
+    'Lớp này đã có buổi học trùng ngày và giờ bắt đầu.',
+  'A class session with recorded attendance cannot be rescheduled':
+    'Buổi học đã có dữ liệu điểm danh nên không thể đổi lịch.',
+  'The new session date is outside a confirmed member\'s subscription period':
+    'Ngày học mới nằm ngoài thời hạn gói tập của học viên đã đặt chỗ.',
+  'A member booked in this session has another overlapping class booking':
+    'Một học viên đã đặt buổi này bị trùng giờ với lớp học khác.',
+  'Room has an overlapping class session': 'Phòng tập đã có buổi học khác trùng khung giờ này.',
+  'Primary coach has an overlapping class session':
+    'HLV chính đã có lịch dạy lớp khác trong khung giờ này.',
+  'Primary coach has an overlapping PT session': 'HLV chính đã có lịch PT 1-1 trùng khung giờ này.',
+  'Substitute coach has an overlapping class session':
+    'HLV dạy thay đã có lịch dạy lớp khác trong khung giờ này.',
+  'Substitute coach has an overlapping PT session':
+    'HLV dạy thay đã có lịch PT 1-1 trùng khung giờ này.',
+  'Substitute coach must differ from primary coach': 'HLV dạy thay phải khác HLV chính.',
+  'Active sport class not found': 'Lớp học không tồn tại hoặc đang tạm ngưng.',
+  'Active room not found': 'Phòng tập không tồn tại hoặc đang tạm ngưng.',
+};
+
 export function ClassSessionFormModal({
   open,
   editingSession,
@@ -114,9 +144,7 @@ export function ClassSessionFormModal({
       coachId: '',
       substituteCoachId: '',
       roomId: '',
-      sessionDate: toDateKeyVN(),
-      startTime: '07:00',
-      endTime: '08:00',
+      ...getDefaultFutureSessionSlotVN(),
       capacity: '20',
       status: ClassSessionStatus.SCHEDULED,
     },
@@ -145,9 +173,7 @@ export function ClassSessionFormModal({
         coachId: '',
         substituteCoachId: '',
         roomId: '',
-        sessionDate: toDateKeyVN(),
-        startTime: '07:00',
-        endTime: '08:00',
+        ...getDefaultFutureSessionSlotVN(),
         capacity: '20',
         status: ClassSessionStatus.SCHEDULED,
       });
@@ -182,6 +208,20 @@ export function ClassSessionFormModal({
 
     if (editingGuard && !editingGuard.canEdit) {
       setServerError(editingGuard.reason ?? 'Không thể chỉnh sửa buổi học này.');
+      return;
+    }
+
+    const todayKey = toDateKeyVN();
+    if (values.sessionDate < todayKey) {
+      setError('sessionDate', {
+        message: 'Không thể chọn ngày học trong quá khứ.',
+      });
+      return;
+    }
+    if (isSessionInPast(values.sessionDate, values.startTime)) {
+      setError('startTime', {
+        message: 'Giờ bắt đầu phải sau thời điểm hiện tại.',
+      });
       return;
     }
 
@@ -228,15 +268,23 @@ export function ClassSessionFormModal({
           let mappedAny = false;
           for (const fieldError of err.errors) {
             if (MAPPABLE_FIELDS.includes(fieldError.field as SessionFieldName)) {
-              setError(fieldError.field as SessionFieldName, { message: fieldError.message });
+              setError(fieldError.field as SessionFieldName, {
+                message: localizeValidationMessage(fieldError.message, fieldError.field),
+              });
               mappedAny = true;
             }
           }
           if (!mappedAny) {
-            setServerError(err.errors.map((e) => e.message).join(' • '));
+            setServerError(
+              err.errors
+                .map((e) => localizeValidationMessage(e.message, e.field))
+                .join(' • '),
+            );
           }
         } else {
-          setServerError(err.message);
+          setServerError(
+            serverMessage(err, SCHEDULE_SESSION_ERRORS, 'Không thể lưu buổi học. Vui lòng thử lại.'),
+          );
         }
       } else {
         setServerError('Không thể lưu buổi học. Vui lòng thử lại.');
@@ -260,7 +308,7 @@ export function ClassSessionFormModal({
       busy={isSubmitting}
       className="max-w-xl"
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
@@ -357,6 +405,7 @@ export function ClassSessionFormModal({
             <input
               id="session-date"
               type="date"
+              min={isLockedEdit ? undefined : toDateKeyVN()}
               {...register('sessionDate')}
               className={inputClass}
             />

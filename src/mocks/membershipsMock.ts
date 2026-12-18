@@ -338,8 +338,7 @@ function resolvePackageConfig(
   sessionLimit: number | null;
   sessionDurationMinutes: number | null;
 } {
-  const packageType =
-    payload.packageType ?? existing?.packageType ?? PackageType.GROUP_CLASS;
+  const packageType = payload.packageType ?? existing?.packageType ?? PackageType.GROUP_CLASS;
   const sessionLimit =
     payload.sessionLimit !== undefined
       ? payload.sessionLimit
@@ -526,6 +525,29 @@ export async function mockListSubscriptionsForMember(
     .sort((a, b) => b.id - a.id)
     .map(toSubscriptionDto);
   return { code: 200, message: 'Success', data };
+}
+
+/**
+ * Hủy gói chờ thanh toán trong mock (khớp BE b32d263): chỉ PENDING_PAYMENT, gói người khác → 404.
+ * `beforeCancel` cho phép module Payment kiểm tra/đóng giao dịch của gói trước khi đổi trạng thái.
+ */
+export function cancelMockSubscription(
+  memberId: number,
+  subscriptionId: number,
+  beforeCancel: () => void,
+): MemberSubscription {
+  const subscription = mockSubscriptions.find(
+    (item) => item.memberId === memberId && item.id === subscriptionId,
+  );
+  if (!subscription) {
+    throw new ApiClientError(404, `Subscription not found with identifier: ${subscriptionId}`);
+  }
+  if (subscription.status !== SubscriptionStatus.PENDING_PAYMENT) {
+    throw new ApiClientError(409, 'Only pending-payment subscriptions can be cancelled');
+  }
+  beforeCancel();
+  subscription.status = SubscriptionStatus.CANCELLED;
+  return toSubscriptionDto(subscription);
 }
 
 /** Đồng bộ fixture Membership khi Payment ghi nhận thu tại quầy trong chế độ mô phỏng. */

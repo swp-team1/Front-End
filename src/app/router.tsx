@@ -4,6 +4,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { configureForbiddenNavigation } from '@/shared/api/httpClient';
 import { GuestOnlyRoute, ProtectedRoute, RoleGuard } from '@/features/auth/components/RouteGuards';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { VerifyOtpPage } from '@/features/auth/pages/VerifyOtpPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
@@ -41,6 +42,7 @@ export const appRoutes: RouteObject[] = [
     path: ROUTES.HOME,
     element: <HomePage />,
   },
+  { path: ROUTES.VERIFY_OTP, element: <VerifyOtpPage /> },
   {
     element: <GuestOnlyRoute />,
     children: [
@@ -188,7 +190,7 @@ export const appRoutes: RouteObject[] = [
           },
         ],
       },
-      // Trang checkout / kết quả PayOS: không dùng sidebar, chỉ Member (người tự trả tiền online)
+      // Trang checkout VietQR (SePay) / kết quả: không dùng sidebar, chỉ Member (người tự trả tiền online)
       {
         path: ROUTES.PAYMENT_SUBSCRIPTION_CHECKOUT,
         element: (

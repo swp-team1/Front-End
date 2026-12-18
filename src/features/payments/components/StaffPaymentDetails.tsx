@@ -6,7 +6,8 @@ import { PaymentErrorState } from '@/features/payments/components/PaymentNotices
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
 import { usePaymentInvoice, useRealPaymentDetail } from '@/features/payments/hooks/usePayments';
 import { getReconciliationGuidance } from '@/features/payments/paymentStatus';
-import { getRealPaymentMethodLabel } from '@/features/payments/payosCheckout';
+import { localizeFailureReason } from '@/features/payments/paymentErrors';
+import { getRealPaymentMethodLabel } from '@/features/payments/sepayCheckout';
 
 export function StaffPaymentDetails({
   viewerId,
@@ -50,7 +51,7 @@ export function StaffPaymentDetails({
   ];
   if (payment.expiresAt) metadata.push(['Hạn thanh toán', formatDateTimeVN(payment.expiresAt)]);
   if (payment.cancelledAt) metadata.push(['Hủy lúc', formatDateTimeVN(payment.cancelledAt)]);
-  if (payment.failureReason) metadata.push(['Lý do', payment.failureReason]);
+  if (payment.failureReason) metadata.push(['Lý do', localizeFailureReason(payment.failureReason)]);
   if (payment.method === PaymentMethod.ONLINE && typeof payment.canRetryOnline === 'boolean') {
     metadata.push(['Thử lại trực tuyến', payment.canRetryOnline ? 'Được phép' : 'Đang khóa']);
   }

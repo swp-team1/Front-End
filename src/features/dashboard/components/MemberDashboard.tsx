@@ -52,7 +52,7 @@ function PendingPaymentBar({
         <b>{subscription.membershipPackageName} đang chờ thanh toán</b>
         <p className="text-sm">
           {isReconciling
-            ? 'Đang đối soát với PayOS. Đừng thanh toán lại.'
+            ? 'Đang đối soát khoản chuyển khoản. Đừng thanh toán lại.'
             : `${formatCurrencyVND(subscription.price)}, dùng từ ${formatLocalDate(subscription.startDate)} đến ${formatLocalDate(subscription.endDate)}`}
         </p>
       </div>

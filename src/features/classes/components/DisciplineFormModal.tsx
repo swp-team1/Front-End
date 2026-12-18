@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { Loader2 } from 'lucide-react';
 import { Modal } from '@/shared/components/Modal';
 import { ApiClientError } from '@/shared/types/api';
+import { localizeValidationMessage } from '@/shared/utils/serverMessage';
+import { localizeClassError } from '@/features/classes/classErrors';
 import type { Discipline, DisciplinePayload } from '@/features/classes/types';
 
 const disciplineFormSchema = z.object({
@@ -91,12 +93,13 @@ export function DisciplineFormModal({
             if (VALID_FORM_FIELDS.has(detail.field as keyof DisciplineFormValues)) {
               setError(detail.field as keyof DisciplineFormValues, {
                 type: 'server',
-                message: detail.message,
+                message: localizeValidationMessage(detail.message, detail.field),
               });
               mappedField = true;
             }
           }
         }
+        const localized = localizeClassError(error, 'Không thể lưu bộ môn. Vui lòng thử lại.');
         const normalizedMsg = error.message.toLowerCase();
         if (
           !mappedField &&
@@ -113,7 +116,7 @@ export function DisciplineFormModal({
           mappedField = true;
         }
         if (!mappedField) {
-          setServerError(error.message || 'Không thể lưu bộ môn. Vui lòng thử lại.');
+          setServerError(localized);
         }
       } else {
         setServerError('Đã có lỗi xảy ra. Vui lòng thử lại.');

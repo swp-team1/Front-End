@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { AlertTriangle, Info, Loader2 } from 'lucide-react';
 import { Modal } from '@/shared/components/Modal';
 import { ApiClientError } from '@/shared/types/api';
+import { localizeValidationMessage } from '@/shared/utils/serverMessage';
+import { localizeClassError } from '@/features/classes/classErrors';
 import { useFutureScheduledSessions } from '@/features/classes/hooks/useClasses';
 import type { Discipline, SportClass, SportClassPayload } from '@/features/classes/types';
 
@@ -149,12 +151,16 @@ export function SportClassFormModal({
             if (VALID_FORM_FIELDS.has(detail.field as keyof SportClassFormValues)) {
               setError(detail.field as keyof SportClassFormValues, {
                 type: 'server',
-                message: detail.message,
+                message: localizeValidationMessage(detail.message, detail.field),
               });
               mappedField = true;
             }
           }
         }
+        const localized = localizeClassError(
+          error,
+          'Không thể lưu thông tin lớp học. Vui lòng thử lại.',
+        );
         const normalizedMsg = error.message.toLowerCase();
         if (!mappedField && error.code === 400 && normalizedMsg.includes('discipline')) {
           setError('disciplineId', {
@@ -173,12 +179,12 @@ export function SportClassFormModal({
         ) {
           setError('maxCapacity', {
             type: 'server',
-            message: error.message,
+            message: localized,
           });
           mappedField = true;
         }
         if (!mappedField) {
-          setServerError(error.message || 'Không thể lưu thông tin lớp học. Vui lòng thử lại.');
+          setServerError(localized);
         }
       } else {
         setServerError('Đã có lỗi xảy ra. Vui lòng thử lại.');

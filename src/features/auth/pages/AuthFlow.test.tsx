@@ -4,10 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AccountStatus, USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
+import { ApiClientError } from '@/shared/types/api';
 import { DEMO_USERS, resetAuthMock } from '@/mocks/authMock';
 import { authApi } from '@/features/auth/api/authApi';
 import { GuestOnlyRoute, ProtectedRoute } from '@/features/auth/components/RouteGuards';
+import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
+import { VerifyOtpPage } from './VerifyOtpPage';
+import { MOCK_EMAIL_OTP, resetOtpMock } from '@/mocks/otpMock';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { useAuthStore } from '@/features/auth/store/authStore';
 
@@ -30,9 +35,12 @@ function renderAuthApp(initialEntry: string | { pathname: string; state?: unknow
     <MemoryRouter initialEntries={[initialEntry]}>
       <LocationProbe />
       <Routes>
+        <Route path={ROUTES.VERIFY_OTP} element={<VerifyOtpPage />} />
         <Route element={<GuestOnlyRoute />}>
           <Route path={ROUTES.LOGIN} element={<LoginPage />} />
           <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+          <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
+          <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
         </Route>
         <Route element={<ProtectedRoute />}>
           <Route path={ROUTES.DASHBOARD} element={<DashboardStub />} />
@@ -45,6 +53,7 @@ function renderAuthApp(initialEntry: string | { pathname: string; state?: unknow
 describe('Auth UC-01 Register → Login flow', () => {
   beforeEach(() => {
     resetAuthMock();
+    resetOtpMock();
     useAuthStore.getState().clearSession();
     sessionStorage.clear();
     window.localStorage?.clear?.();
@@ -67,11 +76,18 @@ describe('Auth UC-01 Register → Login flow', () => {
     await user.type(screen.getByLabelText('Mật khẩu'), 'SecretPass123!');
     await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
 
+    const first = await screen.findByLabelText('Chữ số 1 trên 6');
+    expect(screen.getByTestId('current-path')).toHaveTextContent(ROUTES.VERIFY_OTP);
+    expect(screen.getByText('Đăng ký tài khoản thành công.')).toBeInTheDocument();
+    expect(useAuthStore.getState().tokens).toBeNull();
+    expect(first).toHaveFocus();
+    await user.paste(MOCK_EMAIL_OTP);
+    await user.click(screen.getByRole('button', { name: 'Xác thực' }));
     // Chuyển về /login kèm thông báo thành công và email chuẩn hóa điền sẵn
     await waitFor(() => {
       expect(screen.getByTestId('current-path')).toHaveTextContent(ROUTES.LOGIN);
     });
-    expect(screen.getByRole('status')).toHaveTextContent('Đăng ký tài khoản thành công');
+    expect(screen.getByRole('status')).toHaveTextContent('Xác thực email thành công');
     expect(screen.getByLabelText('Email')).toHaveValue('new.member@sportcenter.vn');
     expect(screen.getByLabelText('Mật khẩu')).toHaveValue('');
 
@@ -120,9 +136,18 @@ describe('Auth UC-01 Register → Login flow', () => {
     expect(useAuthStore.getState().user).toBeNull();
   });
 
-  it('vẫn chuyển về /login ngay cả khi bước thu hồi refresh token sau đăng ký gặp lỗi mạng', async () => {
+  it('vẫn xác thực được khi thu hồi token và gửi mã lần đầu lỗi mạng, không đăng ký lại', async () => {
     const user = userEvent.setup();
-    vi.spyOn(authApi, 'register').mockResolvedValue({
+    vi.spyOn(authApi, 'sendOtp')
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValue(undefined);
+    vi.spyOn(authApi, 'verifyOtp').mockImplementation(async ({ email, purpose }) => ({
+      email,
+      purpose,
+      verified: true,
+      verifiedAt: new Date().toISOString(),
+    }));
+    const registerSpy = vi.spyOn(authApi, 'register').mockResolvedValue({
       accessToken: 'real-access-token',
       refreshToken: 'real-refresh-token',
       tokenType: 'Bearer',
@@ -147,11 +172,18 @@ describe('Auth UC-01 Register → Login flow', () => {
     await user.type(screen.getByLabelText('Mật khẩu'), 'ApiPass123!');
     await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
 
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa thể gửi mã');
+    await user.click(screen.getByRole('button', { name: 'Gửi lại mã' }));
+    expect(authApi.sendOtp).toHaveBeenCalledTimes(2);
+    expect(registerSpy).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByLabelText('Chữ số 1 trên 6'));
+    await user.paste(MOCK_EMAIL_OTP);
+    await user.click(screen.getByRole('button', { name: 'Xác thực' }));
     await waitFor(() => {
       expect(screen.getByTestId('current-path')).toHaveTextContent(ROUTES.LOGIN);
     });
     expect(logoutSpy).toHaveBeenCalledExactlyOnceWith('real-refresh-token');
-    expect(screen.getByRole('status')).toHaveTextContent('Đăng ký tài khoản thành công');
+    expect(screen.getByRole('status')).toHaveTextContent('Xác thực email thành công');
     expect(screen.getByLabelText('Email')).toHaveValue('api.member@sportcenter.vn');
     expect(useAuthStore.getState().user).toBeNull();
   });
@@ -199,5 +231,131 @@ describe('Auth UC-01 Register → Login flow', () => {
         name: `Dashboard: ${DEMO_USERS[UserRole.MEMBER].email}`,
       }),
     ).toBeInTheDocument();
+  });
+
+  it('Việt hóa lỗi 409 trùng số điện thoại ở đăng ký và gắn đúng trường số điện thoại', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, 'register').mockRejectedValueOnce(
+      new ApiClientError(409, 'Phone number is already registered'),
+    );
+    renderAuthApp(ROUTES.REGISTER);
+
+    await user.type(screen.getByLabelText('Họ và tên'), 'Nguyễn Trùng SĐT');
+    await user.type(screen.getByLabelText('Email'), 'phone.dup@sportcenter.vn');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901000004');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'SecretPass123!');
+    await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Số điện thoại đã được đăng ký');
+    expect(alert).not.toHaveTextContent(/Phone|Email/i);
+    expect(screen.getByLabelText('Số điện thoại')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Email')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('Việt hóa lỗi 409 chung (Data integrity conflict) ở đăng ký không đổ nhầm cho email', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, 'register').mockRejectedValueOnce(
+      new ApiClientError(409, 'Data integrity conflict'),
+    );
+    renderAuthApp(ROUTES.REGISTER);
+
+    await user.type(screen.getByLabelText('Họ và tên'), 'Nguyễn Xung Đột');
+    await user.type(screen.getByLabelText('Email'), 'conflict@sportcenter.vn');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901999888');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'SecretPass123!');
+    await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Email hoặc số điện thoại đã được đăng ký');
+    expect(alert).not.toHaveTextContent(/Data integrity conflict/i);
+  });
+
+  it('Việt hóa lỗi validation 400 từ BE khi đăng ký, không lộ chuỗi tiếng Anh', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, 'register').mockRejectedValueOnce(
+      new ApiClientError(400, 'Validation failed', [
+        { field: 'email', message: 'Email must not exceed 255 characters' },
+        { field: 'phone', message: 'Phone must not exceed 30 characters' },
+        { field: 'password', message: 'Password must be between 8 and 72 characters' },
+        { field: 'fullName', message: 'Full name is required' },
+      ]),
+    );
+    renderAuthApp(ROUTES.REGISTER);
+
+    await user.type(screen.getByLabelText('Họ và tên'), 'Nguyễn Hợp Lệ');
+    await user.type(screen.getByLabelText('Email'), 'valid@sportcenter.vn');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'SecretPass123!');
+    await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Thông tin đăng ký không hợp lệ.');
+    expect(screen.getByText('Email không được vượt quá 255 ký tự.')).toBeInTheDocument();
+    expect(screen.getByText('Số điện thoại không được vượt quá 30 ký tự.')).toBeInTheDocument();
+    expect(screen.getByText('Mật khẩu phải có từ 8 đến 72 ký tự.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập họ và tên.')).toBeInTheDocument();
+  });
+
+  it('Việt hóa lỗi tài khoản bị khóa ở đăng nhập, timeout ở quên mật khẩu và token sai ở đặt lại mật khẩu', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, 'login').mockRejectedValueOnce(
+      new ApiClientError(403, 'Account is locked'),
+    );
+    const { unmount } = renderAuthApp(ROUTES.LOGIN);
+    await user.type(screen.getByLabelText('Email'), 'locked@sportcenter.vn');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'SecretPass123!');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tài khoản đã bị khóa');
+    unmount();
+
+    vi.spyOn(authApi, 'forgotPassword').mockRejectedValueOnce(
+      new ApiClientError(500, 'timeout of 30000ms exceeded'),
+    );
+    const forgotRender = renderAuthApp(ROUTES.FORGOT_PASSWORD);
+    await user.type(screen.getByLabelText('Email'), 'member@sportcenter.vn');
+    await user.click(screen.getByRole('button', { name: 'Gửi yêu cầu' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Máy chủ phản hồi quá lâu');
+    forgotRender.unmount();
+
+    vi.spyOn(authApi, 'resetPassword').mockRejectedValueOnce(
+      new ApiClientError(400, 'Invalid or expired password reset token'),
+    );
+    renderAuthApp(ROUTES.RESET_PASSWORD);
+    await user.type(screen.getByLabelText('Mã xác thực (Token)'), 'bad-token');
+    await user.type(screen.getByLabelText('Mật khẩu mới'), 'NewPass123!');
+    await user.type(screen.getByLabelText('Xác nhận mật khẩu mới'), 'NewPass123!');
+    await user.click(screen.getByRole('button', { name: 'Cập nhật mật khẩu' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Mã đặt lại mật khẩu không đúng hoặc đã hết hạn',
+    );
+    expect(screen.getByLabelText('Mã xác thực (Token)')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('Việt hóa lỗi 403 chưa xác thực email khi đăng nhập và dẫn sang /verify-otp điền sẵn email', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, 'login').mockRejectedValueOnce(
+      new ApiClientError(
+        403,
+        'Email is not verified. Please verify your email with OTP before logging in',
+      ),
+    );
+    renderAuthApp(ROUTES.LOGIN);
+
+    await user.type(screen.getByLabelText('Email'), 'Unverified.User@SportCenter.VN');
+    await user.type(screen.getByLabelText('Mật khẩu'), 'SecretPass123!');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Email chưa được xác thực. Vui lòng xác thực mã OTP trong email trước khi đăng nhập.',
+    );
+    expect(alert).not.toHaveTextContent(/Email is not verified/i);
+
+    await user.click(screen.getByRole('link', { name: 'Chuyển sang trang xác thực OTP' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('current-path')).toHaveTextContent(ROUTES.VERIFY_OTP);
+    });
+    expect(screen.getByLabelText('Email')).toHaveValue('unverified.user@sportcenter.vn');
+    expect(screen.queryByText('Đăng ký tài khoản thành công.')).toBeNull();
   });
 });

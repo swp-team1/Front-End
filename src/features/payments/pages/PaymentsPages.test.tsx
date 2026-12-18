@@ -144,14 +144,14 @@ describe('Màn giao dịch (Manager, Lễ tân)', () => {
     expect(detailHeading).toHaveFocus();
   });
 
-  it('ô lọc phương thức chỉ có tiền mặt và PayOS', () => {
+  it('ô lọc phương thức chỉ có tiền mặt và VietQR (SePay)', () => {
     renderAt(ROUTES.PAYMENTS, UserRole.MANAGER);
     const options = within(screen.getByLabelText('Phương thức')).getAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual(['Tất cả', 'Tiền mặt', 'PayOS']);
+    expect(options.map((o) => o.textContent)).toEqual(['Tất cả', 'Tiền mặt', 'VietQR (SePay)']);
   });
 });
 
-describe('Luồng PayOS của Member', () => {
+describe('Luồng VietQR của Member', () => {
   beforeEach(() => {
     resetPaymentsMock();
   });
@@ -162,7 +162,7 @@ describe('Luồng PayOS của Member', () => {
     expect(screen.getAllByRole('row')).toHaveLength(3); // 1 dòng tiêu đề + 2 thanh toán
   });
 
-  it('PayOS báo đã nhận tiền → chuyển sang trang kết quả thành công', async () => {
+  it('SePay báo đã nhận tiền → chuyển sang trang kết quả thành công', async () => {
     const user = userEvent.setup();
     renderAt('/payments/checkout/9001', UserRole.MEMBER);
 
@@ -171,10 +171,19 @@ describe('Luồng PayOS của Member', () => {
 
     await user.tab();
     expect(screen.getByRole('link', { name: 'Về trang thanh toán' })).toHaveFocus();
+    for (const name of [
+      'Sao chép tên ngân hàng',
+      'Sao chép số tài khoản',
+      'Sao chép số tiền',
+      'Sao chép nội dung chuyển khoản',
+    ]) {
+      await user.tab();
+      expect(screen.getByRole('button', { name })).toHaveFocus();
+    }
     await user.tab();
     expect(screen.getByRole('button', { name: 'Hủy thanh toán' })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole('button', { name: /PayOS báo đã nhận tiền/ })).toHaveFocus();
+    expect(screen.getByRole('button', { name: /SePay báo đã nhận tiền/ })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(await screen.findByText('Thanh toán thành công')).toBeInTheDocument();
     expect(screen.getByLabelText('Đường dẫn hiện tại')).toHaveTextContent(ROUTES.PAYMENT_RETURN);
@@ -185,16 +194,21 @@ describe('Luồng PayOS của Member', () => {
     expect(screen.getByRole('button', { name: /Tải hóa đơn PDF/ })).toBeDisabled();
   });
 
-  it('hủy thanh toán → trang hủy hiện trạng thái mô phỏng', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('hủy thanh toán qua Modal (không dùng window.confirm) → trang hủy hiện trạng thái mô phỏng', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
     const user = userEvent.setup();
     renderAt('/payments/checkout/9001', UserRole.MEMBER);
 
     await user.click(await screen.findByRole('button', { name: 'Hủy thanh toán' }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    const dialog = screen.getByRole('dialog', { name: 'Hủy phiên thanh toán mô phỏng' });
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy' }));
+
     await waitFor(() =>
       expect(screen.getByLabelText('Đường dẫn hiện tại')).toHaveTextContent(ROUTES.PAYMENT_CANCEL),
     );
-    expect(await screen.findByText('Thanh toán chưa hoàn tất — Đã hủy (mock)')).toBeInTheDocument();
+    expect(await screen.findByText('Thanh toán chưa hoàn tất — Đã hủy')).toBeInTheDocument();
   });
 
   it('không xem được thanh toán của người khác', async () => {
@@ -209,22 +223,22 @@ describe('Luồng PayOS của Member', () => {
     const checkout = await paymentsApi.getCheckout(9001, MEMBER_ID);
     vi.setSystemTime(Date.parse(checkout.expiresAt));
     renderAt('/payments/checkout/9001', UserRole.MEMBER);
-    expect(
-      await screen.findByText('Thanh toán chưa hoàn tất — Hết hạn (mock)'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Thanh toán chưa hoàn tất — Hết hạn')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Giả lập|Hủy thanh toán/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Tiếp tục thanh toán' })).toBeNull();
   });
 
   it('bỏ qua status và code trên URL khi giao dịch đang chờ', async () => {
     renderAt('/payments/return?paymentId=9001&status=PAID&code=00', UserRole.MEMBER);
-    expect(await screen.findByText('Đang chờ PayOS xác nhận')).toBeInTheDocument();
+    expect(await screen.findByText('Đang chờ hệ thống xác nhận')).toBeInTheDocument();
     expect(screen.queryByText('Thanh toán thành công')).toBeNull();
   });
 
-  it('từ chối thanh toán tiền mặt trong luồng trả về PayOS', async () => {
+  it('từ chối thanh toán tiền mặt trong luồng kết quả VietQR', async () => {
     renderAt('/payments/return?paymentId=9007', UserRole.MEMBER);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Giao dịch này không dùng PayOS');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Giao dịch này không thanh toán qua VietQR',
+    );
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Không thể kiểm tra thanh toán',
     );
@@ -240,7 +254,7 @@ describe('Luồng PayOS của Member', () => {
     expect(checkout).not.toHaveBeenCalled();
   });
 
-  it('rời trang PayOS khi chưa trả tiền: vẫn hiện trạng thái chờ do hệ thống xác nhận', async () => {
+  it('rời trang thanh toán khi chưa trả tiền: vẫn hiện trạng thái chờ do hệ thống xác nhận', async () => {
     renderAt('/payments/cancel?paymentId=9001', UserRole.MEMBER);
     expect(await screen.findByText('Bạn đã rời trang thanh toán')).toBeInTheDocument();
     expect(screen.getAllByText('Chờ thanh toán').length).toBeGreaterThan(0);

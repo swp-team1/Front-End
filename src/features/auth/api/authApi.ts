@@ -13,8 +13,13 @@ import type {
   AuthResponse,
   LoginRequest,
   RegisterRequest,
+  SendOtpRequest,
+  VerifyOtpRequest,
+  VerifyOtpResponse,
   ResetPasswordRequest,
 } from '@/features/auth/types';
+
+export const EMAIL_DELIVERY_TIMEOUT_MS = 30_000;
 
 export const authApi = {
   /**
@@ -52,6 +57,29 @@ export const authApi = {
     return unwrapApiResponse(data);
   },
 
+  async sendOtp(payload: SendOtpRequest): Promise<void> {
+    if (import.meta.env.VITE_USE_MOCK !== 'false') {
+      const { mockSendOtp } = await import('@/mocks/otpMock');
+      mockSendOtp(payload);
+      return;
+    }
+    await httpClient.post<ApiResponse<null>>('/api/v1/auth/otp/send', payload, {
+      timeout: EMAIL_DELIVERY_TIMEOUT_MS,
+    });
+  },
+
+  async verifyOtp(payload: VerifyOtpRequest): Promise<VerifyOtpResponse> {
+    if (import.meta.env.VITE_USE_MOCK !== 'false') {
+      const { mockVerifyOtp } = await import('@/mocks/otpMock');
+      return unwrapApiResponse(mockVerifyOtp(payload));
+    }
+    const { data } = await httpClient.post<ApiResponse<VerifyOtpResponse>>(
+      '/api/v1/auth/otp/verify',
+      payload,
+    );
+    return unwrapApiResponse(data);
+  },
+
   /** POST /api/v1/auth/refresh → AuthResponse mới (BE xoay vòng: refresh token cũ bị thu hồi) */
   async refresh(refreshToken: string): Promise<AuthResponse> {
     if (USE_MOCK_API) {
@@ -78,7 +106,11 @@ export const authApi = {
       await mockForgotPassword();
       return;
     }
-    await httpClient.post<ApiResponse<null>>('/api/v1/auth/forgot-password', { email });
+    await httpClient.post<ApiResponse<null>>(
+      '/api/v1/auth/forgot-password',
+      { email },
+      { timeout: EMAIL_DELIVERY_TIMEOUT_MS },
+    );
   },
 
   /** POST /api/v1/auth/reset-password → data: null */

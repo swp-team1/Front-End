@@ -24,12 +24,15 @@ import {
   getReconciliationGuidance,
   SUBSCRIPTION_STATUS_META,
 } from '@/features/payments/paymentStatus';
+import { localizeFailureReason } from '@/features/payments/paymentErrors';
+import { resolveCheckoutView } from '@/features/payments/checkoutState';
 import {
   detectOnlineGateway,
   findBlockingFailedOnlinePayment,
   findReconciliationPayment,
   getRealPaymentMethodLabel,
-} from '@/features/payments/payosCheckout';
+  isLegacyGateway,
+} from '@/features/payments/sepayCheckout';
 import { PaymentStatusBadge } from '@/features/payments/components/PaymentStatusBadge';
 import { DownloadInvoicePdfButton } from '@/features/payments/components/DownloadInvoicePdfButton';
 import { PaymentErrorState } from '@/features/payments/components/PaymentNotices';
@@ -229,6 +232,7 @@ export function MemberPaymentsApiView({ memberId }: { memberId: number }) {
             memberId={memberId}
             paymentId={selectedPaymentId}
             subscriptionsById={subscriptionsById}
+            payments={paymentsQuery.data}
             pendingConflict={conflict}
             headingRef={detailHeadingRef}
           />
@@ -338,12 +342,15 @@ function MemberPaymentDetailPanel({
   memberId,
   paymentId,
   subscriptionsById,
+  payments,
   pendingConflict,
   headingRef,
 }: {
   memberId: number;
   paymentId: number;
   pendingConflict: boolean;
+  /** Danh sách giao dịch của Member; `undefined` = chưa đọc được nên chưa xác minh được cả gói. */
+  payments: MemberPaymentRecord[] | undefined;
   subscriptionsById: Map<number, SubscriptionResponseDto>;
   headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
@@ -355,6 +362,14 @@ function MemberPaymentDetailPanel({
   const invoiceQuery = usePaymentInvoice(memberId, paymentId, shouldFetchInvoice);
   const invoice = invoiceQuery.error ? undefined : invoiceQuery.data;
   const linkedSubscription = detail ? subscriptionsById.get(detail.subscriptionId) : undefined;
+  // Hành động theo CẢ gói (không chỉ cờ của riêng giao dịch này), cùng một quy tắc với màn checkout.
+  const checkout = detail
+    ? resolveCheckoutView(
+        (payments ?? []).filter((p) => p.subscriptionId === detail.subscriptionId),
+        detail,
+        { historyVerified: payments !== undefined },
+      )
+    : null;
   const isInvoiceNotFound =
     invoiceQuery.error instanceof ApiClientError && invoiceQuery.error.code === 404;
 
@@ -415,7 +430,9 @@ function MemberPaymentDetailPanel({
             {detail.cancelledAt && (
               <DetailRow label="Hủy lúc" value={formatDateTimeVN(detail.cancelledAt)} />
             )}
-            {detail.failureReason && <DetailRow label="Lý do" value={detail.failureReason} />}
+            {detail.failureReason && (
+              <DetailRow label="Lý do" value={localizeFailureReason(detail.failureReason)} />
+            )}
           </dl>
 
           {detail.status === PaymentStatus.RECONCILIATION_REQUIRED && (
@@ -430,9 +447,30 @@ function MemberPaymentDetailPanel({
             </div>
           )}
 
+          {detail.status !== PaymentStatus.RECONCILIATION_REQUIRED &&
+            checkout?.kind === 'reconciliation' && (
+              <div
+                role="alert"
+                className="space-y-1 rounded-md border border-warn/40 bg-warn-soft p-3 text-xs text-warn"
+              >
+                <p className="font-semibold">
+                  Gói này có giao dịch #{checkout.payment.id} cần đối soát
+                </p>
+                <p className="leading-relaxed text-warn">
+                  Không thanh toán thêm cho gói này.{' '}
+                  {getReconciliationGuidance(UserRole.MEMBER).body}
+                </p>
+              </div>
+            )}
+
           {detail.status === PaymentStatus.FAILED &&
             detail.method === PaymentMethod.ONLINE &&
             detail.canRetryOnline === true &&
+            checkout?.kind === 'failed' &&
+            checkout.retryable &&
+            findBlockingFailedOnlinePayment(
+              (payments ?? []).filter((p) => p.subscriptionId === detail.subscriptionId),
+            ) === null &&
             !pendingConflict &&
             linkedSubscription?.status === SubscriptionStatus.PENDING_PAYMENT && (
               <Link
@@ -440,18 +478,32 @@ function MemberPaymentDetailPanel({
                 state={{ from: 'payments', subscription: linkedSubscription, background: location }}
                 className="btn btn-primary w-full whitespace-nowrap"
               >
-                Tạo link thanh toán PayOS mới
+                Tạo mã QR mới
               </Link>
             )}
 
           {!pendingConflict &&
             detail.status === PaymentStatus.PENDING &&
+            checkout?.kind === 'unverified' && (
+              <p
+                role="status"
+                className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn"
+              >
+                Đang kiểm tra các giao dịch khác của gói trước khi cho tiếp tục thanh toán.
+              </p>
+            )}
+
+          {!pendingConflict &&
+            detail.status === PaymentStatus.PENDING &&
+            checkout?.kind !== 'reconciliation' &&
+            checkout?.kind !== 'unverified' &&
             (detail.method === PaymentMethod.ONLINE ? (
-              detectOnlineGateway(detail) === 'VNPAY' ? (
+              isLegacyGateway(detectOnlineGateway(detail)) ? (
                 <p className="rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn">
-                  Giao dịch đang chờ qua VNPAY. Hiện tại chỉ hỗ trợ tiếp tục thanh toán qua PayOS.
+                  Giao dịch thuộc cổng thanh toán cũ ({getRealPaymentMethodLabel(detail)}) nên không
+                  thể tiếp tục. Đừng chuyển khoản; hãy liên hệ quầy lễ tân để đối soát.
                 </p>
-              ) : detectOnlineGateway(detail) === 'PAYOS' ? (
+              ) : detectOnlineGateway(detail) === 'SEPAY' ? (
                 <Link
                   to={paymentCheckoutPath(detail.id)}
                   state={{ background: location }}
@@ -581,13 +633,35 @@ function PendingSubscriptionBar({
         </span>
       ) : paymentsFailed ? (
         <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
-          Cần tải lại lịch sử giao dịch trước khi tạo PayOS
+          Cần tải lại lịch sử giao dịch trước khi tạo mã QR
         </span>
-      ) : onlinePayment && detectOnlineGateway(onlinePayment) === 'VNPAY' ? (
-        <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
-          Đang chờ qua VNPAY (chưa hỗ trợ Phase 2)
-        </span>
-      ) : onlinePayment && detectOnlineGateway(onlinePayment) === 'PAYOS' ? (
+      ) : reconciliation ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
+            Cần đối soát giao dịch #{reconciliation.id} — không thanh toán lại
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectPayment(reconciliation.id)}
+            className="btn btn-secondary btn-sm"
+          >
+            Xem giao dịch #{reconciliation.id}
+          </button>
+        </div>
+      ) : onlinePayment && isLegacyGateway(detectOnlineGateway(onlinePayment)) ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
+            Giao dịch #{onlinePayment.id} thuộc cổng cũ — không thanh toán lại
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectPayment(onlinePayment.id)}
+            className="btn btn-secondary btn-sm"
+          >
+            Xem giao dịch #{onlinePayment.id}
+          </button>
+        </div>
+      ) : onlinePayment && detectOnlineGateway(onlinePayment) === 'SEPAY' ? (
         <Link
           to={paymentCheckoutPath(onlinePayment.id)}
           state={{ background: location }}
@@ -608,23 +682,10 @@ function PendingSubscriptionBar({
             Xem giao dịch #{onlinePayment.id}
           </button>
         </div>
-      ) : reconciliation ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
-            Cần đối soát giao dịch #{reconciliation.id} — không thanh toán lại
-          </span>
-          <button
-            type="button"
-            onClick={() => onSelectPayment(reconciliation.id)}
-            className="btn btn-secondary btn-sm"
-          >
-            Xem giao dịch #{reconciliation.id}
-          </button>
-        </div>
       ) : blockingFailedOnline ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-md border border-warn/40 bg-surface px-3 py-1.5 text-xs font-medium text-warn">
-            Tạm khóa tạo PayOS mới — cần đối soát giao dịch #{blockingFailedOnline.id}
+            Tạm khóa tạo mã QR mới — cần đối soát giao dịch #{blockingFailedOnline.id}
           </span>
           <button
             type="button"
@@ -640,7 +701,7 @@ function PendingSubscriptionBar({
           state={{ from: 'payments', subscription, background: location }}
           className="btn btn-primary btn-sm shrink-0 whitespace-nowrap"
         >
-          Thanh toán qua PayOS
+          Thanh toán bằng VietQR
         </Link>
       )}
     </section>

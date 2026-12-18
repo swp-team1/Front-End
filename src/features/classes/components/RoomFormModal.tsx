@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { AlertTriangle, Info, Loader2 } from 'lucide-react';
 import { Modal } from '@/shared/components/Modal';
 import { ApiClientError } from '@/shared/types/api';
+import { localizeValidationMessage } from '@/shared/utils/serverMessage';
+import { localizeClassError } from '@/features/classes/classErrors';
 import { useFutureScheduledSessionsByRoom } from '@/features/classes/hooks/useClasses';
 import type { Room, RoomPayload } from '@/features/classes/types';
 
@@ -148,12 +150,16 @@ export function RoomFormModal({
             if (VALID_FORM_FIELDS.has(detail.field as keyof RoomFormValues)) {
               setError(detail.field as keyof RoomFormValues, {
                 type: 'server',
-                message: detail.message,
+                message: localizeValidationMessage(detail.message, detail.field),
               });
               mappedField = true;
             }
           }
         }
+        const localized = localizeClassError(
+          error,
+          'Không thể lưu thông tin phòng tập. Vui lòng thử lại.',
+        );
         const normalizedMsg = error.message.toLowerCase();
         if (
           !mappedField &&
@@ -165,7 +171,7 @@ export function RoomFormModal({
         ) {
           setError('capacity', {
             type: 'server',
-            message: error.message,
+            message: localized,
           });
           mappedField = true;
         }
@@ -184,7 +190,7 @@ export function RoomFormModal({
           mappedField = true;
         }
         if (!mappedField) {
-          setServerError(error.message || 'Không thể lưu thông tin phòng tập. Vui lòng thử lại.');
+          setServerError(localized);
         }
       } else {
         setServerError('Đã có lỗi xảy ra. Vui lòng thử lại.');

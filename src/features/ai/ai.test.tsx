@@ -61,6 +61,17 @@ describe('Trợ lý AI', () => {
     expect(screen.getByLabelText('Câu hỏi của bạn')).toHaveValue('Xin chào');
   });
 
+  it('BE b32d263 tắt AI (503 "AI assistant is disabled") → thông báo tiếng Việt, không lộ chuỗi tiếng Anh', async () => {
+    const user = userEvent.setup({ delay: null });
+    vi.spyOn(aiApi, 'send').mockRejectedValue(new ApiClientError(503, 'AI assistant is disabled'));
+    renderPage(UserRole.MEMBER);
+    await user.type(screen.getByLabelText('Câu hỏi của bạn'), 'Xin chào');
+    await user.click(screen.getByRole('button', { name: 'Gửi' }));
+    expect(await screen.findByText(/Trung tâm đang tạm tắt trợ lý AI/)).toBeInTheDocument();
+    expect(screen.queryByText(/AI assistant is disabled/)).toBeNull();
+    expect(screen.getByLabelText('Câu hỏi của bạn')).toHaveValue('Xin chào');
+  });
+
   it('hai lần submit trước khi render lại chỉ gửi một yêu cầu AI', async () => {
     const send = vi.spyOn(aiApi, 'send').mockReturnValue(new Promise(() => undefined));
     renderPage(UserRole.MEMBER);

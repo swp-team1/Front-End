@@ -189,6 +189,7 @@ export function AvailabilityWeek({ coachId, todayKey, bookings }: AvailabilityWe
         <CopyWeeksModal
           coachId={coachId}
           sourceDate={copyFrom}
+          todayKey={todayKey}
           onClose={() => setCopyFrom(null)}
           onDone={(text) => {
             setCopyFrom(null);
@@ -239,6 +240,7 @@ function AddWindowForm({
       onSubmit={(event) => void submit(event)}
       className="flex flex-wrap items-end gap-3"
       aria-label="Thêm khung giờ rảnh"
+      noValidate
     >
       <div>
         <label htmlFor="pt-window-date" className="mb-1.5 block font-semibold">
@@ -298,11 +300,13 @@ function AddWindowForm({
 function CopyWeeksModal({
   coachId,
   sourceDate,
+  todayKey,
   onClose,
   onDone,
 }: {
   coachId?: number;
   sourceDate: string;
+  todayKey: string;
   onClose: () => void;
   onDone: (text: string) => void;
 }) {
@@ -310,8 +314,13 @@ function CopyWeeksModal({
   const [weeks, setWeeks] = useState(4);
 
   const submit = async () => {
+    // Luôn sao chép sang các ngày cùng thứ từ hôm nay (Asia/Ho_Chi_Minh) trở đi, tránh bắn ngày quá khứ khi sao chép từ tuần cũ.
+    let firstTarget = addDaysToDateKey(sourceDate, 7);
+    while (firstTarget < todayKey) {
+      firstTarget = addDaysToDateKey(firstTarget, 7);
+    }
     const targetDates = Array.from({ length: weeks }, (_, index) =>
-      addDaysToDateKey(sourceDate, 7 * (index + 1)),
+      addDaysToDateKey(firstTarget, 7 * index),
     );
     try {
       const result = await copy.mutateAsync({ coachId, sourceDate, targetDates });

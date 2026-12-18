@@ -3,6 +3,7 @@ import { Notice } from '@/shared/components/Notice';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { Tabs, type TabItem } from '@/shared/components/Tabs';
 import { ClassSessionStatus, UserRole } from '@/shared/constants/enums';
+import { serverMessage } from '@/shared/utils/serverMessage';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import {
   useDeleteClassSession,
@@ -14,6 +15,14 @@ import { ScheduleRulesPanel } from '@/features/schedule/components/ScheduleRules
 import type { ClassSession } from '@/features/schedule/types';
 
 type ScheduleTab = 'weekly' | 'rules';
+
+const SCHEDULE_ACTION_ERRORS: Record<string, string> = {
+  'Past or started class sessions cannot be updated':
+    'Buổi học đã bắt đầu hoặc đã qua, không thể hủy hoặc chỉnh sửa.',
+  'Cancelled class sessions cannot be reopened': 'Buổi học đã hủy không thể mở lại.',
+  'Past, started, or completed class sessions cannot be deleted':
+    'Không thể xóa buổi học đã diễn ra, đã bắt đầu hoặc đã hoàn thành.',
+};
 
 const TABS: TabItem<ScheduleTab>[] = [
   { id: 'weekly', label: 'Lịch học theo tuần' },
@@ -70,7 +79,7 @@ export function SchedulePage() {
       setPageNotice(`Đã hủy buổi học #${session.id} (${session.sportClassName}).`);
     } catch (err) {
       setPageError(
-        err instanceof Error ? err.message : 'Không thể hủy buổi học. Vui lòng thử lại.',
+        serverMessage(err, SCHEDULE_ACTION_ERRORS, 'Không thể hủy buổi học. Vui lòng thử lại.'),
       );
     }
   };
@@ -83,7 +92,7 @@ export function SchedulePage() {
       setPageNotice(`Đã xóa buổi học #${session.id} (${session.sportClassName}).`);
     } catch (err) {
       setPageError(
-        err instanceof Error ? err.message : 'Không thể xóa buổi học. Vui lòng thử lại.',
+        serverMessage(err, SCHEDULE_ACTION_ERRORS, 'Không thể xóa buổi học. Vui lòng thử lại.'),
       );
     }
   };

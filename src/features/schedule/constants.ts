@@ -85,16 +85,43 @@ export function getCurrentTimeKeyVN(now: Date = new Date()): string {
   }).format(now);
 }
 
-/** Kiểm tra buổi học đã qua thời điểm kết thúc theo giờ Việt Nam hay chưa. */
+/** Trả về khung giờ tương lai mặc định hợp lệ theo giờ Việt Nam cho form tạo buổi học mới. */
+export function getDefaultFutureSessionSlotVN(now: Date = new Date()): {
+  sessionDate: string;
+  startTime: string;
+  endTime: string;
+} {
+  const todayKey = toDateKeyVN(now);
+  const currentTime = getCurrentTimeKeyVN(now);
+  if (currentTime < '07:00:00') {
+    return { sessionDate: todayKey, startTime: '07:00', endTime: '08:00' };
+  }
+  const currentHour = Number(currentTime.slice(0, 2));
+  const nextHour = currentHour + 1;
+  if (Number.isFinite(nextHour) && nextHour <= 21) {
+    return {
+      sessionDate: todayKey,
+      startTime: `${String(nextHour).padStart(2, '0')}:00`,
+      endTime: `${String(nextHour + 1).padStart(2, '0')}:00`,
+    };
+  }
+  return {
+    sessionDate: addDaysToDateKey(todayKey, 1),
+    startTime: '07:00',
+    endTime: '08:00',
+  };
+}
+
+/** Kiểm tra mốc ngày + giờ (LocalDate + LocalTime) đã ở quá khứ theo giờ Việt Nam hay chưa. */
 export function isSessionInPast(
   sessionDate: string,
-  endTime: string,
+  time: string,
   now: Date = new Date(),
 ): boolean {
   const todayKey = toDateKeyVN(now);
   if (sessionDate < todayKey) return true;
   if (sessionDate > todayKey) return false;
-  return ensureTimeWithSeconds(endTime) <= getCurrentTimeKeyVN(now);
+  return ensureTimeWithSeconds(time) <= getCurrentTimeKeyVN(now);
 }
 
 export interface SessionEditability {
@@ -105,19 +132,23 @@ export interface SessionEditability {
   reason: string | null;
 }
 
-/** Luật nghiệp vụ chỉnh sửa / hủy / đặt buổi học. */
+/**
+ * Luật nghiệp vụ chỉnh sửa / hủy / đặt buổi học (khớp BE ClassSessionService.update & BookingService):
+ * mọi thao tác đều tính theo múi giờ Asia/Ho_Chi_Minh và khóa ngay khi buổi học đã bắt đầu (startTime <= now).
+ */
 export function getSessionEditability(
   session: Pick<ClassSession, 'status' | 'sessionDate' | 'startTime' | 'endTime'>,
   now: Date = new Date(),
 ): SessionEditability {
-  const isPast = isSessionInPast(session.sessionDate, session.endTime, now);
+  const hasStarted = isSessionInPast(session.sessionDate, session.startTime, now);
+  const hasEnded = isSessionInPast(session.sessionDate, session.endTime, now);
 
   if (session.status === ClassSessionStatus.CANCELLED) {
     return {
       canEdit: false,
       canCancel: false,
       canBook: false,
-      isPast,
+      isPast: hasStarted,
       reason: 'Buổi học đã bị hủy, không thể chỉnh sửa hoặc mở lại.',
     };
   }
@@ -127,25 +158,27 @@ export function getSessionEditability(
       canEdit: false,
       canCancel: false,
       canBook: false,
-      isPast,
+      isPast: true,
       reason: 'Buổi học đã hoàn thành, không thể chỉnh sửa.',
     };
   }
 
-  if (isPast) {
+  if (hasStarted) {
     return {
       canEdit: false,
       canCancel: false,
       canBook: false,
       isPast: true,
-      reason: 'Buổi học đã qua thời gian diễn ra, không thể chỉnh sửa hoặc đặt lịch.',
+      reason: hasEnded
+        ? 'Buổi học đã qua thời gian diễn ra, không thể chỉnh sửa hoặc đặt lịch.'
+        : 'Buổi học đã bắt đầu, không thể chỉnh sửa hoặc hủy.',
     };
   }
 
   return {
     canEdit: true,
     canCancel: true,
-    canBook: !isSessionInPast(session.sessionDate, session.startTime, now),
+    canBook: true,
     isPast: false,
     reason: null,
   };

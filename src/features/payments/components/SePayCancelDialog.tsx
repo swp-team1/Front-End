@@ -1,13 +1,13 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Modal } from '@/shared/components/Modal';
 import { Notice } from '@/shared/components/Notice';
-import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND } from '@/shared/utils/format';
-import { useCancelPayos } from '@/features/payments/hooks/usePaymentWrites';
-import { PAYOS_CANCEL_LOCKED, realPaymentWrites } from '@/features/payments/paymentWritePolicy';
+import { useCancelSePay } from '@/features/payments/hooks/usePaymentWrites';
+import { localizePaymentError } from '@/features/payments/paymentErrors';
+import { SEPAY_CANCEL_LOCKED, realPaymentWrites } from '@/features/payments/paymentWritePolicy';
 import type { MemberPaymentRecord } from '@/features/payments/types';
 
-export function PayosCancelDialog({
+export function SePayCancelDialog({
   payment,
   disabled,
   onCancelled,
@@ -20,8 +20,8 @@ export function PayosCancelDialog({
   const submitting = useRef(false);
   const reasonId = useId();
   const [error, setError] = useState('');
-  const cancel = useCancelPayos();
-  const locked = !realPaymentWrites.cancelPayos;
+  const cancel = useCancelSePay();
+  const locked = !realPaymentWrites.cancelSepay;
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,13 +35,7 @@ export function PayosCancelDialog({
       setIsOpen(false);
       onCancelled?.(updated);
     } catch (failure) {
-      const uncertain =
-        !(failure instanceof ApiClientError) || failure.code === 409 || failure.code >= 500;
-      setError(
-        uncertain
-          ? 'Chưa xác minh được việc hủy. Kiểm tra trạng thái giao dịch trước khi thao tác tiếp.'
-          : failure.message,
-      );
+      setError(localizePaymentError(failure));
     } finally {
       submitting.current = false;
     }
@@ -58,21 +52,23 @@ export function PayosCancelDialog({
           setIsOpen(true);
         }}
       >
-        {locked ? 'Xem điều kiện hủy' : 'Hủy phiên PayOS'}
+        Hủy phiên thanh toán
       </button>
       {isOpen && (
         <Modal
-          title="Hủy phiên PayOS"
+          title="Hủy phiên thanh toán"
           description={`Giao dịch #${payment.id}, ${formatCurrencyVND(payment.amount)}`}
           onClose={() => setIsOpen(false)}
           busy={cancel.isPending}
           className="max-w-md"
         >
           <form className="space-y-4" onSubmit={(event) => void confirm(event)}>
-            <p className="text-sm">
-              Nếu bạn đã chuyển khoản, hãy quay lại kiểm tra trạng thái để đối soát.
-            </p>
-            {locked && <Notice tone="warning">{PAYOS_CANCEL_LOCKED}</Notice>}
+            <Notice tone="warning">
+              Nếu bạn <strong>đã chuyển khoản</strong>, đừng hủy: hãy quay lại và chờ hệ thống xác
+              nhận. Tiền chuyển sau khi hủy sẽ phải đối soát và hoàn tiền thủ công, gói tập không tự
+              kích hoạt.
+            </Notice>
+            {locked && <Notice tone="warning">{SEPAY_CANCEL_LOCKED}</Notice>}
             <div>
               <label htmlFor={reasonId} className="mb-1.5 block text-sm font-semibold">
                 Lý do hủy (không bắt buộc)
@@ -105,7 +101,7 @@ export function PayosCancelDialog({
                 disabled={locked || disabled || cancel.isPending}
                 className="btn btn-danger-solid"
               >
-                {cancel.isPending ? 'Đang xác minh…' : 'Xác nhận hủy'}
+                {cancel.isPending ? 'Đang hủy…' : 'Xác nhận hủy'}
               </button>
             </div>
           </form>

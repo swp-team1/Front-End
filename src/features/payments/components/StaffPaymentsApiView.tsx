@@ -10,7 +10,7 @@ import { StaffPaymentDetails } from '@/features/payments/components/StaffPayment
 import { downloadPaymentFile } from '@/features/payments/downloadPaymentFile';
 import { useStaffPayments } from '@/features/payments/hooks/usePayments';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATE_META } from '@/features/payments/paymentStatus';
-import { getRealPaymentMethodLabel } from '@/features/payments/payosCheckout';
+import { getRealPaymentMethodLabel } from '@/features/payments/sepayCheckout';
 import type { StaffPaymentFilters } from '@/features/payments/types';
 
 const focusRing =

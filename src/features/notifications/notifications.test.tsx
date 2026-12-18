@@ -35,6 +35,30 @@ describe('dịch và điều hướng', () => {
         'Payment 7 has been confirmed. Your subscription starts on 2027-01-02.',
       ).message,
     ).toBe('Giao dịch #7 đã được xác nhận. Gói tập bắt đầu từ 02/01/2027.');
+    expect(
+      translateNotification(
+        'Late online payment received',
+        'A late SePay payment for subscription 12 was received after the payment was closed.',
+      ),
+    ).toEqual({
+      title: 'Nhận tiền sau khi giao dịch đã đóng',
+      message: expect.stringContaining('đăng ký #12'),
+    });
+    expect(
+      translateNotification(
+        'Legacy online payment requires reconciliation',
+        'Payment 8 was pending when its gateway was replaced. Verify settlement before closing it.',
+      ),
+    ).toEqual({
+      title: 'Cần đối soát giao dịch cổng cũ',
+      message: expect.stringContaining('Giao dịch #8'),
+    });
+    expect(
+      translateNotification(
+        'Online payment requires reconciliation',
+        'Payment 9 has no supported gateway. Verify its settlement before closing it.',
+      ).message,
+    ).toContain('Giao dịch #9');
     expect(translateNotification('New title', 'Something new')).toEqual({
       title: 'New title',
       message: 'Something new',

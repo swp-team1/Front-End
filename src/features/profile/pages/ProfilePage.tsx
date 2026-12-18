@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/shared/constants/routes';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -5,7 +7,7 @@ import { z } from 'zod';
 import { AccountStatus, USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { formatDateTimeVN, formatDateVN } from '@/shared/utils/format';
-import { serverMessage } from '@/shared/utils/serverMessage';
+import { localizeValidationMessage, serverMessage } from '@/shared/utils/serverMessage';
 import { Button } from '@/shared/components/Button';
 import { Notice } from '@/shared/components/Notice';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -77,7 +79,12 @@ function ProfileForm({ profile }: { profile: MyProfile }) {
       if (!(error instanceof ApiClientError)) return;
       for (const detail of error.errors ?? []) {
         const field = FIELDS.find((name) => name === detail.field);
-        if (field) setError(field, { type: 'server', message: detail.message });
+        if (field) {
+          setError(field, {
+            type: 'server',
+            message: localizeValidationMessage(detail.message, detail.field),
+          });
+        }
       }
     }
   });
@@ -231,7 +238,10 @@ function PasswordPanel({ email }: { email: string }) {
         let assignedFieldError = false;
         for (const { field, message } of error.errors ?? []) {
           if (field === 'token' || field === 'newPassword') {
-            setError(field, { type: 'server', message });
+            setError(field, {
+              type: 'server',
+              message: localizeValidationMessage(message, field),
+            });
             assignedFieldError = true;
           }
         }
@@ -357,6 +367,14 @@ export function ProfilePage() {
                   </div>
                 ))}
               </dl>
+              {profile.accountStatus === AccountStatus.ACTIVE && profile.email && (
+                <Link
+                  to={ROUTES.VERIFY_OTP}
+                  className="inline-flex min-h-11 items-center font-semibold text-brand-ink hover:underline"
+                >
+                  Xác thực email
+                </Link>
+              )}
               {profile.role === UserRole.MEMBER && (
                 <p className="mt-3 text-sm text-muted">
                   Đọc mã hội viên cho huấn luyện viên khi điểm danh hoặc nhận giáo án riêng.

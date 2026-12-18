@@ -15,6 +15,7 @@ import {
 import { paymentCounterCollectPath } from '@/shared/constants/routes';
 import { ApiClientError } from '@/shared/types/api';
 import { formatCurrencyVND, formatLocalDate } from '@/shared/utils/format';
+import { serverMessage } from '@/shared/utils/serverMessage';
 import {
   canRenewSubscription,
   formatPackageTypeSummary,
@@ -27,7 +28,9 @@ import {
   useMemberSubscriptions,
   useRenewSubscriptionForMember,
 } from '@/features/memberships/hooks/useMemberships';
+import { CancelPendingSubscriptionDialog } from '@/features/memberships/components/CancelPendingSubscriptionDialog';
 import { SubscriptionStatusBadge } from '@/features/memberships/components/SubscriptionStatusBadge';
+import { canCancelPendingSubscription } from '@/features/memberships/subscriptionCancel';
 import type {
   MemberLookupOption,
   MembershipPackage,
@@ -131,10 +134,7 @@ export function StaffCounterSubscriptionsPanel() {
       }
       setActionFeedback({
         tone: 'error',
-        message:
-          error instanceof ApiClientError
-            ? error.message
-            : 'Không thể tạo gói hộ học viên. Vui lòng thử lại.',
+        message: serverMessage(error, {}, 'Không thể tạo gói hộ học viên. Vui lòng thử lại.'),
       });
     }
   };
@@ -178,10 +178,7 @@ export function StaffCounterSubscriptionsPanel() {
       }
       setActionFeedback({
         tone: 'error',
-        message:
-          error instanceof ApiClientError
-            ? error.message
-            : 'Không thể gia hạn gói hộ học viên. Vui lòng thử lại.',
+        message: serverMessage(error, {}, 'Không thể gia hạn gói hộ học viên. Vui lòng thử lại.'),
       });
     } finally {
       setBusyRenewSubId(null);
@@ -220,9 +217,7 @@ export function StaffCounterSubscriptionsPanel() {
           ) : membersQuery.isError ? (
             <div className="p-6 text-center">
               <p className="text-xs text-danger">
-                {membersQuery.error instanceof ApiClientError
-                  ? membersQuery.error.message
-                  : 'Không thể tải danh sách học viên.'}
+                {serverMessage(membersQuery.error, {}, 'Không thể tải danh sách học viên.')}
               </p>
               <button
                 type="button"
@@ -321,7 +316,7 @@ export function StaffCounterSubscriptionsPanel() {
                         {formatLocalDate(actionFeedback.handoff.subscription.startDate)} –{' '}
                         {formatLocalDate(actionFeedback.handoff.subscription.endDate)} · Số tiền:{' '}
                         {formatCurrencyVND(actionFeedback.handoff.subscription.price)}. Học viên
-                        cũng có thể tự thanh toán PayOS trên tài khoản cá nhân.
+                        cũng có thể tự thanh toán bằng mã VietQR trên tài khoản cá nhân.
                       </p>
                     )}
                   </div>
@@ -372,15 +367,34 @@ export function StaffCounterSubscriptionsPanel() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={isMutating}
-                  onClick={() => goToCounterPayments(selectedMember, pendingSubscription)}
-                  className="btn btn-primary btn-sm"
-                >
-                  <CreditCard className="h-3.5 w-3.5" />
-                  Xử lý thanh toán (#{pendingSubscription.id})
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() => goToCounterPayments(selectedMember, pendingSubscription)}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Xử lý thanh toán (#{pendingSubscription.id})
+                  </button>
+                  {canCancelPendingSubscription(pendingSubscription) && (
+                    <CancelPendingSubscriptionDialog
+                      key={pendingSubscription.id}
+                      subscription={pendingSubscription}
+                      memberId={selectedMember.id}
+                      memberName={selectedMember.fullName}
+                      disabled={isMutating}
+                      className="btn btn-danger btn-sm"
+                      onCancelled={(cancelled) =>
+                        setActionFeedback({
+                          tone: 'success',
+                          message: `Đã hủy gói "${cancelled.membershipPackageName}" (#${cancelled.id}) của ${selectedMember.fullName}. Có thể đăng ký gói khác cho học viên.`,
+                        })
+                      }
+                      onStateChanged={(message) => setActionFeedback({ tone: 'error', message })}
+                    />
+                  )}
+                </div>
               </div>
             )}
 
@@ -469,9 +483,11 @@ export function StaffCounterSubscriptionsPanel() {
               ) : memberSubsQuery.isError ? (
                 <div className="p-8 text-center">
                   <p className="text-sm text-danger">
-                    {memberSubsQuery.error instanceof ApiClientError
-                      ? memberSubsQuery.error.message
-                      : 'Không thể tải danh sách gói của học viên.'}
+                    {serverMessage(
+                      memberSubsQuery.error,
+                      {},
+                      'Không thể tải danh sách gói của học viên.',
+                    )}
                   </p>
                 </div>
               ) : memberSubscriptions.length === 0 ? (

@@ -2,6 +2,7 @@ export const ROUTES = {
   HOME: '/',
   LOGIN: '/login',
   REGISTER: '/register',
+  VERIFY_OTP: '/verify-otp',
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
   FORBIDDEN: '/403',
@@ -24,8 +25,8 @@ export const ROUTES = {
   PAYMENTS: '/payments',
   PAYMENT_SUBSCRIPTION_CHECKOUT: '/payments/subscriptions/:subscriptionId/checkout',
   PAYMENT_CHECKOUT: '/payments/checkout/:paymentId',
-  PAYMENT_RETURN: '/payments/return', // PayOS chuyển về khi trả tiền xong (theo AGENTS.md)
-  PAYMENT_CANCEL: '/payments/cancel', // PayOS chuyển về khi người dùng hủy (theo AGENTS.md)
+  PAYMENT_RETURN: '/payments/return', // Trang kết quả (FE tự điều hướng khi BE xác nhận); vẫn mở được liên kết PayOS cũ
+  PAYMENT_CANCEL: '/payments/cancel', // Trang kết quả khi rời/hủy phiên; vẫn mở được liên kết PayOS cũ
   REPORTS: '/reports',
   SUPPORT: '/support',
 

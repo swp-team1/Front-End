@@ -7,6 +7,7 @@ import { USER_ROLE_LABELS, UserRole } from '@/shared/constants/enums';
 import { ROUTES } from '@/shared/constants/routes';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
 import { authFormError } from '@/features/auth/formErrors';
+import { ApiClientError } from '@/shared/types/api';
 import { authApi } from '@/features/auth/api/authApi';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { Button } from '@/shared/components/Button';
@@ -61,6 +62,7 @@ export function LoginPage() {
     navState.successMessage ?? null,
   );
   const [serverError, setServerError] = useState<string | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   const savedEmail = getSavedEmail();
   const initialEmail = navState.registeredEmail ?? savedEmail;
@@ -82,6 +84,7 @@ export function LoginPage() {
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     setSuccessMessage(null);
+    setUnverifiedEmail(null);
     try {
       const ok = await authenticate(() =>
         authApi.login({ email: values.email, password: values.password }),
@@ -99,12 +102,33 @@ export function LoginPage() {
         navigate(ROUTES.DASHBOARD, { replace: true });
       }
     } catch (error) {
+      const code = error instanceof ApiClientError ? error.code : 0;
+      if (
+        error instanceof ApiClientError &&
+        code === 403 &&
+        /email is not verified/i.test(error.message)
+      ) {
+        setUnverifiedEmail(values.email.trim().toLowerCase());
+        setServerError(
+          'Email chưa được xác thực. Vui lòng xác thực mã OTP trong email trước khi đăng nhập.',
+        );
+        return;
+      }
       setServerError(
         authFormError(
           error,
           ['email', 'password'],
           setError,
-          'Không thể đăng nhập. Vui lòng thử lại.',
+          code === 400
+            ? 'Thông tin đăng nhập không hợp lệ.'
+            : code === 401
+              ? 'Email hoặc mật khẩu không đúng.'
+              : code === 403
+                ? 'Tài khoản không được phép đăng nhập.'
+                : code === 429
+                  ? 'Bạn đã thử quá nhiều lần. Vui lòng chờ rồi thử lại.'
+                  : 'Không thể đăng nhập. Kiểm tra kết nối rồi thử lại.',
+          { email: 'Email không hợp lệ.', password: 'Mật khẩu không hợp lệ.' },
         ),
       );
     }
@@ -128,12 +152,33 @@ export function LoginPage() {
           >
             Đăng ký học viên
           </Link>
+          <Link
+            to={ROUTES.VERIFY_OTP}
+            className="flex min-h-11 w-fit items-center font-semibold text-brand-ink hover:underline"
+          >
+            Xác thực email
+          </Link>
         </p>
       }
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4.5" noValidate>
         {successMessage && <Notice tone="success">{successMessage}</Notice>}
-        {serverError && <Notice tone="danger">{serverError}</Notice>}
+        {serverError && (
+          <Notice tone="danger">
+            <p>{serverError}</p>
+            {unverifiedEmail && (
+              <p className="mt-1.5">
+                <Link
+                  to={ROUTES.VERIFY_OTP}
+                  state={{ email: unverifiedEmail }}
+                  className="font-semibold underline underline-offset-4"
+                >
+                  Chuyển sang trang xác thực OTP
+                </Link>
+              </p>
+            )}
+          </Notice>
+        )}
 
         <TextField
           id="email"

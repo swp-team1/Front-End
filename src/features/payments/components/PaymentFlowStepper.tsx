@@ -1,9 +1,13 @@
 import { PaymentStatus, SubscriptionStatus } from '@/shared/constants/enums';
 import { ProgressStepper, type ProgressStepItem } from '@/shared/components/ProgressStepper';
+import { isSubscriptionCancelledPayment } from '@/features/payments/sepayCheckout';
 import type { MemberPaymentRecord } from '@/features/payments/types';
 
 interface PaymentFlowStepperProps {
-  payment?: Pick<MemberPaymentRecord, 'status' | 'checkoutUrl' | 'canRetryOnline'> | null;
+  payment?:
+    | (Pick<MemberPaymentRecord, 'status' | 'checkoutUrl' | 'canRetryOnline'> &
+        Partial<Pick<MemberPaymentRecord, 'failureReason'>>)
+    | null;
   subscriptionStatus?: SubscriptionStatus | null;
   hasSafeCheckoutUrl?: boolean;
   hasReconciliationBlock?: boolean;
@@ -27,17 +31,30 @@ function buildPaymentFlowSteps({
   const isSubActivated =
     subscriptionStatus === SubscriptionStatus.ACTIVE ||
     subscriptionStatus === SubscriptionStatus.SCHEDULED;
+  const isSubCancelled =
+    subscriptionStatus === SubscriptionStatus.CANCELLED ||
+    (payment
+      ? isSubscriptionCancelledPayment({
+          status: payment.status,
+          failureReason: payment.failureReason ?? null,
+        })
+      : false);
+  const isSubClosed =
+    subscriptionStatus !== undefined &&
+    subscriptionStatus !== null &&
+    subscriptionStatus !== SubscriptionStatus.PENDING_PAYMENT;
+  const canRetry = payment?.canRetryOnline === true && !isSubCancelled && !isSubClosed;
 
   const step2Status: ProgressStepItem['status'] =
     isPaid || isRefunded || (isPending && hasSafeCheckoutUrl)
       ? 'completed'
-      : isReconciliation || (isFailed && payment?.canRetryOnline !== true)
+      : isReconciliation || isSubCancelled || (isFailed && !canRetry)
         ? 'error'
         : 'current';
 
   const step3Status: ProgressStepItem['status'] = isPaid
     ? 'completed'
-    : isReconciliation || isFailed
+    : isReconciliation || isFailed || isSubCancelled
       ? 'error'
       : isPending && hasSafeCheckoutUrl
         ? 'current'
@@ -59,26 +76,30 @@ function buildPaymentFlowSteps({
     },
     {
       id: 'checkout',
-      label: 'Khởi tạo PayOS',
+      label: 'Tạo mã QR',
       description: isReconciliation
-        ? 'Cần đối soát với PayOS'
-        : isPending && !hasSafeCheckoutUrl
-          ? 'Đang chờ liên kết xác nhận'
-          : 'Tạo mã thanh toán',
+        ? 'Cần đối soát khoản chuyển khoản'
+        : isSubCancelled
+          ? 'Mã QR đã đóng do gói bị hủy'
+          : isPending && !hasSafeCheckoutUrl
+            ? 'Đang chờ mã QR từ hệ thống'
+            : 'Tạo mã VietQR',
       status: step2Status,
     },
     {
       id: 'confirm',
-      label: 'Xác nhận thanh toán',
+      label: 'Chuyển khoản & xác nhận',
       description: isPaid
         ? 'Đã nhận được tiền'
         : isReconciliation
           ? 'Đang đối soát, đừng trả lại'
-          : isFailed
-            ? payment?.canRetryOnline === true
-              ? 'Liên kết cũ đã đóng, có thể thử lại'
-              : 'Chưa hoàn tất thanh toán'
-            : 'Chờ xác nhận từ PayOS',
+          : isSubCancelled
+            ? 'Gói đăng ký đã hủy, phiên thanh toán đã đóng'
+            : isFailed
+              ? canRetry
+                ? 'Phiên cũ đã đóng, có thể tạo mã mới'
+                : 'Chưa hoàn tất thanh toán'
+              : 'Chờ hệ thống nhận tiền',
       status: step3Status,
     },
     {

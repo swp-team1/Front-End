@@ -8,8 +8,8 @@ export function MockDataNotice() {
     <div className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
       <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
       <span>
-        Đang dùng <strong>dữ liệu mock</strong>. Trạng thái “Đã hủy (mock)” và “Hết hạn (mock)” chỉ
-        là mô phỏng giao diện.
+        Đang dùng <strong>dữ liệu mock</strong>. Thanh toán VietQR ở đây chỉ là mô phỏng giao diện,
+        không có tiền thật và không gọi SePay.
       </span>
     </div>
   );

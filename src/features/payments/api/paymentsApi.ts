@@ -9,7 +9,7 @@ import {
 import { ApiClientError, type ApiResponse, type PaginatedData } from '@/shared/types/api';
 import {
   COUNTER_PAYMENT_LOCKED,
-  PAYOS_CANCEL_LOCKED,
+  SEPAY_CANCEL_LOCKED,
   realPaymentWrites,
 } from '@/features/payments/paymentWritePolicy';
 import {
@@ -279,9 +279,15 @@ export const paymentsApi = {
     return unwrapApiResponse(data);
   },
 
-  // === Phase 2: Member PayOS Online Checkout & Invoice PDF Export (REAL API) ===
+  // === Phase 2: Member SePay VietQR Checkout & Invoice PDF Export (REAL API) ===
 
-  async createPayosCheckout(payload: CreateOnlineCheckoutRequestDto): Promise<MemberPaymentRecord> {
+  /**
+   * POST /api/v1/payments/online/checkout (BE 606dabc). Idempotent theo idempotencyKey:
+   * - 201: QR sẵn sàng (checkoutUrl là ảnh QR SePay).
+   * - 202: giao dịch chưa xác nhận (checkoutUrl = null).
+   * FE không dựa vào mã HTTP mà đọc status + checkoutUrl của bản ghi trả về.
+   */
+  async createSePayCheckout(payload: CreateOnlineCheckoutRequestDto): Promise<MemberPaymentRecord> {
     assertRealApiMode();
     const { data } = await httpClient.post<ApiResponse<PaymentResponseDto>>(
       '/api/v1/payments/online/checkout',
@@ -326,16 +332,16 @@ export const paymentsApi = {
   },
 
   /**
-   * Hủy phiên thanh toán PayOS PENDING theo BE 9dbbe9a / 2885b04.
-   * BE chỉ đánh dấu FAILED khi PayOS xác nhận liên kết đã đóng (CANCELLED/EXPIRED);
-   * nếu PayOS báo đã thanh toán, BE trả về RECONCILIATION_REQUIRED để đối soát.
+   * Hủy phiên thanh toán PENDING (BE 606dabc): giao dịch đóng ngay thành FAILED kèm cancelledAt.
+   * SePay không có link cổng để hủy, nên khoản chuyển khoản đến muộn sau khi hủy sẽ được BE
+   * chuyển sang RECONCILIATION_REQUIRED (cần hoàn tiền thủ công), không tự kích hoạt gói.
    */
   async cancelRealPayment(
     paymentId: number,
     payload?: CancelPaymentRequestDto,
   ): Promise<MemberPaymentRecord> {
     assertRealApiMode();
-    if (!realPaymentWrites.cancelPayos) throw new ApiClientError(503, PAYOS_CANCEL_LOCKED);
+    if (!realPaymentWrites.cancelSepay) throw new ApiClientError(503, SEPAY_CANCEL_LOCKED);
     const { data } = await httpClient.post<ApiResponse<PaymentResponseDto>>(
       `/api/v1/payments/${paymentId}/cancel`,
       payload ?? {},
