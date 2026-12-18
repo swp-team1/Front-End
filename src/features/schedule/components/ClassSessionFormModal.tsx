@@ -89,6 +89,7 @@ interface ClassSessionFormModalProps {
 }
 
 const SCHEDULE_SESSION_ERRORS: Record<string, string> = {
+  'Class sessions cannot be created in the past': 'Không thể tạo buổi học trong quá khứ.',
   'Past or started class sessions cannot be updated':
     'Buổi học đã bắt đầu hoặc đã qua, không thể chỉnh sửa.',
   'Class sessions cannot be moved to the past': 'Không thể dời buổi học về thời điểm trong quá khứ.',
@@ -101,6 +102,14 @@ const SCHEDULE_SESSION_ERRORS: Record<string, string> = {
     'Ngày học mới nằm ngoài thời hạn gói tập của học viên đã đặt chỗ.',
   'A member booked in this session has another overlapping class booking':
     'Một học viên đã đặt buổi này bị trùng giờ với lớp học khác.',
+  'Room has an overlapping class session': 'Phòng tập đã có buổi học khác trùng khung giờ này.',
+  'Primary coach has an overlapping class session':
+    'HLV chính đã có lịch dạy lớp khác trong khung giờ này.',
+  'Primary coach has an overlapping PT session': 'HLV chính đã có lịch PT 1-1 trùng khung giờ này.',
+  'Substitute coach has an overlapping class session':
+    'HLV dạy thay đã có lịch dạy lớp khác trong khung giờ này.',
+  'Substitute coach has an overlapping PT session':
+    'HLV dạy thay đã có lịch PT 1-1 trùng khung giờ này.',
   'Substitute coach must differ from primary coach': 'HLV dạy thay phải khác HLV chính.',
   'Active sport class not found': 'Lớp học không tồn tại hoặc đang tạm ngưng.',
   'Active room not found': 'Phòng tập không tồn tại hoặc đang tạm ngưng.',

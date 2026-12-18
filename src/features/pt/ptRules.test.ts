@@ -11,8 +11,11 @@ import {
   canCancelPt,
   canMarkPt,
   onTeamGrid,
+  PT_ERRORS,
   usablePtSubscriptions,
 } from '@/features/pt/ptRules';
+import { ApiClientError } from '@/shared/types/api';
+import { serverMessage } from '@/shared/utils/serverMessage';
 import type { PtBooking, PtSubscription } from '@/features/pt/types';
 
 const booking: PtBooking = {
@@ -96,4 +99,13 @@ it('PT16: chỉ hiện giờ bắt đầu ở phút 00 hoặc 30', () => {
   expect(onTeamGrid('06:00:00')).toBe(true);
   expect(onTeamGrid('06:30:00')).toBe(true);
   expect(onTeamGrid('06:15:00')).toBe(false);
+});
+
+it('Việt hóa lỗi PT availability quá khứ từ BE 7cfb19d', () => {
+  expect(
+    serverMessage(new ApiClientError(400, 'Availability window must not be in the past'), PT_ERRORS),
+  ).toBe('Khung giờ đã qua. Chọn khung giờ kết thúc sau thời điểm hiện tại.');
+  expect(
+    serverMessage(new ApiClientError(400, 'Availability date must not be in the past'), PT_ERRORS),
+  ).toBe('Không thêm khung giờ cho ngày đã qua.');
 });

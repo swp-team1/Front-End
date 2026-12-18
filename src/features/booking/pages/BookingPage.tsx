@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { USE_MOCK_API } from '@/shared/api/httpClient';
-import { BookingCreditStatus, BookingStatus, UserRole } from '@/shared/constants/enums';
+import {
+  BookingCreditStatus,
+  BookingStatus,
+  SubscriptionStatus,
+  UserRole,
+} from '@/shared/constants/enums';
 import { ApiClientError } from '@/shared/types/api';
 import { formatLocalDate, formatLocalTime, toDateKeyVN } from '@/shared/utils/format';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -375,7 +380,11 @@ export function BookingPage({ viewer }: { viewer: BookingViewer }) {
                     <p>Đã đặt bằng đăng ký #{confirmed.subscriptionId}</p>
                   ) : selected ? (
                     <div className="text-sm">
-                      <p className="text-muted">Gói dự kiến</p>
+                      <p className="text-muted">
+                        {selected.status === SubscriptionStatus.SCHEDULED
+                          ? 'Gói gia hạn dự kiến'
+                          : 'Gói dự kiến'}
+                      </p>
                       <p className="font-semibold text-content">{selected.membershipPackageName}</p>
                       <p className="text-muted tabular-nums">
                         Hết hạn {formatLocalDate(selected.endDate)} ·{' '}

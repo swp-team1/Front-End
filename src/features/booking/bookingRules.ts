@@ -67,8 +67,10 @@ export function sessionTimeVN(day: string, time: string): number {
 export function eligibleSubscription(subscription: BookingSubscription, session: BookingSession) {
   return (
     // PT01: gói PT 1-1 không dùng để đặt lớp nhóm. BE cũng từ chối.
+    // BE 7cfb19d cho phép đặt lớp nhóm bằng cả gói ACTIVE và SCHEDULED phủ ngày học.
     !isPtPackage(subscription.packageType) &&
-    subscription.status === SubscriptionStatus.ACTIVE &&
+    (subscription.status === SubscriptionStatus.ACTIVE ||
+      subscription.status === SubscriptionStatus.SCHEDULED) &&
     subscription.startDate <= session.sessionDate &&
     session.sessionDate <= subscription.endDate &&
     (subscription.remainingSessions === null || subscription.remainingSessions > 0)
@@ -76,16 +78,22 @@ export function eligibleSubscription(subscription: BookingSubscription, session:
 }
 
 /**
- * BR26: nhiều gói cùng dùng được thì chọn gói hết hạn sớm nhất.
- * FE chỉ dự kiến. BE chọn dưới khóa và trả subscriptionId thực tế.
+ * BR26: ưu tiên gói ACTIVE trước SCHEDULED (khớp BookingService.resolveGroupSubscriptionForBooking),
+ * sau đó chọn gói hết hạn sớm nhất. FE chỉ dự kiến; BE chọn dưới khóa và trả subscriptionId thực tế.
  */
 export function pickSubscription(
   subscriptions: BookingSubscription[],
   session: BookingSession,
 ): BookingSubscription | undefined {
+  const statusRank = (status: SubscriptionStatus) => (status === SubscriptionStatus.ACTIVE ? 0 : 1);
   return subscriptions
     .filter((subscription) => eligibleSubscription(subscription, session))
-    .sort((a, b) => a.endDate.localeCompare(b.endDate) || a.id - b.id)[0];
+    .sort(
+      (a, b) =>
+        statusRank(a.status) - statusRank(b.status) ||
+        a.endDate.localeCompare(b.endDate) ||
+        a.id - b.id,
+    )[0];
 }
 
 /** Giải thích vì sao không có gói nào dùng được cho buổi đang chọn. */
@@ -100,15 +108,27 @@ export function missingSubscriptionReason(
   if (covers.length === 0 && coversDay.length > 0) {
     return 'Gói PT 1-1 chỉ dùng để đặt buổi với huấn luyện viên, không dùng cho lớp nhóm.';
   }
-  if (covers.some((item) => item.status === SubscriptionStatus.ACTIVE)) {
+  if (
+    covers.some(
+      (item) =>
+        item.status === SubscriptionStatus.ACTIVE || item.status === SubscriptionStatus.SCHEDULED,
+    )
+  ) {
     return 'Gói đang dùng đã hết số buổi. Gia hạn gói để đặt tiếp.';
-  }
-  const renewal = covers.find((item) => item.status === SubscriptionStatus.SCHEDULED);
-  if (renewal) {
-    return `${renewal.membershipPackageName} bắt đầu từ ${formatLocalDate(renewal.startDate)}. Từ ngày đó mới đặt được buổi này.`;
   }
   if (covers.some((item) => item.status === SubscriptionStatus.PENDING_PAYMENT)) {
     return 'Gói tập đang chờ thanh toán. Thanh toán xong mới đặt được buổi này.';
+  }
+  const upcomingScheduled = subscriptions
+    .filter(
+      (item) =>
+        !isPtPackage(item.packageType) &&
+        item.status === SubscriptionStatus.SCHEDULED &&
+        item.startDate > session.sessionDate,
+    )
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id - b.id)[0];
+  if (upcomingScheduled) {
+    return `${upcomingScheduled.membershipPackageName} bắt đầu từ ${formatLocalDate(upcomingScheduled.startDate)}. Từ ngày đó mới đặt được buổi này.`;
   }
   return 'Không có gói tập còn hiệu lực vào ngày diễn ra buổi học.';
 }

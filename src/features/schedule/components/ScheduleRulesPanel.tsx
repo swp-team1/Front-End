@@ -18,6 +18,7 @@ import type { ClassScheduleRule } from '@/features/schedule/types';
 const SCHEDULE_RULE_ERRORS: Record<string, string> = {
   'Generation window cannot exceed 90 days': 'Khoảng thời gian sinh buổi tối đa 90 ngày.',
   'Valid fromDate and toDate are required': 'Vui lòng chọn khoảng ngày hợp lệ.',
+  'toDate must not be in the past': 'Ngày kết thúc sinh buổi không được nằm trong quá khứ.',
   'Active schedule rule not found': 'Quy tắc lịch học không tồn tại hoặc đã tạm ngưng.',
 };
 
