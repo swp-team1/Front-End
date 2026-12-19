@@ -51,6 +51,15 @@ export function useCoachSessions(coachId: number) {
   });
 }
 
+/** staleTime 0: hội viên có thể vừa đặt hoặc hủy buổi của lớp. */
+export function useTrainingMembers(sportClassId: number | null) {
+  return useQuery({
+    queryKey: [...ROOT, 'members', sportClassId],
+    queryFn: ({ signal }) => trainingApi.listMembers(sportClassId, signal),
+    staleTime: 0,
+  });
+}
+
 export function useTrainingClasses() {
   return useQuery({
     queryKey: [...ROOT, 'classes'],

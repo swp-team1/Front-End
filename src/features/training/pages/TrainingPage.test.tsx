@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { UserRole } from '@/shared/constants/enums';
+import { ApiClientError } from '@/shared/types/api';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { resetTrainingMock } from '@/mocks/trainingMock';
 import { TrainingPage } from '@/features/training/pages/TrainingPage';
@@ -36,10 +37,11 @@ describe('TrainingPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Tạo giáo án' }));
 
     await user.click(screen.getByRole('button', { name: 'Tạo bản nháp' }));
-    expect(await screen.findByText('Nhập mã hội viên, chỉ gồm chữ số')).toBeInTheDocument();
+    expect(await screen.findByText('Chọn một hội viên')).toBeInTheDocument();
     expect(screen.getByText('Vui lòng nhập tên giáo án')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Mã hội viên'), '4');
+    await user.click(screen.getByRole('combobox', { name: 'Hội viên' }));
+    await user.click(await screen.findByRole('option', { name: /Phạm Văn Học Viên/ }));
     await user.type(screen.getByLabelText('Tên giáo án'), 'Giảm mỡ 2 tuần');
     await user.type(screen.getByLabelText('Tên buổi 1'), 'Toàn thân');
     await user.type(screen.getByLabelText('Tên bài tập 1 của Toàn thân'), 'Burpee');
@@ -59,10 +61,15 @@ describe('TrainingPage', () => {
   });
 
   it('giáo án của lớp: báo lỗi tại form khi hội viên không thuộc lớp', async () => {
+    // Hội viên vừa hủy buổi sau khi danh sách đã tải: BE vẫn là nơi quyết định.
+    vi.spyOn(trainingApi, 'createAssignment').mockRejectedValueOnce(
+      new ApiClientError(403, 'Member is not enrolled in the target sport class'),
+    );
     const user = userEvent.setup({ delay: null });
     renderAs(UserRole.COACH, '/training?plan=2');
     const panel = (await screen.findByText('Giao bài tập về nhà')).closest('section')!;
-    await user.type(within(panel).getByLabelText('Mã hội viên'), '999');
+    await user.click(within(panel).getByRole('combobox', { name: 'Hội viên' }));
+    await user.click(await within(panel).findByRole('option', { name: /Trần Minh Khang/ }));
     await user.type(within(panel).getByLabelText('Bài tập'), 'Plank');
     await user.click(within(panel).getByRole('button', { name: 'Giao bài tập' }));
     expect(await within(panel).findByText(/chưa đặt buổi nào của lớp/)).toBeInTheDocument();
@@ -89,7 +96,8 @@ describe('TrainingPage', () => {
   it('Coach chọn cơ trên bản đồ, thêm bài từ thư viện, lưu rồi mở lại vẫn đủ', async () => {
     const user = userEvent.setup({ delay: null });
     renderAs(UserRole.COACH, '/training?plan=new');
-    await user.type(await screen.findByLabelText('Mã hội viên'), '4');
+    await user.click(await screen.findByRole('combobox', { name: 'Hội viên' }));
+    await user.click(await screen.findByRole('option', { name: /Phạm Văn Học Viên/ }));
     await user.type(screen.getByLabelText('Tên giáo án'), 'Tay và vai');
 
     // Bấm thẳng vào bắp tay trên hình.

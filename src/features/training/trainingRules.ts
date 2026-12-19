@@ -45,6 +45,7 @@ export function isOverdue(assignment: TrainingAssignment, todayKey: string): boo
 /** Câu từ chối của TrainingService (BE) → tiếng Việt. */
 export const TRAINING_ERRORS: Record<string, string> = {
   'Member not found': 'Không có hội viên nào mang mã này.',
+  'Active sport class not found': 'Lớp này không còn hoạt động.',
   'Coach is not assigned to the target sport class': 'Bạn chưa được phân công dạy lớp này.',
   'Member is not enrolled in the target sport class':
     'Hội viên này chưa đặt buổi nào của lớp nên không thuộc giáo án.',

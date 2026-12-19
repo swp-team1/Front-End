@@ -6,6 +6,7 @@ import type {
   CreateRecordRequest,
   TrainingAssignment,
   TrainingClass,
+  TrainingMember,
   TrainingPlan,
   TrainingPlanRequest,
   TrainingRecord,
@@ -67,6 +68,22 @@ export const trainingApi = {
       `${PATH}/plans/${planId}/status`,
       { status },
     );
+    return unwrapApiResponse(data);
+  },
+
+  /**
+   * COACH: GET /training/members → hội viên đang hoạt động.
+   * Có sportClassId → chỉ hội viên có lượt đặt CONFIRMED của lớp, và Coach phải dạy lớp đó.
+   */
+  async listMembers(sportClassId: number | null, signal?: AbortSignal): Promise<TrainingMember[]> {
+    if (USE_MOCK_API) {
+      return unwrapApiResponse(await (await mock()).mockListTrainingMembers(sportClassId));
+    }
+    const { data } = await httpClient.get<ApiResponse<TrainingMember[]>>(`${PATH}/members`, {
+      params: sportClassId === null ? undefined : { sportClassId },
+      signal,
+      ...FORM,
+    });
     return unwrapApiResponse(data);
   },
 

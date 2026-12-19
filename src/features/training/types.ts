@@ -73,6 +73,12 @@ export interface TrainingSession {
   startTime: string;
 }
 
+/** TrainingMemberOptionResponse: một dòng trong ô chọn hội viên. */
+export interface TrainingMember {
+  id: number;
+  fullName: string;
+}
+
 export interface TrainingClass {
   id: number;
   name: string;
