@@ -8,6 +8,7 @@ import type {
   CreateRecordRequest,
   TrainingAssignment,
   TrainingClass,
+  TrainingMember,
   TrainingPlan,
   TrainingPlanRequest,
   TrainingRecord,
@@ -20,8 +21,15 @@ const CLASSES: TrainingClass[] = [
   { id: 21, name: 'Functional Strength' },
   { id: 22, name: 'Yoga phục hồi' },
 ];
+/** Cùng người với attendanceMock, xếp theo tên như BE. */
+const MEMBERS: TrainingMember[] = [
+  { id: 101, fullName: 'Nguyễn Thảo Linh' },
+  { id: 104, fullName: 'Phạm Quốc Bảo' },
+  { id: MEMBER_ID, fullName: 'Phạm Văn Học Viên' },
+  { id: 102, fullName: 'Trần Minh Khang' },
+];
 /** Hội viên đã đặt buổi của lớp 21, dùng thay cho kiểm tra booking CONFIRMED của BE. */
-const ENROLLED = [4, 101, 102, 104];
+const ENROLLED = [MEMBER_ID, 101, 102];
 
 const day = (offset: number) => addDaysToDateKey(toDateKeyVN(), offset);
 const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -138,7 +146,7 @@ export async function mockSavePlan(
 ) {
   await wait();
   if (planId === null) {
-    if (payload.memberId !== null && !ENROLLED.includes(payload.memberId)) {
+    if (payload.memberId !== null && !MEMBERS.some((item) => item.id === payload.memberId)) {
       throw new ApiClientError(404, `Member not found with identifier: ${payload.memberId}`);
     }
     const created = { id: nextId++, coachId, ...payload, status: TrainingPlanStatus.DRAFT };
@@ -243,6 +251,16 @@ export async function mockListCoachSessions(startDate: string, endDate: string) 
   return success(
     sessions.filter((item) => item.sessionDate >= startDate && item.sessionDate <= endDate),
   );
+}
+
+export async function mockListTrainingMembers(sportClassId: number | null) {
+  await wait();
+  if (sportClassId === null) return success(MEMBERS);
+  // Coach demo chỉ dạy lớp 21.
+  if (sportClassId !== CLASSES[0].id) {
+    throw new ApiClientError(403, 'Coach is not assigned to the target sport class');
+  }
+  return success(MEMBERS.filter((item) => ENROLLED.includes(item.id)));
 }
 
 export async function mockListTrainingClasses() {

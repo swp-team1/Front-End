@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { formatLocalDate, formatLocalTime, toDateKeyVN } from '@/shared/utils/format';
@@ -7,14 +7,12 @@ import { Button } from '@/shared/components/Button';
 import { Notice } from '@/shared/components/Notice';
 import { TextAreaField } from '@/shared/components/TextAreaField';
 import { TextField } from '@/shared/components/TextField';
+import { MemberPicker } from '@/features/training/components/MemberPicker';
 import { useCreateAssignment, useCreateRecord } from '@/features/training/hooks/useTraining';
 import { TRAINING_ERRORS } from '@/features/training/trainingRules';
 import type { TrainingPlan, TrainingSession } from '@/features/training/types';
 
-const memberIdField = z
-  .string()
-  .trim()
-  .regex(/^[1-9]\d{0,14}$/, 'Nhập mã hội viên, chỉ gồm chữ số');
+const memberIdField = z.string().min(1, 'Chọn một hội viên');
 
 const assignmentSchema = z.object({
   memberId: memberIdField,
@@ -30,6 +28,7 @@ export function AssignmentForm({ plan }: { plan: TrainingPlan }) {
   const create = useCreateAssignment(plan.id);
   const defaults = { memberId: fixedMember(plan), title: '', description: '', dueDate: '' };
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -64,13 +63,19 @@ export function AssignmentForm({ plan }: { plan: TrainingPlan }) {
         <Notice tone="danger">{serverMessage(create.error, TRAINING_ERRORS)}</Notice>
       )}
       {plan.memberId === null && (
-        <TextField
-          id="assignment-member"
-          label="Mã hội viên"
-          inputMode="numeric"
-          autoComplete="off"
-          error={errors.memberId?.message}
-          {...register('memberId')}
+        <Controller
+          name="memberId"
+          control={control}
+          render={({ field }) => (
+            <MemberPicker
+              id="assignment-member"
+              sportClassId={plan.sportClassId}
+              value={field.value}
+              onChange={field.onChange}
+              inputRef={field.ref}
+              error={errors.memberId?.message}
+            />
+          )}
         />
       )}
       <TextField
@@ -131,6 +136,7 @@ export function RecordForm({
     progressNote: '',
   };
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -169,13 +175,19 @@ export function RecordForm({
       )}
       {plan.memberId === null && (
         <>
-          <TextField
-            id="record-member"
-            label="Mã hội viên"
-            inputMode="numeric"
-            autoComplete="off"
-            error={errors.memberId?.message}
-            {...register('memberId')}
+          <Controller
+            name="memberId"
+            control={control}
+            render={({ field }) => (
+              <MemberPicker
+                id="record-member"
+                sportClassId={plan.sportClassId}
+                value={field.value}
+                onChange={field.onChange}
+                inputRef={field.ref}
+                error={errors.memberId?.message}
+              />
+            )}
           />
           <div>
             <label htmlFor="record-session" className="mb-1.5 block font-semibold">

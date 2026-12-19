@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { cn } from '@/shared/utils/cn';
@@ -9,6 +9,7 @@ import { Notice } from '@/shared/components/Notice';
 import { Panel } from '@/shared/components/Panel';
 import { TextAreaField } from '@/shared/components/TextAreaField';
 import { TextField } from '@/shared/components/TextField';
+import { MemberPicker } from '@/features/training/components/MemberPicker';
 import { WorkoutBuilder } from '@/features/training/components/WorkoutBuilder';
 import { useSavePlan } from '@/features/training/hooks/useTraining';
 import { TRAINING_ERRORS } from '@/features/training/trainingRules';
@@ -25,7 +26,7 @@ import {
 const planSchema = z
   .object({
     target: z.enum(['member', 'class']),
-    memberId: z.string().trim(),
+    memberId: z.string(),
     sportClassId: z.string(),
     title: z.string().trim().min(1, 'Vui lòng nhập tên giáo án').max(200, 'Tối đa 200 ký tự'),
     goal: z.string().trim().max(255, 'Tối đa 255 ký tự'),
@@ -34,12 +35,8 @@ const planSchema = z
     notes: z.string(),
   })
   .superRefine((values, context) => {
-    if (values.target === 'member' && !/^[1-9]\d{0,14}$/.test(values.memberId)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['memberId'],
-        message: 'Nhập mã hội viên, chỉ gồm chữ số',
-      });
+    if (values.target === 'member' && values.memberId === '') {
+      context.addIssue({ code: 'custom', path: ['memberId'], message: 'Chọn một hội viên' });
     }
     if (values.target === 'class' && values.sportClassId === '') {
       context.addIssue({ code: 'custom', path: ['sportClassId'], message: 'Chọn một lớp' });
@@ -73,6 +70,7 @@ export function PlanForm({ coachId, plan, classes, onSaved, onCancel }: PlanForm
   const workoutChanged = !plan || days !== initial.days;
   const unnamed = workoutChanged && hasUnnamedExercise(days);
   const {
+    control,
     register,
     handleSubmit,
     watch,
@@ -158,14 +156,19 @@ export function PlanForm({ coachId, plan, classes, onSaved, onCancel }: PlanForm
                 </div>
               </fieldset>
               {target === 'member' ? (
-                <TextField
-                  id="plan-member"
-                  label="Mã hội viên"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="Học viên xem mã ở trang Hồ sơ"
-                  error={errors.memberId?.message}
-                  {...register('memberId')}
+                <Controller
+                  name="memberId"
+                  control={control}
+                  render={({ field }) => (
+                    <MemberPicker
+                      id="plan-member"
+                      sportClassId={null}
+                      value={field.value}
+                      onChange={field.onChange}
+                      inputRef={field.ref}
+                      error={errors.memberId?.message}
+                    />
+                  )}
                 />
               ) : (
                 <div>
